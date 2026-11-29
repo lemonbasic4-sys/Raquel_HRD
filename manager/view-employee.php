@@ -2102,6 +2102,25 @@ foreach ($completionSections as $k => $done) {
     <div class="col-lg-8">
 
 
+<style>
+#section-performance .ep-section-content { padding: 0 12px 12px; }
+#section-performance .employee-section-card { border: 1px solid #e8edf0; border-radius: 12px; box-shadow: 0 3px 12px rgba(25, 43, 31, .05); }
+#section-performance .performance-career-tabs { gap: 10px; padding: 8px 10px 0; border-bottom-color: #e8edf0; }
+#section-performance .performance-career-tabs .nav-link { border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: #74818e; font-size: .83rem; font-weight: 700; padding: 8px 12px; }
+#section-performance .performance-career-tabs .nav-link.active { color: #245d32; border-bottom-color: #245d32; background: transparent; }
+#section-performance .performance-career-panel .employee-section-header { padding: 12px 12px 0; align-items: center; }
+#section-performance .performance-career-panel .card-body { padding: 12px; }
+#section-performance .employee-section-kicker { letter-spacing: 0; text-transform: none; margin-bottom: 2px; }
+#section-performance .performance-career-panel .employee-section-header h5 { font-size: .9rem; font-weight: 700; }
+#section-performance .performance-career-panel .empty-state { border: 1px solid #e6ebf0; border-radius: 10px; background: #f7f9fb; padding: 18px !important; text-align: center; }
+#section-performance .performance-career-panel .empty-state i { color: #798796; }
+#section-performance .performance-career-panel .empty-state p { margin-bottom: 0; }
+#section-performance .performance-analytics-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 16px 12px; }
+#section-performance .performance-analytics-summary > div { border: 1px solid #e6ebf0; border-radius: 10px; background: #f7f9fb; padding: 14px; }
+#section-performance .performance-analytics-summary span { display: block; color: #6b7784; font-size: .78rem; }
+#section-performance .performance-analytics-summary strong { display: block; color: #243528; margin-top: 5px; }
+@media (max-width: 600px) { #section-performance .performance-analytics-summary { grid-template-columns: 1fr; } }
+</style>
     <div class="ep-section-row" id="section-performance">
         <div class="ep-section-header" onclick="toggleSection('performance')">
             <div class="ep-section-icon bg-light-warning"><i class="fas fa-chart-line"></i></div>
@@ -2117,13 +2136,14 @@ foreach ($completionSections as $k => $done) {
         </div>
         <div class="ep-section-content active" id="content-performance">
                     <!-- Performance and career data share one full-width, client-side tab interface. -->
-        <div class="content-card employee-section-card mb-4" data-profile-panel="performance">
-            <div class="employee-section-header">
-                <div>
-                    <div class="employee-section-kicker"><i class="fas fa-chart-line text-warning"></i>Employee Insights</div>
-                    <h5 class="mb-0">Performance &amp; Career</h5>
-                </div>
-            </div>
+        <div class="content-card employee-section-card mb-0" data-profile-panel="performance">
+            <ul class="nav nav-tabs performance-career-tabs" role="tablist">
+                <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#performance-insights-tab" type="button" role="tab" aria-selected="true"><i class="fas fa-signal me-1"></i>Performance Insights</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#performance-analytics-tab" type="button" role="tab" aria-selected="false"><i class="fas fa-chart-pie me-1"></i>Performance Analytics</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#career-progression-tab" type="button" role="tab" aria-selected="false"><i class="fas fa-route me-1"></i>Career Progression</button></li>
+            </ul>
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="performance-insights-tab" role="tabpanel">
             <div class="performance-career-panel" id="performance-panel">
                 <div class="employee-section-header">
                     <div>
@@ -2131,12 +2151,12 @@ foreach ($completionSections as $k => $done) {
                         <h5 class="mb-0">Finalized Evaluation Performance Trend</h5>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
-                        <span class="badge <?php echo $class_badge; ?> px-3 py-2" style="font-size:0.82rem;">
-                            <i class="fas fa-robot me-1"></i><?php echo $classification; ?>
-                        </span>
-                        <span class="badge bg-dark text-warning px-3 py-2" style="font-size:0.85rem;">
-                            Avg Score: <?php echo number_format($avg_5yr_score, 2); ?> / 4.00
-                        </span>
+                        <?php if (empty($perf_history_data)): ?>
+                            <span class="badge bg-secondary">Not Yet Evaluated</span>
+                        <?php else: ?>
+                            <span class="badge <?php echo $class_badge; ?> px-3 py-2"><?php echo e($classification); ?></span>
+                            <span class="badge bg-dark text-warning px-3 py-2">Avg Score: <?php echo number_format($avg_5yr_score, 2); ?> / 4.00</span>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <div class="card-body">
@@ -2157,7 +2177,7 @@ foreach ($completionSections as $k => $done) {
                 <?php if (empty($perf_history_data)): ?>
                     <div class="empty-state py-4">
                         <i class="fas fa-chart-line"></i>
-                        <p>No finalized performance evaluation history recorded for this employee yet.</p>
+                        <p class="fw-bold mb-1">No finalized performance evaluation yet.</p><small>Once an evaluation cycle is completed and finalized, the performance trend, summary, and analytics will be displayed here.</small>
                     </div>
                 <?php else: ?>
                     <div class="row align-items-start g-3 mb-3">
@@ -2242,6 +2262,15 @@ foreach ($completionSections as $k => $done) {
                 </div>
             </div>
 
+                </div>
+                <div class="tab-pane fade" id="performance-analytics-tab" role="tabpanel">
+                    <div class="performance-analytics-summary">
+                        <div><span>Finalized evaluations</span><strong><?php echo count($perf_history_data); ?></strong></div>
+                        <div><span>Average score</span><strong><?php echo count($perf_history_data) ? number_format($avg_5yr_score, 2) . ' / 4.00' : 'Not yet evaluated'; ?></strong></div>
+                        <div><span>Performance level</span><strong><?php echo count($perf_history_data) ? e($classification) : 'Not yet evaluated'; ?></strong></div>
+                    </div>
+                </div>
+            <div class="tab-pane fade" id="career-progression-tab" role="tabpanel">
             <div class="performance-career-panel" id="career-panel">
                 <div class="employee-section-header">
                     <div>
@@ -2297,6 +2326,8 @@ foreach ($completionSections as $k => $done) {
                         </div>
                     <?php endif; ?>
                 </div>
+            </div>
+            </div>
             </div>
         </div>
     </div>
