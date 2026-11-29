@@ -543,7 +543,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
     </div>
 </div>
 
-<div class="modal fade" id="addPositionModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="addPositionModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST" action="">
@@ -617,7 +617,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
     </div>
 </div>
 
-<div class="modal fade" id="editPositionModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="editPositionModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST" action="">
@@ -689,7 +689,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
     </div>
 </div>
 
-<div class="modal fade" id="deletePositionModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="deletePositionModal" tabindex="-1">
     <div class="modal-dialog modal-sm">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
@@ -706,6 +706,8 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
         </div>
     </div>
 </div>
+
+<?php require __DIR__ . '/../includes/modal-pop-animation.php'; ?>
 
 <script>
     function openEditPositionModal(id, name, departmentId, rankId, isActive, isHead, reportsTo) {
