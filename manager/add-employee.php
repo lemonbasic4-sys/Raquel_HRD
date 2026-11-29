@@ -1561,8 +1561,8 @@ $stepLabels = [
                     <div class="alert alert-info d-flex align-items-center py-2 px-3 small mb-0 rounded-3">
                         <i class="fas fa-info-circle me-2 fs-5 flex-shrink-0"></i>
                         <div>
-                            Enter each employee's unique Company ID in your organization's format. HRD-001 and AP-001 are examples only; they are not required formats. Login accounts are created separately by Admin. Blank education fields preserve existing qualifications; other profile sections may be replaced on reimport. Need the official template?
-                            <a href="<?php echo BASE_URL; ?>/manager/download-sample.php" class="alert-link fw-semibold">Download CSV Template</a> with sample records and column guidelines.
+                            Use a unique Company ID for each employee.
+                            <a href="<?php echo BASE_URL; ?>/manager/download-sample.php" class="alert-link fw-semibold">Download CSV Template</a> for the format and sample records.
                         </div>
                     </div>
                     <!-- Inline error -->

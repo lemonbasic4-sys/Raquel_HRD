@@ -1,5 +1,5 @@
 <?php
-// Fictional PDS examples aligned with the three HR employees in the seed data.
+// Fictional PDS examples aligned with the HR and executive employees in the seed data.
 // Blank optional fields mean the fact does not apply; they must not create fake records.
 $common = [
     'Citizenship' => 'Filipino',
@@ -191,5 +191,41 @@ $samples = [
         'Training Conducted By 1' => 'HR Development Forum', 'Training Hours 1' => '20',
         'Emergency Contact Name' => 'Rosa Torres',
         'Emergency Contact Relationship' => 'Mother', 'Emergency Contact Number' => '09185557777',
+    ]),
+    array_merge($common, [
+        'Company ID' => 'CEO-001', 'First Name' => 'Isabella', 'Last Name' => 'Villanueva',
+        'Middle Name' => 'Montenegro', 'Birthday' => '08/19/1974',
+        'Birthplace' => 'Lucena City, Quezon', 'Gender' => 'Female', 'Civil Status' => 'Married',
+        'Height (m)' => '1.64', 'Weight (kg)' => '60', 'Blood Type' => 'A+',
+        'Permanent Region' => 'Region IV-A (CALABARZON)',
+        'Permanent Barangay' => 'Mayuwi', 'Permanent City' => 'Tayabas City',
+        'Permanent Province' => 'Quezon',
+        'Residential Region' => 'Region IV-A (CALABARZON)',
+        'Residential Barangay' => 'Mayuwi', 'Residential City' => 'Tayabas City',
+        'Residential Province' => 'Quezon',
+        'Telephone No' => '042-555-5001', 'Mobile No' => '09170005001',
+        'Email' => 'isabella.villanueva@example.com',
+        'Hire Date' => '01/10/2005', 'Job Title' => 'President and CEO',
+        'Rank' => 'Executives', 'Department' => 'Office of the President',
+        'Emergency Contact Name' => 'Gabriel Villanueva',
+        'Emergency Contact Relationship' => 'Spouse', 'Emergency Contact Number' => '09170005003',
+    ]),
+    array_merge($common, [
+        'Company ID' => 'AP-001', 'First Name' => 'Marisol', 'Last Name' => 'Santos',
+        'Middle Name' => 'Reyes', 'Birthday' => '02/23/1981',
+        'Birthplace' => 'Tayabas City, Quezon', 'Gender' => 'Female', 'Civil Status' => 'Married',
+        'Height (m)' => '1.60', 'Weight (kg)' => '57', 'Blood Type' => 'O+',
+        'Permanent Region' => 'Region IV-A (CALABARZON)',
+        'Permanent Barangay' => 'Isabang', 'Permanent City' => 'Tayabas City',
+        'Permanent Province' => 'Quezon',
+        'Residential Region' => 'Region IV-A (CALABARZON)',
+        'Residential Barangay' => 'Isabang', 'Residential City' => 'Tayabas City',
+        'Residential Province' => 'Quezon',
+        'Telephone No' => '042-555-5002', 'Mobile No' => '09170005002',
+        'Email' => 'marisol.santos@example.com',
+        'Hire Date' => '04/16/2012', 'Job Title' => 'VP for Acquired Properties',
+        'Rank' => 'Executives', 'Department' => 'Acquired Properties',
+        'Emergency Contact Name' => 'Rafael Santos',
+        'Emergency Contact Relationship' => 'Spouse', 'Emergency Contact Number' => '09170005004',
     ]),
 ];

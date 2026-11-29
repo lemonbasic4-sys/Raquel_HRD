@@ -75,7 +75,7 @@ $legend['Recent Hospitalization (Yes/No)'] = 'Yes | No';
 $legend['Current Treatment (Yes/No)']     = 'Yes | No';
 fputcsv($output, array_map(fn($h) => $legend[$h] ?? '', $headers));
 
-// Three complete, fictional HR employee examples. Optional inapplicable fields remain blank.
+// Three HR and two executive examples. Optional inapplicable fields remain blank.
 require __DIR__ . '/sample-hr-employees.php';
 foreach ($samples as $sample) {
     fputcsv($output, array_map(fn($h) => $sample[$h] ?? '', $headers));
