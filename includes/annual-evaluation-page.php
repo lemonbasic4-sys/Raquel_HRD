@@ -118,6 +118,7 @@ if ($evaluationId) {
     $named=(int)$actor['employee_id']!==(int)$member['employee_id']
         || annualCanSeeOwnPeerNames($conn,$actor,$member);
     $canFinalize=annualCanFinalize($conn,$actor,$member);
+    $peerOwnBehaviorView=in_array($actor['role'], ['HR Staff', 'HR Supervisor'], true) && $sameDepartmentPeerView && !$canFinalize;
 }
 // Existing inbox links may still target the retired consolidation review.
 if ($_SERVER['REQUEST_METHOD']==='GET' && $member && empty($member['individual_evaluation_id']) && $canFinalize && $view==='review'
@@ -643,10 +644,10 @@ require_once __DIR__ . '/header.php';
             <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Back to edit</button><button type="button" class="btn btn-success" id="annualConfirmSubmit"><i class="fas fa-check-circle me-2" aria-hidden="true"></i>Submit and lock ratings</button></div>
         </div></div></div>
     <?php elseif ($member):
-        $peers=annualPeers($conn,$member,$named);
+        $peers=$peerOwnBehaviorView ? [] : annualPeers($conn,$member,$named);
         $self=json_decode($member['self_values_json'],true);
-        $candidate=annualCandidate($conn,$member);
-        if ((int)$member['current_version']>0 && !$member['revision_pending']) {
+        $candidate=$peerOwnBehaviorView ? null : annualCandidate($conn,$member);
+        if (!$peerOwnBehaviorView && (int)$member['current_version']>0 && !$member['revision_pending']) {
             $currentSnapshot=annualQuery($conn,'SELECT snapshot_json FROM annual_evaluation_versions WHERE member_id=? AND version_number=?',[(int)$member['member_id'],(int)$member['current_version']])[0] ?? null;
             $currentSnapshot=$currentSnapshot ? json_decode($currentSnapshot['snapshot_json'],true) : [];
             if (!empty($currentSnapshot['core_adjustments'])) $candidate=annualApplyCoreAdjustments($candidate,$currentSnapshot['core_adjustments']);
@@ -657,7 +658,20 @@ require_once __DIR__ . '/header.php';
         $editable=$view==='review' && $canFinalize && (!$member['current_version'] || $member['revision_pending']);
         $expected=annualExpectedPeers($conn,$cycleId,(int)$member['employee_id']);
         ?>
-        <?php if (!$canFinalize && $sameDepartmentPeerView): ?>
+        <?php if ($peerOwnBehaviorView):
+            $ownSubmission=annualQuery($conn,'SELECT scores_json,submitted_at FROM annual_peer_submissions WHERE cycle_id=? AND target_employee_id=? AND rater_employee_id=? LIMIT 1',
+                [(int)$member['cycle_id'],(int)$member['employee_id'],(int)$actor['employee_id']])[0] ?? null;
+            $ownScores=$ownSubmission ? json_decode($ownSubmission['scores_json'],true) : null;
+        ?>
+        <section class="content-card p-4 mb-4" id="annual360">
+            <h2 class="h4"><?php echo e($member['first_name'].' '.$member['last_name']); ?> · Your 360 Behavior Rating</h2>
+            <?php if ($ownScores): ?>
+            <div class="table-responsive annual-score-table-wrap"><table class="table annual-score-table"><thead><tr><th>Core Behavior &amp; Value</th><th class="text-end">Your rating</th></tr></thead><tbody>
+                <?php foreach ($behaviorItems as $i=>$value): ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><?php echo isset($ownScores[$i]) ? number_format((float)$ownScores[$i],2) : '—'; ?></td></tr><?php endforeach; ?>
+            </tbody><tfoot><tr><th>Your behavior average</th><td class="text-end"><strong><?php echo number_format(array_sum(array_map('floatval',$ownScores))/count($ownScores),2); ?></strong></td></tr></tfoot></table></div>
+            <?php else: ?><p class="text-muted mb-0">You have not submitted a 360 behavior rating for this employee.</p><?php endif; ?>
+        </section>
+        <?php elseif (!$canFinalize && $sameDepartmentPeerView): ?>
         <section class="content-card p-4 mb-4" id="annual360">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
                 <div>
