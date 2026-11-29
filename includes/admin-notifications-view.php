@@ -75,11 +75,12 @@ $notificationActionLabel = in_array($notification_center_role, ['HR Staff', 'Emp
         <div class="admin-notice-hero"><div class="small mb-1"><?php echo e($notificationInboxLabel); ?> · Inbox</div><h1 class="h3 fw-bold mb-1"><i class="fas fa-bell me-2"></i>Notifications</h1><p>Review updates and open the related record when action is needed.</p></div>
         <div class="admin-notice-stats">
         <?php foreach ([['All notifications', $total_all, 'all', 'fa-inbox'], ['Unread', $total_unread, 'unread', 'fa-envelope'], [$notificationActionLabel, $action_count, 'action', 'fa-circle-exclamation']] as $stat): ?>
-            <a class="admin-notice-stat page-hero" href="<?php echo $adminNotificationUrl(['filter' => $stat[2]]); ?>"><span class="stat-icon"><i class="fas <?php echo $stat[3]; ?>" aria-hidden="true"></i></span><span><span><?php echo e($stat[0]); ?></span><strong><?php echo number_format($stat[1]); ?></strong></span></a>
+            <?php if ($notification_center_role !== 'Admin'): ?><div class="admin-notice-stat page-hero"><span class="stat-icon"><i class="fas <?php echo $stat[3]; ?>" aria-hidden="true"></i></span><span><span><?php echo e($stat[0]); ?></span><strong><?php echo number_format($stat[1]); ?></strong></span></div><?php else: ?><a class="admin-notice-stat page-hero" href="<?php echo $adminNotificationUrl(['filter' => $stat[2]]); ?>"><span class="stat-icon"><i class="fas <?php echo $stat[3]; ?>" aria-hidden="true"></i></span><span><span><?php echo e($stat[0]); ?></span><strong><?php echo number_format($stat[1]); ?></strong></span></a><?php endif; ?>
         <?php endforeach; ?>
         </div>
     </div>
     <?php if ($total_unread): ?><form method="post" class="admin-notice-mark-all"><?php echo csrfField(); ?><input type="hidden" name="inbox_action" value="mark_all_read"><button class="btn btn-sm btn-outline-success" type="submit"><i class="fas fa-check-double me-1"></i>Mark all as read</button></form><?php endif; ?>
+    <?php if ($notification_center_role === 'Admin'): ?>
     <nav class="admin-notice-tabs d-flex flex-wrap gap-2 mb-3" aria-label="Notification status">
         <?php foreach (['all' => 'All', 'unread' => 'Unread', 'read' => 'Read', 'action' => $notificationActionLabel] as $key => $label): ?><a class="btn btn-sm <?php echo $filter === $key ? 'active' : 'btn-outline-success'; ?>" href="<?php echo $adminNotificationUrl(['filter' => $key]); ?>"><?php echo e($label); ?></a><?php endforeach; ?>
     </nav>
@@ -95,6 +96,7 @@ $notificationActionLabel = in_array($notification_center_role, ['HR Staff', 'Emp
         </form>
     </details>
     <div class="admin-notice-activity page-hero fadeup d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="h5 mb-0">Notification activity</h2><small class="activity-subtitle">Showing <?php echo $total_filtered ? number_format($offset + 1) . '–' . number_format($offset + count($manager_notif_items)) : '0'; ?> of <?php echo number_format($total_filtered); ?> matching notifications</small></div><span class="activity-help small"><i class="fas fa-circle-info me-1"></i>Expand a notice to view details and actions</span></div>
+    <?php endif; ?>
     <?php if ($manager_notif_items): ?>
         <form method="post" id="noticeBulkForm" class="d-flex flex-wrap align-items-center gap-2 mb-3">
             <?php echo csrfField(); ?>
@@ -104,7 +106,7 @@ $notificationActionLabel = in_array($notification_center_role, ['HR Staff', 'Emp
             <button class="btn btn-sm btn-outline-danger" name="inbox_action" value="bulk_delete" type="submit" onclick="return confirm('Delete the selected notifications?')" disabled>Delete selected</button>
         </form>
     <?php endif; ?>
-    <?php if (!$manager_notif_items): ?><div class="text-center text-muted bg-light rounded-4 py-5"><i class="far fa-bell-slash fa-2x mb-3"></i><br>No notifications match these filters.</div><?php endif; ?>
+    <?php if (!$manager_notif_items): ?><div class="text-center text-muted bg-light rounded-4 py-5"><i class="far fa-bell-slash fa-2x mb-3"></i><br><?php echo $notification_center_role === 'Admin' ? 'No notifications match these filters.' : 'No notifications yet.'; ?></div><?php endif; ?>
     <?php foreach ($manager_notif_items as $item): $id = (int)$item['notification_id']; $meta = $categories[$item['category'] ?? 'system'] ?? $categories['system']; $icon_info = getNotifIconInfo($item['title'], $item['category'] ?? ''); $target = managerNotifLink($item['link']); ?>
         <details class="admin-notice-event <?php echo !empty($item['needs_action']) ? 'is-action' : ''; ?>" <?php echo $selected_id === $id && isset($_GET['id']) ? 'open' : ''; ?>><summary><div class="admin-notice-icon <?php echo e($icon_info['class']); ?>"><i class="<?php echo e($icon_info['icon']); ?>"></i></div><div><div class="admin-notice-title"><?php echo e($item['title']); ?></div><div class="admin-notice-meta"><?php echo e($meta[0]); ?> · <?php echo e(formatDateTime($item['created_at'])); ?></div><div class="admin-notice-preview"><?php echo e(mb_strimwidth($item['message'], 0, 150, '…')); ?></div></div></summary>
             <div class="admin-notice-row-actions"><span class="admin-notice-pill <?php echo !empty($item['needs_action']) ? 'action' : ($item['is_read'] ? '' : 'unread'); ?>"><?php echo !empty($item['needs_action']) ? 'Needs action' : ($item['is_read'] ? 'Read' : 'Unread'); ?></span>

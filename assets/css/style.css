@@ -507,6 +507,17 @@ a {
     transform: translateX(4px);
 }
 
+@keyframes sidebar-notification-breathe {
+    0%, 100% { transform: scale(1); color: inherit; text-shadow: none; }
+    50% { transform: scale(1.12); color: #ffd44d; text-shadow: 0 0 14px rgba(255, 212, 77, .8); }
+}
+
+.sidebar-nav .nav-text.sidebar-notification-breathe {
+    display: inline-block;
+    transform-origin: left center;
+    animation: sidebar-notification-breathe 1.6s ease-in-out 3;
+}
+
 .sidebar-nav a.active {
     background: linear-gradient(135deg, var(--sidebar-active-bg-start) 0%, var(--sidebar-active-bg-end) 100%);
     color: #fff;

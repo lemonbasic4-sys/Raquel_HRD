@@ -1178,7 +1178,7 @@ $rankCategories = $rankCategories ?? [
         <div class="col-md-3 mb-3">
             <label class="form-label">Employment Status <span class="text-danger">*</span></label>
             <?php
-            $employmentStatuses = ['OJT', 'Probationary', 'Project Based', 'Regular', 'Separated', 'Trainee', 'AWOL', 'Retirement', 'Death', 'Permanent or Total Disability', 'Resignation', 'Failed in Training', 'Termination for Cause'];
+            $employmentStatuses = ['OJT', 'Probationary', 'Project Based', 'Regular', 'Separated', 'Trainee', 'AWOL', 'Retirement', 'Death', 'Permanent or Total Disability', 'Resignation', 'Failed in Training', 'Termination for Cause', 'Others'];
             $employmentStatusValue = $e['employment_status'] ?? 'Regular';
             ?>
             <?php

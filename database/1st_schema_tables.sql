@@ -100,7 +100,7 @@ CREATE TABLE employees (
     rank_category_id INT NULL,
     branch_id INT NULL,
     reports_to INT NULL,
-    employment_status ENUM('OJT', 'Probationary', 'Project Based', 'Regular', 'Separated', 'Trainee', 'AWOL', 'Retirement', 'Death', 'Permanent or Total Disability', 'Resignation', 'Failed in Training', 'Termination for Cause') DEFAULT 'Regular',
+    employment_status ENUM('OJT', 'Probationary', 'Project Based', 'Regular', 'Separated', 'Trainee', 'AWOL', 'Retirement', 'Death', 'Permanent or Total Disability', 'Resignation', 'Failed in Training', 'Termination for Cause', 'Others') DEFAULT 'Regular',
     probationary_regularization_eligible TINYINT(1) NOT NULL DEFAULT 0,
     probationary_eligible_evaluation_id INT NULL,
     probationary_eligible_at DATETIME NULL,

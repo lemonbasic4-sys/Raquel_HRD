@@ -202,7 +202,7 @@ while ($r = $dept_job_map_res->fetch_assoc()) {
     $dept_job_map[$r['department_name']][] = $r['job_title'];
 }
 
-$statuses = ['OJT', 'Probationary', 'Project Based', 'Regular', 'Separated', 'Trainee', 'AWOL', 'Retirement', 'Death', 'Permanent or Total Disability', 'Resignation', 'Failed in Training', 'Termination for Cause'];
+$statuses = ['OJT', 'Probationary', 'Project Based', 'Regular', 'Separated', 'Trainee', 'AWOL', 'Retirement', 'Death', 'Permanent or Total Disability', 'Resignation', 'Failed in Training', 'Termination for Cause', 'Others'];
 $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 ?>
 
@@ -631,7 +631,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                                                 <li><button type="button" class="dropdown-item text-warning"
                                                     onclick="setDeactivateTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')"
                                                     data-bs-toggle="modal" data-bs-target="#deactivateModal">
-                                                    <i class="fas fa-user-slash me-2" aria-hidden="true"></i>Deactivate</button></li>
+                                                    <i class="fas fa-user-slash me-2" aria-hidden="true"></i>Employee Separation</button></li>
                                             <?php else: ?>
                                                 <li><button type="button" class="dropdown-item text-success"
                                                     onclick="setActivateTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')"

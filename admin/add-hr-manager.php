@@ -24,13 +24,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $first = trim($_POST['first_name'] ?? '');
     $last = trim($_POST['last_name'] ?? '');
     $middle = trim($_POST['middle_name'] ?? '');
-    $extension = trim($_POST['name_extension'] ?? '');
     $code = strtoupper(trim($_POST['employee_code'] ?? ''));
     $email = trim($_POST['email'] ?? '');
     $hire = trim($_POST['hire_date'] ?? '');
     $title_id = (int) ($_POST['job_title_id'] ?? 0);
     $branch_id = (int) ($_POST['branch_id'] ?? 0);
-    $type = $_POST['employment_type'] ?? '';
     $title = null;
     foreach ($titles as $candidate) if ((int) $candidate['job_title_id'] === $title_id) $title = $candidate;
     $branchName = null;
@@ -44,7 +42,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (strlen($code) > 30) $errors[] = 'Employee ID must be 30 characters or fewer.';
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) $errors[] = 'Enter a valid email address.';
     if (!$date || $date->format('Y-m-d') !== $hire) $errors[] = 'Enter a valid hire date.';
-    if (!in_array($type, ['Full-time', 'Part-time'], true)) $errors[] = 'Select an employment type.';
 
     if (!$errors) {
         try {
@@ -62,8 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($already) throw new RuntimeException('An HR Manager employee already exists.');
             $rank_id = (int) $title['rank_category_id'];
             $position = $title['job_title'];
-            $stmt = $conn->prepare("INSERT INTO employees (employee_code, first_name, last_name, middle_name, name_extension, hire_date, job_title, job_title_id, department_id, rank_category_id, branch_id, employment_status, employment_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Regular', ?)");
-            $stmt->bind_param('sssssssiiiis', $code, $first, $last, $middle, $extension, $hire, $position, $title_id, $department_id, $rank_id, $branch_id, $type);
+            $stmt = $conn->prepare("INSERT INTO employees (employee_code, first_name, last_name, middle_name, hire_date, job_title, job_title_id, department_id, rank_category_id, branch_id, employment_status, employment_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Regular', 'Full-time')");
+            $stmt->bind_param('ssssssiiii', $code, $first, $last, $middle, $hire, $position, $title_id, $department_id, $rank_id, $branch_id);
             $stmt->execute();
             $employee_id = $stmt->insert_id;
             $stmt->close();
@@ -100,6 +97,9 @@ require_once '../includes/header.php';
     .hr-setup .setup-card { border: 1px solid #dfe8dc; border-radius: 16px; background: #fff; box-shadow: 0 8px 24px rgba(21, 66, 27, .07); overflow: hidden; }
     .hr-setup .setup-section { padding: 1.5rem 1.7rem; }
     .hr-setup .setup-section + .setup-section { border-top: 1px solid #e8eee6; }
+    .hr-setup .setup-tabs { padding: 1rem 1.7rem 0; gap: .5rem; border-bottom: 1px solid #e8eee6; }
+    .hr-setup .setup-tabs .nav-link { color: #426346; font-weight: 700; border: 0; border-bottom: 3px solid transparent; border-radius: 0; }
+    .hr-setup .setup-tabs .nav-link.active { color: #18502e; background: transparent; border-bottom-color: #257237; }
     .hr-setup .setup-section h5 { color: #244c2d; font-weight: 750; margin-bottom: .25rem; }
     .hr-setup .setup-section p { color: #708072; font-size: .84rem; margin-bottom: 1.15rem; }
     .hr-setup .form-label { color: #344c37; font-size: .82rem; font-weight: 700; }
@@ -126,29 +126,39 @@ require_once '../includes/header.php';
     <?php elseif (!$department_id || !$titles || !$branches): ?>
         <div class="alert alert-warning">Set up an active Human Resources department, manager position, and branch before creating this employee.</div>
     <?php else: ?>
-    <form method="post" class="setup-card">
+    <form method="post" class="setup-card" id="hrManagerForm">
         <?php echo csrfField(); ?>
-        <section class="setup-section"><h5><i class="fas fa-address-card me-2"></i>Basic identity</h5><p>Enter the employee's name and email used for their account.</p>
+        <ul class="nav nav-tabs setup-tabs" role="tablist">
+            <li class="nav-item" role="presentation"><button class="nav-link active" id="identity-tab" data-bs-toggle="tab" data-bs-target="#identity-panel" type="button" role="tab" aria-controls="identity-panel" aria-selected="true">Basic Identity</button></li>
+            <li class="nav-item" role="presentation"><button class="nav-link" id="employment-tab" data-bs-toggle="tab" data-bs-target="#employment-panel" type="button" role="tab" aria-controls="employment-panel" aria-selected="false">Employment Details</button></li>
+        </ul>
+        <div class="tab-content">
+        <section class="setup-section tab-pane fade show active" id="identity-panel" role="tabpanel" aria-labelledby="identity-tab"><p>Enter the employee's name and email used for their account.</p>
         <div class="row g-3">
             <div class="col-md-6"><label class="form-label">First name *</label><input class="form-control" name="first_name" maxlength="100" required value="<?php echo e($_POST['first_name'] ?? ''); ?>"></div>
             <div class="col-md-6"><label class="form-label">Last name *</label><input class="form-control" name="last_name" maxlength="100" required value="<?php echo e($_POST['last_name'] ?? ''); ?>"></div>
             <div class="col-md-6"><label class="form-label">Middle name</label><input class="form-control" name="middle_name" maxlength="100" value="<?php echo e($_POST['middle_name'] ?? ''); ?>"></div>
-            <div class="col-md-6"><label class="form-label">Name extension</label><input class="form-control" name="name_extension" maxlength="10" value="<?php echo e($_POST['name_extension'] ?? ''); ?>"></div>
             <div class="col-md-6"><label class="form-label">Email *</label><input class="form-control" type="email" name="email" maxlength="100" required value="<?php echo e($_POST['email'] ?? ''); ?>"></div>
         </div></section>
-        <section class="setup-section"><h5><i class="fas fa-briefcase me-2"></i>Employment Details</h5><p>The department and Regular status are set for the initial HR Manager.</p>
+        <section class="setup-section tab-pane fade" id="employment-panel" role="tabpanel" aria-labelledby="employment-tab"><p>The department and Regular status are set for the initial HR Manager.</p>
         <div class="row g-3">
             <div class="col-md-6"><label class="form-label">Employee ID *</label><input class="form-control" name="employee_code" maxlength="30" required value="<?php echo e($_POST['employee_code'] ?? ''); ?>"></div>
             <div class="col-md-6"><label class="form-label">Hire date *</label><input class="form-control" type="date" name="hire_date" required value="<?php echo e($_POST['hire_date'] ?? ''); ?>"></div>
-            <div class="col-md-6"><label class="form-label">Department</label><input class="form-control" value="Human Resources" readonly></div>
             <div class="col-md-6"><label class="form-label">Position *</label><select class="form-select" name="job_title_id" required><option value="">Select manager position</option><?php foreach ($titles as $title): ?><option value="<?php echo (int) $title['job_title_id']; ?>" <?php echo (int) ($_POST['job_title_id'] ?? 0) === (int) $title['job_title_id'] ? 'selected' : ''; ?>><?php echo e($title['job_title']); ?></option><?php endforeach; ?></select></div>
             <div class="col-md-6"><label class="form-label">Branch *</label><select class="form-select" name="branch_id" required><option value="">Select branch</option><?php foreach ($branches as $branch): ?><option value="<?php echo (int) $branch['branch_id']; ?>" <?php echo (int) ($_POST['branch_id'] ?? 0) === (int) $branch['branch_id'] ? 'selected' : ''; ?>><?php echo e($branch['branch_name']); ?></option><?php endforeach; ?></select></div>
-            <div class="col-md-6"><label class="form-label">Employment type *</label><select class="form-select" name="employment_type"><option value="Full-time">Full-time</option><option value="Part-time" <?php echo ($_POST['employment_type'] ?? '') === 'Part-time' ? 'selected' : ''; ?>>Part-time</option></select></div>
-            <div class="col-md-6"><label class="form-label">Employment status</label><input class="form-control" value="Regular" readonly></div>
         </div></section>
+        </div>
         <div class="setup-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-arrow-right me-2"></i>Create Employee and Continue</button></div>
     </form>
     <?php endif; ?>
 </div>
+<script>
+document.getElementById('hrManagerForm')?.addEventListener('invalid', function (event) {
+    const panel = event.target.closest('.tab-pane');
+    if (panel && !panel.classList.contains('active')) {
+        bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-bs-target="#' + panel.id + '"]')).show();
+    }
+}, true);
+</script>
 <?php if ($setupSuccess) renderFlashPopup('success', 'HR Manager added successfully.'); ?>
 <?php require_once '../includes/footer.php'; ?>

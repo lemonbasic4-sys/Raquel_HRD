@@ -9127,6 +9127,7 @@ function getEmploymentStatusBadgeStyle(string $status): array
         'Retirement'                     => ['bg' => '#e0f2fe', 'color' => '#075985', 'border' => '#bae6fd'], // Sky Blue
         'Death'                          => ['bg' => '#111827', 'color' => '#f9fafb', 'border' => '#374151'], // Dark Slate
         'Permanent or Total Disability'  => ['bg' => '#f5f3ff', 'color' => '#5b21b6', 'border' => '#ddd6fe'], // Deep Lavender
+        'Others'                         => ['bg' => '#f3f4f6', 'color' => '#374151', 'border' => '#d1d5db'],
     ];
 
     return $statusMap[$status] ?? ['bg' => '#f3f4f6', 'color' => '#374151', 'border' => '#d1d5db'];
@@ -9190,6 +9191,12 @@ function ensureEmployeeSeparationColumns($conn): bool
         $chk2 = $conn->query("SHOW COLUMNS FROM employees LIKE 'separation_remarks'");
         if ($chk2 && $chk2->num_rows === 0) {
             $conn->query("ALTER TABLE employees ADD COLUMN separation_remarks TEXT NULL DEFAULT NULL AFTER separation_date");
+        }
+        $status_column = $conn->query("SHOW COLUMNS FROM employees LIKE 'employment_status'")->fetch_assoc();
+        $status_type = $status_column['Type'] ?? '';
+        if (str_starts_with($status_type, 'enum(') && !str_contains($status_type, "'Others'")) {
+            $extended_type = substr($status_type, 0, -1) . ",'Others')";
+            $conn->query("ALTER TABLE employees MODIFY COLUMN employment_status $extended_type DEFAULT 'Regular'");
         }
         $separation_ensured = true;
         return true;

@@ -633,7 +633,8 @@ if ($annual_nav_actor && $annual_nav_actor['employment_status'] === 'Regular'
     </script>
 </head>
 
-<body class="<?php echo ($current_dir === 'admin' ? 'admin-area' : '') . ($effective_role === 'Employee' ? ' role-employee' : '') . (in_array($effective_role, ['HR Manager', 'HR Supervisor', 'HR Staff'], true) ? ' hris-area' : '') . ((($sidebar_preference_portals[$effective_role] ?? null) === $current_dir) ? ' sidebar-mode-' . $sidebar_collapse_mode : ''); ?>">
+<?php if (in_array($effective_role, ['HR Manager', 'HR Supervisor', 'HR Staff', 'Employee'], true)) $_SESSION['sidebar_scroll_login_id'] ??= bin2hex(random_bytes(8)); ?>
+<body class="<?php echo ($current_dir === 'admin' ? 'admin-area' : '') . ($effective_role === 'Employee' ? ' role-employee' : '') . (in_array($effective_role, ['HR Manager', 'HR Supervisor', 'HR Staff'], true) ? ' hris-area' : '') . ((($sidebar_preference_portals[$effective_role] ?? null) === $current_dir) ? ' sidebar-mode-' . $sidebar_collapse_mode : ''); ?>" data-sidebar-login-id="<?php echo e($_SESSION['sidebar_scroll_login_id'] ?? ''); ?>">
 
         <!-- __ Connection Status Toast ______________________________________________
          Modern toast-style offline/reconnect indicator (bottom-right).
@@ -797,7 +798,7 @@ if ($annual_nav_actor && $annual_nav_actor['employment_status'] === 'Regular'
                         <i class="<?php echo $item['icon']; ?>"></i>
                         <span class="nav-text"><?php echo e($item['label']); ?></span>
                         <?php if (!empty($item['badge'])): ?>
-                            <span class="badge rounded-pill <?php echo $item['badge_class'] ?? 'bg-danger'; ?> ms-auto"><?php echo (int)$item['badge'] > 9 ? '9+' : (int)$item['badge']; ?></span>
+                            <span class="badge rounded-pill <?php echo $item['badge_class'] ?? 'bg-danger'; ?> ms-auto" data-notification-count="<?php echo (int)$item['badge']; ?>"><?php echo (int)$item['badge'] > 9 ? '9+' : (int)$item['badge']; ?></span>
                         <?php endif; ?>
                     </a>
                 <?php endforeach; ?>

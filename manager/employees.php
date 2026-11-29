@@ -80,42 +80,69 @@ if (isset($_GET['activate']) && is_numeric($_GET['activate'])) {
 
 if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
     $eid = (int) $_GET['delete'];
-    $affected_shared_behavior_cohorts = getEmployeeSharedBehaviorPackageCohorts($conn, $eid);
-    // Delete the user account associated with this employee (if any) BEFORE deleting employee
-    // This prevents orphaned user accounts from appearing in User Management
-    $conn->query("DELETE FROM users WHERE employee_id = $eid");
-    // Delete the employee and all normalized sub-tables
-    $tables = [
-        'employee_details',
-        'employee_government_ids',
-        'employee_addresses',
-        'employee_contacts',
-        'employee_emergency_contacts',
-        'employee_disclosures',
-        'employee_family',
-        'employee_children',
-        'employee_siblings',
-        'employee_education',
-        'employee_work_experience',
-        'employee_trainings',
-        'employee_voluntary_work',
-        'employee_eligibility',
-        'employee_skills',
-        'employee_recognitions',
-        'employee_memberships',
-        'employee_real_properties',
-        'employee_personal_properties',
-        'employee_liabilities',
-        'employee_references'
-    ];
-    foreach ($tables as $tbl) {
-        $conn->query("DELETE FROM $tbl WHERE employee_id = $eid");
-    }
+    $redirect = $buildRedirectWithFilters('delete');
+    try {
+        $conn->begin_transaction();
+        $employee = $conn->prepare('SELECT employee_id FROM employees WHERE employee_id = ? FOR UPDATE');
+        $employee->bind_param('i', $eid);
+        $employee->execute();
+        $found = $employee->get_result()->fetch_assoc();
+        $employee->close();
+        if (!$found) {
+            $conn->rollback();
+            redirectWith($redirect, 'danger', 'Employee record was not found.');
+        }
 
-    $conn->query("DELETE FROM employees WHERE employee_id = $eid");
-    refreshSharedBehaviorAfterEmployeeDeletion($conn, $affected_shared_behavior_cohorts, (int)($_SESSION['user_id'] ?? 0));
-    logAudit($conn, $_SESSION['user_id'], 'DELETE', 'Employee', $eid, 'Permanently deleted employee');
-    redirectWith($buildRedirectWithFilters('delete'), 'success', 'Employee deleted permanently.');
+        $history = $conn->prepare('SELECT evaluation_id FROM evaluations WHERE employee_id = ? LIMIT 1');
+        $history->bind_param('i', $eid);
+        $history->execute();
+        $has_evaluation = (bool) $history->get_result()->fetch_assoc();
+        $history->close();
+        if ($has_evaluation) {
+            $conn->rollback();
+            redirectWith($redirect, 'warning', 'This employee has evaluation records. Permanent deletion is blocked to preserve evaluation history. Use Deactivate instead.');
+        }
+
+        $affected_shared_behavior_cohorts = getEmployeeSharedBehaviorPackageCohorts($conn, $eid);
+        $conn->query("DELETE FROM users WHERE employee_id = $eid");
+        // Delete the employee and all normalized sub-tables.
+        $tables = [
+            'employee_details',
+            'employee_government_ids',
+            'employee_addresses',
+            'employee_contacts',
+            'employee_emergency_contacts',
+            'employee_disclosures',
+            'employee_family',
+            'employee_children',
+            'employee_siblings',
+            'employee_education',
+            'employee_work_experience',
+            'employee_trainings',
+            'employee_voluntary_work',
+            'employee_eligibility',
+            'employee_skills',
+            'employee_recognitions',
+            'employee_memberships',
+            'employee_real_properties',
+            'employee_personal_properties',
+            'employee_liabilities',
+            'employee_references'
+        ];
+        foreach ($tables as $tbl) {
+            $conn->query("DELETE FROM $tbl WHERE employee_id = $eid");
+        }
+
+        $conn->query("DELETE FROM employees WHERE employee_id = $eid");
+        refreshSharedBehaviorAfterEmployeeDeletion($conn, $affected_shared_behavior_cohorts, (int)($_SESSION['user_id'] ?? 0));
+        logAudit($conn, $_SESSION['user_id'], 'DELETE', 'Employee', $eid, 'Permanently deleted employee');
+        $conn->commit();
+        redirectWith($redirect, 'success', 'Employee deleted permanently.');
+    } catch (Throwable $error) {
+        $conn->rollback();
+        error_log('Employee deletion failed: ' . $error->getMessage());
+        redirectWith($redirect, 'danger', 'Employee could not be deleted because related records still require this profile. No records were removed.');
+    }
 }
 
 require_once '../includes/header.php';
@@ -187,7 +214,7 @@ $branches = [];
 while ($r = $branches_res->fetch_assoc())
     $branches[] = $r['branch_name'];
 
-$statuses = ['OJT', 'Probationary', 'Project Based', 'Regular', 'Separated', 'Trainee', 'AWOL', 'Retirement', 'Death', 'Permanent or Total Disability', 'Resignation', 'Failed in Training', 'Termination for Cause'];
+$statuses = ['OJT', 'Probationary', 'Project Based', 'Regular', 'Separated', 'Trainee', 'AWOL', 'Retirement', 'Death', 'Permanent or Total Disability', 'Resignation', 'Failed in Training', 'Termination for Cause', 'Others'];
 $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 ?>
 
@@ -661,7 +688,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                                         <li><button type="button" class="dropdown-item text-warning"
                                             onclick="setDeactivateTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')"
                                             data-bs-toggle="modal" data-bs-target="#deactivateModal">
-                                            <i class="fas fa-user-slash me-2" aria-hidden="true"></i>Deactivate</button></li>
+                                            <i class="fas fa-user-slash me-2" aria-hidden="true"></i>Employee Separation</button></li>
                                     <?php else: ?>
                                         <li><button type="button" class="dropdown-item text-success"
                                             onclick="setActivateTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')"

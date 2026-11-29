@@ -20,6 +20,7 @@ function toggleSidebar() {
         if (sidebar.classList.contains('show')) {
             body.classList.add('mobile-sidebar-active');
             document.documentElement.classList.add('mobile-sidebar-active');
+            scrollSidebarToNotification();
         } else {
             body.classList.remove('mobile-sidebar-active');
             document.documentElement.classList.remove('mobile-sidebar-active');
@@ -29,8 +30,58 @@ function toggleSidebar() {
         document.documentElement.classList.toggle('sidebar-collapsed');
         const isCollapsed = document.documentElement.classList.contains('sidebar-collapsed');
         localStorage.setItem('sidebar_collapsed', isCollapsed);
+        if (!isCollapsed) scrollSidebarToNotification();
     }
 }
+
+function scrollSidebarToNotification(fromTop = false) {
+    if (!document.body.matches('.hris-area, .role-employee')) return;
+
+    const portal = document.body.classList.contains('role-employee') ? 'employee' : 'hr';
+    const scrollKey = `sidebar-notification-scroll-${portal}-${document.body.dataset.sidebarLoginId}`;
+
+    const sidebar = document.getElementById('sidebar');
+    const badges = [...(sidebar?.querySelectorAll('.sidebar-nav a .badge') || [])];
+    const badge = document.body.classList.contains('role-employee')
+        ? badges.reduce((highest, current) =>
+            Number(current.dataset.notificationCount) > Number(highest?.dataset.notificationCount || 0)
+                ? current : highest, null)
+        : badges[0];
+    const item = badge?.closest('a');
+    if (!item) return;
+    const target = item.getBoundingClientRect().top - sidebar.getBoundingClientRect().top
+        + sidebar.scrollTop - sidebar.clientHeight / 2 + item.clientHeight / 2;
+    if (sessionStorage.getItem(scrollKey)) {
+        return;
+    }
+    sessionStorage.setItem(scrollKey, '1');
+
+    if (fromTop) sidebar.scrollTop = 0;
+    const start = sidebar.scrollTop;
+    const distance = target - start;
+    const duration = 1000;
+    const started = performance.now();
+
+    function animate(now) {
+        const progress = Math.min((now - started) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        sidebar.scrollTop = start + distance * eased;
+        if (progress < 1) {
+            requestAnimationFrame(animate);
+        } else {
+            item.querySelector('.nav-text')?.classList.add('sidebar-notification-breathe');
+        }
+    }
+    requestAnimationFrame(animate);
+}
+
+window.addEventListener('load', function () {
+    if (window.matchMedia('(min-width: 993px)').matches
+        && !document.documentElement.classList.contains('sidebar-collapsed')) {
+        // Browser scroll restoration can run after DOMContentLoaded on refresh.
+        setTimeout(() => scrollSidebarToNotification(true), 250);
+    }
+});
 
 /**
  * Mark all notifications as read (AJAX)

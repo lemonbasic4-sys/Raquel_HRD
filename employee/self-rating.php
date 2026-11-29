@@ -2262,7 +2262,7 @@ require_once '../includes/header.php';
                     </h5>
                 </div>
                 <div class="card-body">
-                    <form method="POST" action="" data-autosave="self-rating-form" data-validate novalidate autocomplete="off">
+                    <form method="POST" action="" data-autosave="self-rating-form" data-validate data-hide-valid-state novalidate autocomplete="off">
                         <?php echo csrfField(); ?>
                         <?php if ($edit_eval): ?>
                             <input type="hidden" name="edit_id" value="<?php echo (int) $edit_eval['evaluation_id']; ?>">
