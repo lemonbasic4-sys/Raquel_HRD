@@ -314,7 +314,7 @@ $department_employee_total = (int) $conn->query("SELECT COUNT(*) as cnt FROM emp
 </div>
 
 <!-- Add Dept Modal -->
-<div class="modal fade" id="addDeptModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="addDeptModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST" action="">
@@ -346,7 +346,7 @@ $department_employee_total = (int) $conn->query("SELECT COUNT(*) as cnt FROM emp
 </div>
 
 <!-- Edit Dept Modal -->
-<div class="modal fade" id="editDeptModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="editDeptModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST" action="">
@@ -381,7 +381,7 @@ $department_employee_total = (int) $conn->query("SELECT COUNT(*) as cnt FROM emp
 </div>
 
 <!-- Delete Modal -->
-<div class="modal fade" id="deleteDeptModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="deleteDeptModal" tabindex="-1">
     <div class="modal-dialog modal-sm">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
@@ -400,6 +400,7 @@ $department_employee_total = (int) $conn->query("SELECT COUNT(*) as cnt FROM emp
     </div>
 </div>
 
+<?php require __DIR__ . '/../includes/modal-pop-animation.php'; ?>
 <script>
     function openEditModal(id, name, desc, active) {
         document.getElementById('editDeptId').value = id;

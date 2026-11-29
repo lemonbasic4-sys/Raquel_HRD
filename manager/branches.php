@@ -583,7 +583,7 @@ $branch_user_total = (int) $conn->query("SELECT COUNT(*) as cnt FROM users WHERE
 </div>
 
 <!-- ─── Add Branch Modal ─────────────────────────────────── -->
-<div class="modal fade" id="addBranchModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="addBranchModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST" action="">
@@ -615,7 +615,7 @@ $branch_user_total = (int) $conn->query("SELECT COUNT(*) as cnt FROM users WHERE
 </div>
 
 <!-- ─── Edit Branch Modal ────────────────────────────────── -->
-<div class="modal fade" id="editBranchModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="editBranchModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST" action="">
@@ -646,7 +646,7 @@ $branch_user_total = (int) $conn->query("SELECT COUNT(*) as cnt FROM users WHERE
 </div>
 
 <!-- ─── Delete Confirmation Modal ────────────────────────── -->
-<div class="modal fade" id="deleteBranchModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="deleteBranchModal" tabindex="-1">
     <div class="modal-dialog modal-sm">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
@@ -665,6 +665,7 @@ $branch_user_total = (int) $conn->query("SELECT COUNT(*) as cnt FROM users WHERE
     </div>
 </div>
 
+<?php require __DIR__ . '/../includes/modal-pop-animation.php'; ?>
 <script>
     // ─── Edit Modal Prefill ──────────────────────────────────
     function openEditModal(id, name, location) {

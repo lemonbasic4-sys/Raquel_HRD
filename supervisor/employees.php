@@ -726,7 +726,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 </div>
 
 <!-- Separation (Deactivate) Confirmation Modal -->
-<div class="modal fade" id="deactivateModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="deactivateModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-warning">
@@ -793,7 +793,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 </div>
 
 <!-- Delete Confirmation Modal -->
-<div class="modal fade" id="deleteModal" tabindex="-1">
+<div class="modal fade pop-animated-modal" id="deleteModal" tabindex="-1">
     <div class="modal-dialog modal-sm">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
@@ -812,6 +812,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
     </div>
 </div>
 
+<?php require __DIR__ . '/../includes/modal-pop-animation.php'; ?>
 <script>
     let deactivateTargetId = null;
     function setDeactivateTarget(id, name) {
