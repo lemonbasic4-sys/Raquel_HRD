@@ -50,6 +50,7 @@ function hrHistorySelect(bool $detail = false): string
         ev.created_at,ev.updated_at,ev.submitted_date,ev.approved_date';
     return "SELECT $fields,ev.submitted_date AS submitted_at,e.employee_code,
         CONCAT(e.first_name,' ',e.last_name) AS employee_name,e.job_title,e.rank_category_id,e.profile_picture,
+        (SELECT u.profile_picture FROM users u WHERE u.employee_id=e.employee_id AND u.profile_picture IS NOT NULL AND u.profile_picture<>'' ORDER BY u.user_id LIMIT 1) AS user_profile_picture,
         d.department_name,b.branch_name,et.template_name,et.form_code,
         ep.package_id,ep.status AS package_status,
         COALESCE(ep.evaluation_type,et.evaluation_type,ev.evaluation_type) AS package_evaluation_type,

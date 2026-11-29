@@ -1,7 +1,7 @@
 <?php
 if (!defined('HR_HISTORY_DETAIL_RENDER')) { http_response_code(403); exit; }
 $status = $row['status'];
-$initials = strtoupper(substr($row['employee_name'], 0, 1) . substr(explode(' ', $row['employee_name'])[1] ?? '', 0, 1));
+$employeeAvatar = getUserAvatar($row['user_profile_picture'] ?? null, $row['profile_picture'] ?? null);
 ?>
     <!-- History Modal for <?php echo $row['evaluation_id']; ?> -->
     <div class="modal fade modal-premium history-detail-modal" id="reviewModal<?php echo $row['evaluation_id']; ?>" tabindex="-1" aria-labelledby="reviewModalTitle<?php echo $row['evaluation_id']; ?>" aria-hidden="true">
@@ -59,11 +59,7 @@ $initials = strtoupper(substr($row['employee_name'], 0, 1) . substr(explode(' ',
                     <div class="eval-summary-header">
                         <div class="d-flex align-items-center gap-3">
                             <div class="history-employee-avatar">
-                                <?php if (!empty($row['profile_picture'])): ?>
-                                    <img src="<?php echo e(getEmployeeAvatar($row['profile_picture'])); ?>" alt="<?php echo e($row['employee_name']); ?> profile picture">
-                                <?php else: ?>
-                                    <?php echo e($initials); ?>
-                                <?php endif; ?>
+                                <img src="<?php echo e($employeeAvatar); ?>" alt="<?php echo e($row['employee_name']); ?> profile picture">
                             </div>
                             <div class="history-employee-copy">
                                 <h4 class="mb-1 fw-bold text-dark"><?php echo e($row['employee_name']); ?></h4>
