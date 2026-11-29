@@ -367,14 +367,14 @@ function annualCycleRosterPreview($conn, int $departmentId): array
             $kra = array_values(array_filter($criteria,static fn($row)=>$row['section']==='KRA'));
             $behavior = array_values(array_filter($criteria,static fn($row)=>$row['section']==='Behavior'));
             if ($kra && (int)round(array_sum(array_column($kra,'weight'))*100)===10000
-                && array_column($behavior,'criterion_name')===array_column(annualCoreValues(),'name')
+                && $behavior && !in_array('', array_map('trim', array_column($behavior,'criterion_name')), true)
                 && (float)$template['kra_weight']===80.0 && (float)$template['behavior_weight']===20.0) {
                 $validTemplate = true;
                 $employee['form_creator_position_name'] = $template['creator_position_name'];
                 break;
             }
         }
-        if (!$validTemplate) $issues[] = 'Annual form from immediate head missing or invalid (80/20, eight Core Values, KRA 100%)';
+        if (!$validTemplate) $issues[] = 'Annual form from immediate head missing or invalid (80/20, Core Values, KRA 100%)';
         $employee['issues'] = $issues;
     }
     unset($employee);
@@ -575,9 +575,12 @@ function annualCanSeeOwnPeerNames($conn, array $actor, array $member): bool
         [(int)$member['cycle_id'], (int)$member['position_id'], (int)$member['employee_id']]);
 }
 
-function annualValidateScores(array $scores): array
+function annualValidateScores(array $scores, ?int $expectedCount = null): array
 {
-    if (count($scores) !== 8 || array_keys($scores) !== range(0, 7)) throw new DomainException('Rate all eight Core Behaviors & Values.');
+    $count = count($scores);
+    if ($count < 1 || ($expectedCount !== null && $count !== $expectedCount) || array_keys($scores) !== range(0, $count - 1)) {
+        throw new DomainException('Rate all Core Behaviors & Values in this form.');
+    }
     foreach ($scores as &$score) {
         if (!is_scalar($score) || !is_numeric($score) || !is_finite((float)$score)
             || (float)$score < 1 || (float)$score > 4 || abs(round((float)$score, 2) - (float)$score) > 0.00001) {
@@ -607,11 +610,11 @@ function annualCalculate(array $kraRows, array $self, array $peers): array
     if ($weight !== 10000) throw new DomainException('KRA item weights must total exactly 100%.');
     $sums = $self;
     foreach ($peers as $scores) {
-        $scores = annualValidateScores($scores);
+        $scores = annualValidateScores($scores, count($self));
         foreach ($scores as $i => $score) $sums[$i] += $score;
     }
     $averages = array_map(static fn($sum) => $sum / (count($peers) + 1), $sums);
-    $core = round(array_sum($averages) / 8, 2);
+    $core = round(array_sum($averages) / count($averages), 2);
     $kra = round($kra, 2);
     return ['kra' => $kra, 'core' => $core, 'item_averages' => $averages,
         'peer_count' => count($peers), 'total' => round($kra * .8 + $core * .2, 2)];
@@ -647,13 +650,13 @@ function annualCandidate($conn, array $member): array
 function annualApplyCoreAdjustments(array $candidate, array $adjustments): array
 {
     if (!$adjustments) { $candidate['core_adjustments_changed']=false; return $candidate; }
-    $adjustments=annualValidateScores($adjustments);
+    $adjustments=annualValidateScores($adjustments, count($candidate['item_averages']));
     $changed=false;
     foreach ($adjustments as $i=>$score) {
         if (abs((float)$candidate['item_averages'][$i]-(float)$score)>.00001) $changed=true;
     }
     $candidate['item_averages']=$adjustments;
-    $candidate['core']=round(array_sum($adjustments)/8,2);
+    $candidate['core']=round(array_sum($adjustments)/count($adjustments),2);
     $candidate['total']=round($candidate['kra']*.8+$candidate['core']*.2,2);
     $candidate['core_adjustments_changed']=$changed;
     return $candidate;
@@ -683,10 +686,8 @@ function annualRegisterSubmission($conn, int $evaluationId): void
     $criteria = annualQuery($conn, "SELECT ec.criterion_name, es.score_value FROM evaluation_criteria ec
         JOIN evaluation_scores es ON es.criterion_id=ec.criterion_id AND es.evaluation_id=?
         WHERE ec.section='Behavior' ORDER BY ec.sort_order, ec.criterion_id", [$evaluationId]);
-    if (array_column($criteria, 'criterion_name') !== array_column(annualCoreValues(), 'name')) {
-        throw new DomainException('This Annual template must use the eight standard Core Behaviors & Values. Ask its creator to publish an updated template.');
-    }
-    $values = json_encode(annualValidateScores(array_column($criteria, 'score_value')));
+    $expectedBehaviorCount = (int)(annualQuery($conn, "SELECT COUNT(*) AS count FROM evaluation_criteria WHERE template_id=? AND section='Behavior'", [(int)$ev['template_id']])[0]['count'] ?? 0);
+    $values = json_encode(annualValidateScores(array_column($criteria, 'score_value'), $expectedBehaviorCount));
     $individualTemplate=annualQuery($conn,'SELECT * FROM evaluation_templates WHERE template_id=? AND individual_workflow=1',[(int)$ev['template_id']])[0]??null;
     if ($individualTemplate) {
         if(!annualQuery($conn,'SELECT 1 FROM annual_evaluation_members WHERE evaluation_id=?',[$evaluationId])) {
@@ -902,8 +903,8 @@ function annualSubmitPeers($conn, array $actor, int $evaluationId, array $scores
             [(int)$member['cycle_id'],(int)$actor['employee_id'],(int)$member['employee_id']]);
         if ($exists) throw new DomainException('Your submitted rating is locked and cannot be edited.');
         // Resolve omitted peer ratings from the employee submission, never from browser defaults.
-        $scores=annualValidateScores(annualResolveReviewOverrides(
-            annualValidateScores(json_decode($member['self_values_json'] ?? '[]',true) ?: []),$scores));
+        $selfScores = annualValidateScores(json_decode($member['self_values_json'] ?? '[]', true) ?: []);
+        $scores = annualValidateScores(annualResolveReviewOverrides($selfScores, $scores), count($selfScores));
         $late=!empty($member['is_late_participant']) || !empty($rater['is_late_participant']) ? 1 : 0;
         annualQuery($conn,'INSERT INTO annual_peer_submissions (cycle_id,rater_employee_id,target_employee_id,submitted_by,scores_json,rater_signature_data,rater_signed_at,is_late) VALUES (?,?,?,?,?,?,?,?)',
             [(int)$member['cycle_id'],(int)$actor['employee_id'],(int)$member['employee_id'],(int)$actor['user_id'],json_encode($scores),$signature !== '' ? $signature : null,$signature !== '' ? date('Y-m-d H:i:s') : null,$late]);

@@ -27,6 +27,7 @@ $view = (string)($_GET['view'] ?? 'list');
 $historyView=$view==='history';
 if ($historyView) $view='peers';
 $evaluationId = (int)($_GET['evaluation_id'] ?? 0);
+$behaviorItems = $evaluationId > 0 ? annualQuery($conn, "SELECT ec.criterion_name AS name, ec.kpi_description AS kpi FROM evaluation_criteria ec JOIN evaluations ev ON ev.template_id=ec.template_id WHERE ev.evaluation_id=? AND ec.section='Behavior' ORDER BY ec.sort_order,ec.criterion_id", [$evaluationId]) : [];
 if (!$evaluationId && $view==='list') $view='peers';
 $cycleId = (int)($_GET['cycle_id'] ?? 0);
 $error = '';
@@ -320,7 +321,7 @@ require_once __DIR__ . '/header.php';
                 <?php elseif ($peerTemplateNames): ?>
                     <p class="small fw-semibold mt-2 mb-1" style="overflow-wrap:anywhere;"><i class="fas fa-file-alt me-1" aria-hidden="true"></i><?php echo e($peerTemplateNames[0]); ?></p>
                 <?php endif; ?>
-            <?php endif; ?><p class="text-muted small mb-0"><?php echo $historyView ? 'Completed department evaluations and their approved results. View only.' : ($view==='peers' ? 'Rate your coworkers on the eight Core Behaviors & Values items.' : 'Review submitted self-ratings, department 360 participation, and annual results.'); ?></p></div>
+            <?php endif; ?><p class="text-muted small mb-0"><?php echo $historyView ? 'Completed department evaluations and their approved results. View only.' : ($view==='peers' ? 'Rate your coworkers on their Core Behaviors & Values items.' : 'Review submitted self-ratings, department 360 participation, and annual results.'); ?></p></div>
                 <?php if ($view==='peers'): ?>
                 <div class="annual-peer-size">
                     <div class="package-stat" aria-label="Department overall score: <?php echo $departmentOverallScore===null ? 'not available' : number_format($departmentOverallScore,2).' out of 4'; ?>, based on <?php echo count($departmentCompletedScores); ?> of <?php echo count($members); ?> complete employee scores">
@@ -445,7 +446,7 @@ require_once __DIR__ . '/header.php';
             <section class="annual-submitted-details">
                 <nav class="annual-review-tabs annual-head-review-tabs" role="tablist" aria-label="Submitted evaluation sections">
                     <button class="active" id="headKraTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#headKraPanel" aria-controls="headKraPanel" aria-selected="true"><i class="fas fa-chart-pie me-2" aria-hidden="true"></i>Key Result Areas <span><?php echo count($headReviewKra); ?></span></button>
-                    <button id="headCoreTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#headCorePanel" aria-controls="headCorePanel" aria-selected="false"><i class="fas fa-users me-2" aria-hidden="true"></i>Core Behaviors &amp; Values <span>8</span></button>
+                    <button id="headCoreTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#headCorePanel" aria-controls="headCorePanel" aria-selected="false"><i class="fas fa-users me-2" aria-hidden="true"></i>Core Behaviors &amp; Values <span><?php echo count($behaviorItems); ?></span></button>
                     <button id="headPlanTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#headPlanPanel" aria-controls="headPlanPanel" aria-selected="false"><i class="fas fa-seedling me-2" aria-hidden="true"></i>Developmental Plan <span><?php echo count($headPlans); ?></span></button>
                     <button id="headRemarksTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#headRemarksPanel" aria-controls="headRemarksPanel" aria-selected="false"><i class="fas fa-file-signature me-2" aria-hidden="true"></i>Remarks &amp; Signature</button>
                 </nav>
@@ -475,7 +476,7 @@ require_once __DIR__ . '/header.php';
                         <?php foreach ($headDepartmentPeers as $peer): ?><th scope="col" class="text-end"><?php echo e($peer['rater_name']); ?></th><?php endforeach; ?>
                         <th scope="col" class="text-end">Combined average</th>
                     </tr></thead>
-                    <tbody><?php foreach (annualCoreValues() as $i=>$value): ?><tr>
+                    <tbody><?php foreach ($behaviorItems as $i=>$value): ?><tr>
                         <td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td>
                         <td class="text-end"><?php echo number_format((float)$headReviewSelf[$i],2); ?></td>
                         <?php foreach ($headDepartmentPeers as $peer): ?><td class="text-end"><?php echo number_format($peer['ratings'][$i],2); ?></td><?php endforeach; ?>
@@ -483,8 +484,8 @@ require_once __DIR__ . '/header.php';
                     </tr><?php endforeach; ?></tbody>
                     <tfoot><tr>
                         <th scope="row">Average</th>
-                        <td class="text-end"><strong><?php echo number_format(array_sum($headReviewSelf)/count(annualCoreValues()),2); ?></strong></td>
-                        <?php foreach ($headDepartmentPeers as $peer): ?><td class="text-end"><strong><?php echo number_format(array_sum($peer['ratings'])/count(annualCoreValues()),2); ?></strong></td><?php endforeach; ?>
+                        <td class="text-end"><strong><?php echo number_format(array_sum($headReviewSelf)/count($behaviorItems),2); ?></strong></td>
+                        <?php foreach ($headDepartmentPeers as $peer): ?><td class="text-end"><strong><?php echo number_format(array_sum($peer['ratings'])/count($behaviorItems),2); ?></strong></td><?php endforeach; ?>
                         <td class="text-end"><strong><?php echo number_format($headCombined['core'],2); ?></strong></td>
                     </tr></tfoot>
                 </table>
@@ -557,7 +558,7 @@ require_once __DIR__ . '/header.php';
                     <div class="alert alert-info">You are this employee's immediate head. Leave KRA and behavior fields blank to retain the employee's submitted ratings. Enter a value only for an item you want to change. Both will save together after confirmation.</div>
                     <nav class="annual-review-tabs" role="tablist" aria-label="Rating sections">
                         <button class="active" id="annualRateKraTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualRateKraPanel" aria-controls="annualRateKraPanel" aria-selected="true"><i class="fas fa-chart-pie me-2" aria-hidden="true"></i>Key Result Areas · Immediate-head review <span><?php echo count($rateKras); ?></span></button>
-                        <button id="annualRateCoreTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualRateCorePanel" aria-controls="annualRateCorePanel" aria-selected="false"><i class="fas fa-users me-2" aria-hidden="true"></i>Core Behaviors &amp; Values · Your 360 rating <span>8</span></button>
+                        <button id="annualRateCoreTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualRateCorePanel" aria-controls="annualRateCorePanel" aria-selected="false"><i class="fas fa-users me-2" aria-hidden="true"></i>Core Behaviors &amp; Values · Your 360 rating <span><?php echo count($behaviorItems); ?></span></button>
                         <button id="annualRatePlanTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualRatePlanPanel" aria-controls="annualRatePlanPanel" aria-selected="false"><i class="fas fa-seedling me-2" aria-hidden="true"></i>Developmental Plan</button>
                         <button id="annualRateReviewTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualRateReviewPanel" aria-controls="annualRateReviewPanel" aria-selected="false"><i class="fas fa-clipboard-check me-2" aria-hidden="true"></i>Review &amp; Submit</button>
                     </nav>
@@ -575,11 +576,11 @@ require_once __DIR__ . '/header.php';
                 <?php endif; ?>
                 <?php if (!$canFinalize || $submitted): ?><section class="annual-probation-section annual-peer-rating-section" id="annualRateCorePanel"><h3 class="h5 annual-review-section"><span><i class="fas fa-users me-2" aria-hidden="true"></i>Core Behaviors &amp; Values · Your 360 rating</span><small>Behavior Weight: 20%</small></h3><?php endif; ?>
                 <?php if ($canFinalize && !$submitted): ?><p class="small text-muted">Leave blank to retain the employee's self-rating. Enter a value only to override that item.</p><?php endif; ?>
-                <?php if (!$canFinalize && !$submitted): ?><p class="small text-muted">Leave fields blank to retain the employee’s self-ratings. Enter a value only for a behavior you want to change. Submitting confirms all eight effective ratings.</p><?php endif; ?>
+                <?php if (!$canFinalize && !$submitted): ?><p class="small text-muted">Leave fields blank to retain the employee’s self-ratings. Enter a value only for a behavior you want to change. Submitting confirms all effective ratings.</p><?php endif; ?>
                 <div class="table-responsive annual-score-table-wrap"><table class="table align-middle annual-rating-table annual-score-table"><thead><tr><th>Criterion</th><th class="text-end">Employee self-rating</th><th class="text-end">Your 360 rating (1–4)</th></tr></thead><tbody>
                 <?php $selfValues=json_decode($member['self_values_json'] ?? '[]',true) ?: [];
                 $scores=$submitted ? json_decode($submitted['scores_json'],true) : ($_POST['scores'] ?? []);
-                foreach (annualCoreValues() as $i=>$value): ?>
+                foreach ($behaviorItems as $i=>$value): ?>
                     <tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><strong><?php echo isset($selfValues[$i]) ? number_format((float)$selfValues[$i],2) : '—'; ?></strong></td><td>
                         <input class="form-control annual-number" type="number" inputmode="decimal" min="1" max="4" step="0.01" placeholder="Unchanged"
                             name="scores[<?php echo $i; ?>]" aria-label="Rating for <?php echo e($value['name']); ?>" data-label="<?php echo e($value['name']); ?>" data-self-rating="<?php echo e($selfValues[$i] ?? ''); ?>"
@@ -677,7 +678,7 @@ require_once __DIR__ . '/header.php';
             <div class="mb-4"><?php require __DIR__.'/annual-result-cards.php'; ?></div>
             <?php endif; ?>
             <div class="table-responsive annual-score-table-wrap"><table class="table align-middle annual-score-table annual-core-score-table"><thead><tr><th>Criterion</th><th class="text-end">Self-rating</th><?php foreach ($peers as $i=>$p): ?><th class="text-end"><?php echo e($named ? $p['rater_name'] : 'Employee '.($i+1)); ?></th><?php endforeach; ?><th class="text-end">Combined average</th></tr></thead><tbody>
-            <?php foreach (annualCoreValues() as $i=>$value): ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><?php echo number_format((float)$self[$i],2); ?></td><?php foreach ($peers as $p): $peerScores=json_decode($p['scores_json'],true); ?><td class="text-end"><?php echo number_format((float)$peerScores[$i],2); ?></td><?php endforeach; ?><td class="text-end"><?php echo number_format($candidate['item_averages'][$i],2); ?></td></tr><?php endforeach; ?>
+            <?php foreach ($behaviorItems as $i=>$value): ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><?php echo number_format((float)$self[$i],2); ?></td><?php foreach ($peers as $p): $peerScores=json_decode($p['scores_json'],true); ?><td class="text-end"><?php echo number_format((float)$peerScores[$i],2); ?></td><?php endforeach; ?><td class="text-end"><?php echo number_format($candidate['item_averages'][$i],2); ?></td></tr><?php endforeach; ?>
             </tbody><tfoot><tr><th colspan="<?php echo 2+count($peers); ?>">Core Behaviors &amp; Values total</th><td class="text-end"><strong><?php echo number_format($candidate['core'],2); ?></strong><small>Weight: 20%</small></td></tr></tfoot></table></div>
         </section>
         <?php else: ?>
@@ -702,7 +703,7 @@ require_once __DIR__ . '/header.php';
         <?php endif; ?>
             <div class="annual-review-tabs" role="tablist" aria-label="Evaluation sections">
                 <button class="active" id="annualKraTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualKraPanel" aria-controls="annualKraPanel" aria-selected="true"><i class="fas fa-chart-pie me-2"></i>Key Result Areas (KRA) <span><?php echo count($kra); ?></span></button>
-                <button id="annualCoreTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualCorePanel" aria-controls="annualCorePanel" aria-selected="false"><i class="fas fa-users me-2"></i>Core Behaviors &amp; Values <span>8</span></button>
+                <button id="annualCoreTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualCorePanel" aria-controls="annualCorePanel" aria-selected="false"><i class="fas fa-users me-2"></i>Core Behaviors &amp; Values <span><?php echo count($behaviorItems); ?></span></button>
                 <button id="annualDecisionTab" class="<?php echo $editable && count($peers) >= $expected ? 'annual-next-step' : ''; ?>" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualDecisionPanel" aria-controls="annualDecisionPanel" aria-selected="false"><i class="fas fa-file-signature me-2"></i>Consolidation &amp; Final Score</button>
             </div>
             <div class="tab-content p-4">
@@ -720,7 +721,7 @@ require_once __DIR__ . '/header.php';
             <p class="small text-muted"><?php echo $named ? 'Rater names are visible to authorized consolidators only.' : 'Coworker identities are hidden. Employee labels identify anonymous responses only.'; ?></p>
             <div class="table-responsive annual-score-table-wrap"><table class="table annual-score-table annual-core-score-table"><thead><tr><th>Criterion</th><th class="text-end">Self-rating</th>
                 <?php foreach ($peers as $i=>$p): ?><th class="text-end"><?php echo e($named ? $p['rater_name'] : 'Employee '.($i+1)); ?></th><?php endforeach; ?><th class="text-end"><?php echo $editable ? 'Final reviewed rating' : 'Combined average'; ?></th></tr></thead><tbody>
-            <?php foreach (annualCoreValues() as $i=>$value): ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><?php echo number_format((float)$self[$i],2); ?></td>
+            <?php foreach ($behaviorItems as $i=>$value): ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><?php echo number_format((float)$self[$i],2); ?></td>
                 <?php foreach ($peers as $p): $pScores=json_decode($p['scores_json'],true); ?><td><?php echo number_format((float)$pScores[$i],2); ?></td><?php endforeach; ?><td>
                 <?php if ($editable): ?><input form="annualConsolidationForm" class="form-control annual-number annual-core-adjustment" type="number" inputmode="decimal" min="1" max="4" step="0.01" required name="core_adjustments[<?php echo $i; ?>]" aria-label="Final reviewed rating for <?php echo e($value['name']); ?>" value="<?php echo e($_POST['core_adjustments'][$i] ?? number_format($candidate['item_averages'][$i],2,'.','')); ?>">
                 <?php else: echo number_format($candidate['item_averages'][$i],2); endif; ?></td></tr><?php endforeach; ?>
@@ -818,7 +819,7 @@ function updateAnnualProgress() {
     const inputs=[...document.querySelectorAll('#annualRatingForm input[name^="scores["]')];
     const rated=inputs.filter(input=>annualEffectiveRating(input)!==null);
     const coreAverage=document.getElementById('annualPeerRatingAverage');
-    if (coreAverage) coreAverage.textContent=rated.length===8 ? (rated.reduce((sum,input)=>sum+annualEffectiveRating(input),0)/8).toFixed(2) : '—';
+    if (coreAverage) coreAverage.textContent=inputs.length && rated.length===inputs.length ? (rated.reduce((sum,input)=>sum+annualEffectiveRating(input),0)/rated.length).toFixed(2) : '—';
     const kraInputs=[...document.querySelectorAll('#annualRatingForm input.annual-rate-kra')];
     const kraTotal=document.getElementById('annualRateKraTotal');
     if (kraTotal) kraTotal.textContent=kraInputs.length && kraInputs.every(input=>annualEffectiveRating(input)!==null)
@@ -1040,7 +1041,7 @@ function updateAnnualProposedResult() {
     if (kraTotal) kraTotal.textContent=kra.toFixed(2);
     const coreInputs=[...form.querySelectorAll('.annual-core-adjustment')];
     if (coreInputs.some(input=>input.value==='' || !input.checkValidity())) { result.textContent='Complete valid Core Values ratings to preview the proposed score.'; return; }
-    const core=round2(coreInputs.length ? coreInputs.reduce((sum,input)=>sum+Number(input.value),0)/8 : Number(form.dataset.core));
+    const core=round2(coreInputs.length ? coreInputs.reduce((sum,input)=>sum+Number(input.value),0)/coreInputs.length : Number(form.dataset.core));
     const coreTotal=document.getElementById('annualReviewedCoreTotal');
     if (coreTotal) coreTotal.textContent=core.toFixed(2);
     const total=round2(kra*.8+core*.2);

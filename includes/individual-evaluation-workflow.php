@@ -88,7 +88,7 @@ function individualRegisterSubmission($conn,string $kind,array $ev,string $value
     foreach(annualQuery($conn,"SELECT u.user_id FROM {$kind}_required_raters rr JOIN users u ON u.employee_id=rr.rater_employee_id WHERE rr.cycle_id=? AND u.is_active=1 AND u.deleted_at IS NULL AND COALESCE(u.account_hold,0)=0 AND u.role IN ('Employee','HR Manager','HR Supervisor','HR Staff')",[$cycleId]) as $user) {
         $actor=($kind.'Actor')($conn,(int)$user['user_id']);
         if(!$actor || !($kind.'CanRate')($actor)) continue;
-        createNotification($conn,(int)$user['user_id'],ucfirst($kind).' 360 rating available','A coworker submitted an individual evaluation. Rate their eight Core Behaviors & Values.',($kind.'Url')($actor,'?view=rate&evaluation_id='.(int)$ev['evaluation_id']),'evaluations',true);
+        createNotification($conn,(int)$user['user_id'],ucfirst($kind).' 360 rating available','A coworker submitted an individual evaluation. Rate their Core Behaviors & Values.',($kind.'Url')($actor,'?view=rate&evaluation_id='.(int)$ev['evaluation_id']),'evaluations',true);
     }
     ($kind.'NotifyHeads')($conn,$member,ucfirst($kind).' self-rating submitted','KRA review is available. Final approval requires all assigned department peer ratings.');
     logAudit($conn,(int)$ev['submitted_by'],'CREATE',ucfirst($kind).' Individual Evaluation',(int)$ev['evaluation_id'],'Submitted with a snapshot of active Regular department peers.');

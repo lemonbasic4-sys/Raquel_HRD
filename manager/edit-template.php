@@ -78,6 +78,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $beh_names = $_POST['behavior_name'] ?? [];
     $beh_kpis = $_POST['behavior_kpi'] ?? [];
+    if (!$beh_names || count(array_filter($beh_names, static fn($name) => trim((string)$name) !== '')) !== count($beh_names)) {
+        redirectWith($template_edit_url . '?id=' . $template_id, 'danger', 'Add at least one Core Behavior and give every item a name.');
+    }
     if (in_array($evaluation_type, ['Annual','Quarterly'], true)) {
         if ((annualActor($conn, (int)$_SESSION['user_id'])['employment_status'] ?? '') !== 'Regular') {
             redirectWith($template_list_url, 'danger', 'Only an active regular head may manage '.$evaluation_type.' templates for direct reports.');
@@ -86,8 +89,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         catch (DomainException $e) { redirectWith($template_edit_url . '?id=' . $template_id, 'danger', $e->getMessage()); }
         $kra_weight = 80; $behavior_weight = 20;
         $behavior_framework_code = strtoupper($evaluation_type).'-CORE'; $behavior_framework_version = '1';
-        $beh_names = array_column(annualCoreValues(), 'name');
-        $beh_kpis = array_column(annualCoreValues(), 'kpi');
+        if ($evaluation_type === 'Annual' && ($beh_names !== array_column(annualCoreValues(), 'name') || $beh_kpis !== array_column(annualCoreValues(), 'kpi'))) {
+            $behavior_framework_version = substr(hash('sha256', json_encode([$beh_names, $beh_kpis])), 0, 16);
+        }
     }
 
     $department_stmt = $conn->prepare("SELECT department_id FROM departments WHERE department_name = ? AND is_active = 1 AND deleted_at IS NULL LIMIT 1");
@@ -1375,7 +1379,7 @@ function renderFormulaBox() {
     const bPct   = isProbationary ? 20 : behW;
 
     const subtitles = {
-        Annual:    'Each KRA item has a weight % (summing to 100%). Core Behaviors & Values are rated via a 360° department peer review — self-rating + all same-department peers, then averaged across the 8 items.',
+        Annual:    'Each KRA item has a weight % (summing to 100%). Core Behaviors & Values are rated via a 360° department peer review — self-rating + all same-department peers, then averaged across the configured items.',
         Quarterly: 'Each KRA item has a weight % (summing to 100%). Core Behaviors & Values are rated via department peers (self + peers averaged) across the 8 standard items.',
         Initial:   'Probationary Initial phase. KRA and Core Values are rated individually by the immediate head. Core Values score = simple average of all Core Values items rated. Weights are fixed at 80/20.',
         Final:     'Probationary Final phase. KRA and Core Values are rated individually by the immediate head. Core Values score = simple average of all Core Values items rated. Weights are fixed at 80/20.',
@@ -1407,7 +1411,7 @@ function renderFormulaBox() {
         '<div style="margin-bottom:0.5rem;">' +
             '<span style="color:#0d47a1;font-weight:600;">Step 2 — Core Values Average</span><br>' +
             '<code style="background:#e3f2fd;padding:2px 6px;border-radius:4px;font-size:0.85em;">' +
-                'Core Avg = &Sigma; ( Per-item Avg ) &divide; 8 items' +
+                'Core Avg = &Sigma; ( Per-item Avg ) &divide; number of items' +
             '</code><br>' +
             peerNote[type] +
         '</div>' +

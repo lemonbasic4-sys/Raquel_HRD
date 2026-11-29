@@ -138,7 +138,7 @@ function employeePerformanceHistory($conn, int $employeeId, bool $includeImports
         $ev['peer_summary'] = $peer;
         $ev['criteria'] = [];
         $behaviorRows = array_values(array_filter($scores[$id] ?? [], static fn($r) => $r['section'] !== 'KRA'));
-        $coreNames = array_column(annualCoreValues(), 'name');
+        $coreNames = array_column($behaviorRows, 'criterion_name');
         $snapshotKra = $snapshot['kra_rows'] ?? [];
         foreach ($scores[$id] ?? [] as $row) {
             $kra = $row['section'] === 'KRA';

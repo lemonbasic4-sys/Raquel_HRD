@@ -48,7 +48,9 @@ $annualResultComplete=$annualResultMember && count($annualReceivedPeers)>=($peer
 $annualNamedPeers=(bool)$annualResultMember;
 $annualReceivedPeers=$annualResultMember ? ($peerEvalType === 'quarterly' ? quarterlyPeers($conn,$annualResultMember,$annualNamedPeers) : annualPeers($conn,$annualResultMember,$annualNamedPeers)) : [];
 $annualPeerSelf=$annualResultMember ? (json_decode($annualResultMember['self_values_json'] ?? '[]',true) ?: []) : [];
-$annualPeerBreakdown=$annualResultMember && count($annualPeerSelf)===count(annualCoreValues())
+$expectedBehaviorCount=$peerEvalType === 'quarterly' ? count(quarterlyCoreValues())
+    : (int)(annualQuery($conn, "SELECT COUNT(*) AS count FROM evaluation_criteria WHERE template_id=? AND section='Behavior'", [(int)$evaluation['template_id']])[0]['count'] ?? 0);
+$annualPeerBreakdown=$annualResultMember && $expectedBehaviorCount > 0 && count($annualPeerSelf)===$expectedBehaviorCount
     ? ($peerEvalType === 'quarterly' ? quarterlyCandidate($conn,$annualResultMember) : annualCandidate($conn,$annualResultMember)) : null;
 $criteria_stmt = $conn->prepare("SELECT ec.section, ec.criterion_name, ec.description, ec.weight, es.score_value,
         es.dept_manager_override_score, es.supervisor_override_score, es.manager_override_score,
