@@ -255,6 +255,19 @@ require_once '../includes/header.php';
     max-width: min(1120px, calc(100vw - 32px));
     width: calc(100vw - 32px);
 }
+@keyframes historyDetailPop {
+    from { opacity: 0; transform: translateY(60px) scale(.9); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.history-detail-modal .modal-content.history-await { opacity: 0; }
+.history-detail-modal .modal-content.history-enter {
+    animation: historyDetailPop .65s cubic-bezier(.16, 1, .3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .history-detail-modal .modal-content.history-enter {
+        animation: historyDetailPop .3s ease-out both;
+    }
+}
 .history-detail-modal .modal-content {
     height: min(820px, calc(100dvh - 32px));
     max-height: calc(100dvh - 32px);

@@ -23,6 +23,19 @@
     window.histFilter = setStatus;
     window.filterByStatus = setStatus;
 
+    function openHistoryModal(modal) {
+        const content = modal.querySelector('.modal-content');
+        content?.classList.remove('history-enter');
+        content?.classList.add('history-await');
+        modal.addEventListener('shown.bs.modal', () => {
+            if (!content) return;
+            content.classList.remove('history-await');
+            void content.offsetWidth;
+            content.classList.add('history-enter');
+        }, {once: true});
+        bootstrap.Modal.getOrCreateInstance(modal).show();
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         const labels = {branch:'All Branches', department:'All Departments', template:'All Forms', evaluation_type:'All Types'};
         for (const [key, id] of Object.entries(ids)) {
@@ -76,7 +89,7 @@
         if (!button) return;
         const id = button.dataset.historyDetail;
         let modal = document.getElementById('reviewModal' + id);
-        if (modal) { bootstrap.Modal.getOrCreateInstance(modal).show(); return; }
+        if (modal) { openHistoryModal(modal); return; }
         const original = button.innerHTML;
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
@@ -94,7 +107,7 @@
             document.body.appendChild(modal);
             modal.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(element => bootstrap.Tooltip.getOrCreateInstance(element));
             modal.querySelectorAll('.score-input').forEach(input => input.addEventListener('input', () => { if (+input.value > 4) input.value='4.00'; }));
-            bootstrap.Modal.getOrCreateInstance(modal).show();
+            openHistoryModal(modal);
         } catch (error) {
             const alert = document.createElement('div');
             alert.id = 'historyDetailError';
