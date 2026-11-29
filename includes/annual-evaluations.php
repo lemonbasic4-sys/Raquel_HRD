@@ -567,6 +567,7 @@ function annualCanSeeNames($conn, array $actor, array $member): bool
 function annualCanSeeOwnPeerNames($conn, array $actor, array $member): bool
 {
     if ((int)$actor['employee_id'] !== (int)$member['employee_id']) return false;
+    if (in_array($actor['role'], ['HR Supervisor', 'HR Staff'], true)) return true;
     if (annualIsHrDepartment($actor) && $actor['role'] === 'HR Manager') return true;
     // A head is identified by the review assignments saved in this department cycle.
     $reviewerSql = hrEvaluationReviewerSql('m', (string)(int)$member['department_id']);
