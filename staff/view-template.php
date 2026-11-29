@@ -1,5 +1,5 @@
 <?php
-$page_title = 'View Template';
+$page_title = 'View Form';
 require_once '../includes/session-check.php';
 checkRole(['HR Manager', 'HR Supervisor', 'HR Staff', 'Employee', 'President and CEO']);
 require_once '../includes/functions.php';
@@ -9,7 +9,7 @@ if (!ensureHierarchicalEvaluationSchema($conn)) {
 }
 $viewer_context = getEvaluationTemplateCreatorContext($conn, (int)($_SESSION['user_id'] ?? 0));
 if (!canViewEvaluationTemplates($viewer_context)) {
-    redirectWith(BASE_URL . '/employee/dashboard.php', 'danger', 'Your account is not authorized to view evaluation templates.');
+    redirectWith(BASE_URL . '/employee/dashboard.php', 'danger', 'Your account is not authorized to view evaluation forms.');
 }
 $template_list_url = !empty($viewer_context['is_ceo'])
     ? BASE_URL . '/employee/evaluation-templates.php'
@@ -40,7 +40,7 @@ $template = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
 if (!$template) {
-    redirectWith($template_list_url, 'danger', 'Template not found or is no longer active.');
+    redirectWith($template_list_url, 'danger', 'Form not found or is no longer active.');
 }
 $hris_template_role = (string)($viewer_context['role'] ?? '');
 if ((!empty($viewer_context['is_ceo']) || in_array($hris_template_role, ['HR Manager', 'HR Supervisor'], true))
@@ -51,7 +51,7 @@ if ((!empty($viewer_context['is_ceo']) || in_array($hris_template_role, ['HR Man
         : ((($viewer_context['role'] ?? '') === 'HR Supervisor')
             ? BASE_URL . '/supervisor/templates.php'
             : BASE_URL . '/manager/templates.php');
-    redirectWith($library_url, 'danger', 'This template is not in your template library.');
+    redirectWith($library_url, 'danger', 'This template is not in your form library.');
 }
 $viewer_role = (string)($viewer_context['role'] ?? '');
 $can_view_all_departments = !empty($viewer_context['is_ceo'])
@@ -112,12 +112,12 @@ require_once '../includes/header.php';
 
 <div class="template-view-page">
     <div class="template-view-hero mb-4">
-        <div class="template-breadcrumb"><a href="<?php echo $template_list_url; ?>">Template Library</a><i class="fas fa-chevron-right"></i><span>Template details</span></div>
+        <div class="template-breadcrumb"><a href="<?php echo $template_list_url; ?>">Form Library</a><i class="fas fa-chevron-right"></i><span>Form details</span></div>
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-4">
             <div class="min-w-0">
                 <div class="template-eyebrow"><i class="fas fa-file-signature me-2"></i>Evaluation template</div>
                 <h1 class="template-title"><?php echo e($template['template_name']); ?></h1>
-                <p class="template-description mb-0"><?php echo nl2br(e($template['description'] ?: 'No description has been added to this template.')); ?></p>
+                <p class="template-description mb-0"><?php echo nl2br(e($template['description'] ?: 'No description has been added to this form.')); ?></p>
             </div>
             <div class="template-hero-actions">
                 <span class="template-readonly"><i class="fas fa-lock me-1"></i>View only</span>
@@ -142,7 +142,7 @@ require_once '../includes/header.php';
     <div class="row g-4">
         <aside class="col-lg-4 order-2">
             <section class="content-card template-panel mb-4">
-                <div class="template-panel-header"><h2><i class="fas fa-circle-info"></i>Template overview</h2></div>
+                <div class="template-panel-header"><h2><i class="fas fa-circle-info"></i>Form overview</h2></div>
                 <div class="card-body">
                     <div class="detail-item"><span>Created by</span><strong><?php echo e($template['created_by_name'] ?: 'Not specified'); ?><?php if (!empty($template['created_by_role'])): ?><small><?php echo e($template['created_by_role']); ?></small><?php endif; ?></strong></div>
                     <div class="detail-item"><span>Target department</span><strong><?php echo e($template['target_department'] ?: 'All Departments'); ?></strong></div>
@@ -166,7 +166,7 @@ require_once '../includes/header.php';
                             <?php foreach ($target_positions as $position): ?><span><i class="fas fa-briefcase"></i><?php echo e($position); ?></span><?php endforeach; ?>
                         </div>
                     <?php else: ?>
-                        <p class="text-muted small mb-0">No target positions are linked to this template.</p>
+                        <p class="text-muted small mb-0">No target positions are linked to this form.</p>
                     <?php endif; ?>
                 </div>
             </section>

@@ -36,7 +36,7 @@ $access->close();
 if (!$can_view) {
     http_response_code(403);
     header('Content-Type: application/json');
-    echo json_encode(['error' => 'Template is not assigned to your active department and position.']);
+    echo json_encode(['error' => 'Form is not assigned to your active department and position.']);
     exit;
 }
 

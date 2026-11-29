@@ -25,8 +25,8 @@ if ($has_score && (empty($perf_level) || $perf_level === '0')) {
 ?>
 <tr class="pending-eval-row <?php echo e($row_class); ?>">
     <?php if ($is_nested): ?>
-        <td class="ps-3" data-label="Template">
-            <div class="fw-semibold"><?php echo e($row['template_name'] ?? 'Template not assigned'); ?></div>
+        <td class="ps-3" data-label="Form">
+            <div class="fw-semibold"><?php echo e($row['template_name'] ?? 'Form not assigned'); ?></div>
             <?php if (!empty($attention_flags)): ?>
                 <div class="d-flex flex-wrap gap-1 mt-2">
                     <?php foreach ($attention_flags as $flag): ?>
@@ -44,7 +44,7 @@ if ($has_score && (empty($perf_level) || $perf_level === '0')) {
                 <div class="min-w-0">
                     <div class="fw-bold"><?php echo e($row['employee_name']); ?></div>
                     <div class="small company-id-text">Company ID: <span class="company-id-value"><?php echo e(getEmployeeDisplayId($row)); ?></span></div>
-                    <div class="small text-muted"><?php echo e($row['template_name'] ?? 'Template not assigned'); ?></div>
+                    <div class="small text-muted"><?php echo e($row['template_name'] ?? 'Form not assigned'); ?></div>
                     <?php if (!empty($attention_flags)): ?>
                         <div class="d-flex flex-wrap gap-1 mt-2">
                             <?php foreach ($attention_flags as $flag): ?>

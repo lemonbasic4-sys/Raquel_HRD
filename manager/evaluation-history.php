@@ -495,8 +495,8 @@ require_once '../includes/header.php';
             </select>
         </div>
         <div class="history-filter-field">
-            <label class="text-muted small fw-semibold" for="histTemplateFilter"><i class="fas fa-file-alt me-1"></i>Template:</label><select class="form-select form-select-sm" id="histTemplateFilter">
-                <option value="All">All Templates</option>
+            <label class="text-muted small fw-semibold" for="histTemplateFilter"><i class="fas fa-file-alt me-1"></i>Form:</label><select class="form-select form-select-sm" id="histTemplateFilter">
+                <option value="All">All Forms</option>
                 <?php foreach ($existing_templates as $tmpl_name): ?>
                     <option value="<?php echo e($tmpl_name); ?>"><?php echo e($tmpl_name); ?></option>
                 <?php endforeach; ?>
@@ -572,7 +572,7 @@ require_once '../includes/header.php';
             <td><div class="employee-cell"><div class="hist-card-avatar">
                 <img src="<?php echo e($avatar_h); ?>" alt="<?php echo e($row['employee_name']); ?>">
             </div><div class="employee-copy"><strong><?php echo e($row['employee_name']); ?></strong><small><?php echo e($row['employee_code'] ?? ('ID ' . $row['employee_id'])); ?></small></div></div></td>
-            <!-- Dept + Template -->
+            <!-- Dept + Form -->
             <td><?php echo e($row['department_name'] ?? 'N/A'); ?></td><td><?php echo e($row['job_title'] ?? 'N/A'); ?></td>
             <!-- Score -->
             <td class="text-center"><strong class="d-block"><?php echo $h_score > 0 ? number_format($h_score, 2) : '—'; ?></strong><?php if ($h_perf): $rating_class = str_contains($h_badge_class, 'success') ? 'rating-excellent' : (str_contains($h_badge_class, 'info') ? 'rating-exceeds' : (str_contains($h_badge_class, 'warning') ? 'rating-meets' : (str_contains($h_badge_class, 'danger') ? 'rating-needs' : ''))); ?><span class="rating-pill <?php echo $rating_class; ?>"><?php echo e($h_perf); ?></span><?php endif; ?></td>

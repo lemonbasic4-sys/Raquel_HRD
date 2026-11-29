@@ -43,7 +43,7 @@ $categories = $notification_center_role === 'Admin' ? [
     'evaluations' => ['Evaluation Tracking', 'fas fa-clipboard-list'],
     'probation' => ['Probation Tracking', 'fas fa-user-clock'],
     'career' => ['Career Movements', 'fas fa-exchange-alt'],
-    'templates' => ['Templates', 'fas fa-file-alt'],
+    'templates' => ['Forms', 'fas fa-file-alt'],
     'system' => ['System & Announcements', 'fas fa-bullhorn'],
 ] : ($notification_center_role === 'HR Supervisor' ? [
     'all' => ['All Notifications', 'fas fa-inbox'],

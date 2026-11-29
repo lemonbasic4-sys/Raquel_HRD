@@ -237,7 +237,7 @@ try {
                 <th>Position</th>
                 <th>Department</th>
                 <th>Branch</th>
-                <th>Template</th>
+                <th>Form</th>
                 <th>Eval Period</th>
                 <th>Score</th>
                 <th>Performance Level</th>
@@ -263,7 +263,7 @@ try {
                     <td data-label="Position">' . htmlspecialchars($row['job_title'] ?? '') . '</td>
                     <td data-label="Department">' . htmlspecialchars($row['department_name'] ?? 'N/A') . '</td>
                     <td data-label="Branch">' . htmlspecialchars($row['branch_name'] ?? 'N/A') . '</td>
-                    <td data-label="Template">' . htmlspecialchars($row['template_name'] ?? '') . '</td>
+                    <td data-label="Form">' . htmlspecialchars($row['template_name'] ?? '') . '</td>
                     <td data-label="Eval Period">' . $period . '</td>
                     <td data-label="Score"><strong>' . number_format($row['total_score'], 1) . '%</strong></td>
                     <td data-label="Performance Level"><span class="badge ' . $perfClass . '">' . htmlspecialchars($row['performance_level'] ?? 'N/A') . '</span></td>

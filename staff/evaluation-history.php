@@ -193,9 +193,9 @@ ksort($existing_templates);
                 </select>
             </div>
             <div class="d-flex align-items-center gap-1">
-                <span class="text-muted small fw-semibold"><i class="fas fa-file-alt me-1"></i>Template:</span>
+                <span class="text-muted small fw-semibold"><i class="fas fa-file-alt me-1"></i>Form:</span>
                 <select class="form-select form-select-sm" id="staffTemplateFilter" style="min-width:170px; max-width:240px;">
-                    <option value="All">All Templates</option>
+                    <option value="All">All Forms</option>
                     <?php foreach ($existing_templates as $tmpl_name): ?>
                         <option value="<?php echo e($tmpl_name); ?>"><?php echo e($tmpl_name); ?></option>
                     <?php endforeach; ?>

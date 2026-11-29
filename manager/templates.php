@@ -1,5 +1,5 @@
 <?php
-$page_title = 'Evaluation Templates';
+$page_title = 'Evaluation Forms';
 require_once '../includes/session-check.php';
 require_once '../includes/functions.php';
 if (!ensureHierarchicalEvaluationSchema($conn)) {
@@ -16,13 +16,13 @@ if (($_SESSION['role'] ?? '') === 'Employee' && !empty($_SESSION['employee_id'])
     $template_department = $template_dept_stmt->get_result()->fetch_assoc()['department_name'] ?? '';
     $template_dept_stmt->close();
     if (strcasecmp($template_department, 'Human Resources') === 0) {
-        redirectWith(BASE_URL . '/employee/dashboard.php', 'info', 'Evaluation Templates are managed from the HRIS portal for Human Resources employees.');
+        redirectWith(BASE_URL . '/employee/dashboard.php', 'info', 'Evaluation Forms are managed from the HRIS portal for Human Resources employees.');
     }
 }
 $creator_context = getEvaluationTemplateCreatorContext($conn, (int)($_SESSION['user_id'] ?? 0));
 $is_employee_template_portal = basename(dirname($_SERVER['SCRIPT_NAME'])) === 'employee';
 if (!canViewEvaluationTemplates($creator_context)) {
-    redirectWith(BASE_URL . '/employee/dashboard.php', 'danger', 'Your account is not authorized to view evaluation templates.');
+    redirectWith(BASE_URL . '/employee/dashboard.php', 'danger', 'Your account is not authorized to view evaluation forms.');
 }
 if (!empty($creator_context['is_ceo']) && basename(dirname($_SERVER['SCRIPT_NAME'])) !== 'employee') {
     redirectWith(BASE_URL . '/employee/evaluation-templates.php', 'info', 'President and CEO template management is available in the Employee Portal.');
@@ -156,8 +156,8 @@ if (isset($_GET['archive']) && is_numeric($_GET['archive'])) {
     }
     $conn->query("UPDATE evaluation_templates et SET status = 'Archived' WHERE et.template_id = $tid AND $manageable_template_scope_sql");
     if ($conn->affected_rows > 0) notifyHrStaffOfTemplateChange($conn, $tid, 'Archived');
-    logAudit($conn, $current_user_id, 'UPDATE', 'Template', $tid, 'Archived evaluation template');
-    redirectWith($template_list_url, 'success', 'Template archived successfully.');
+    logAudit($conn, $current_user_id, 'UPDATE', 'Template', $tid, 'Archived evaluation form');
+    redirectWith($template_list_url, 'success', 'Form archived successfully.');
 }
 
 // Handle independent delete
@@ -172,8 +172,8 @@ if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
     } else {
         $conn->query("DELETE ec FROM evaluation_criteria ec JOIN evaluation_templates et ON et.template_id = ec.template_id WHERE et.template_id = $tid AND $manageable_template_scope_sql");
         $conn->query("DELETE et FROM evaluation_templates et WHERE et.template_id = $tid AND $manageable_template_scope_sql");
-        logAudit($conn, $_SESSION['user_id'], 'DELETE', 'Template', $tid, 'Deleted evaluation template');
-        redirectWith($template_list_url, 'success', 'Template deleted successfully.');
+        logAudit($conn, $_SESSION['user_id'], 'DELETE', 'Template', $tid, 'Deleted evaluation form');
+        redirectWith($template_list_url, 'success', 'Form deleted successfully.');
     }
 }
 
@@ -195,7 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             } else {
                 $conn->query("DELETE ec FROM evaluation_criteria ec JOIN evaluation_templates et ON et.template_id = ec.template_id WHERE et.template_id = $tid AND $manageable_template_scope_sql");
                 $conn->query("DELETE et FROM evaluation_templates et WHERE et.template_id = $tid AND $manageable_template_scope_sql");
-                logAudit($conn, $_SESSION['user_id'], 'DELETE', 'Template', $tid, 'Deleted evaluation template via batch');
+                logAudit($conn, $_SESSION['user_id'], 'DELETE', 'Template', $tid, 'Deleted evaluation form via batch');
                 $success++;
             }
         }
@@ -291,7 +291,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         
         redirectWith($template_list_url, 'success', "Notifications successfully broadcasted to $notified_count employee(s) in " . htmlspecialchars($target_dept) . ".");
     } else {
-        redirectWith($template_list_url, 'danger', "Template not found or inactive.");
+        redirectWith($template_list_url, 'danger', "Form not found or inactive.");
     }
 }
 
@@ -333,7 +333,7 @@ if ($title_search !== '') {
     $template_where .= ' AND LOCATE(LOWER(?), LOWER(et.template_name)) > 0';
 }
 
-// Fetch active templates with criteria counts
+// Fetch active forms with criteria counts
 $template_stmt = $conn->prepare("SELECT et.*,
     (SELECT GROUP_CONCAT(DISTINCT jt.job_title ORDER BY jt.job_title SEPARATOR ', ')
         FROM job_titles jt
@@ -372,8 +372,8 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
     <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
         <div>
             <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);"><?php echo !empty($creator_context['is_ceo']) ? 'President and CEO' : e($creator_context['role']); ?> · Evaluations</div>
-            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-file-alt me-2" style="color:#BD9414;"></i>Evaluation Templates</h4>
-            <p class="text-white-50 small mb-0 mt-2"><?php echo $can_manage_same_level_templates ? 'Create and manage templates shared by active peers at your same rank in this department.' : (in_array($template_viewer_role, ['HR Manager', 'HR Supervisor'], true) ? 'Create and manage evaluation templates from your own HRIS account.' : ($can_create_templates ? 'Create templates and manage eligible templates within your department.' : 'Browse evaluation templates. Templates created by others are read-only.')); ?></p>
+            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-file-alt me-2" style="color:#BD9414;"></i>Evaluation Forms</h4>
+            <p class="text-white-50 small mb-0 mt-2"><?php echo $can_manage_same_level_templates ? 'Create and manage forms shared by active peers at your same rank in this department.' : (in_array($template_viewer_role, ['HR Manager', 'HR Supervisor'], true) ? 'Create and manage evaluation forms from your own HRIS account.' : ($can_create_templates ? 'Create templates and manage eligible forms within your department.' : 'Browse evaluation forms. Forms created by others are read-only.')); ?></p>
         </div>
         <div class="d-flex flex-wrap gap-2">
         <?php if ($can_create_templates): ?>
@@ -384,7 +384,7 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
             <i class="fas fa-archive me-1"></i>Archive
         </a>
         <a href="<?php echo $template_create_url; ?>" class="btn btn-primary btn-sm">
-            <i class="fas fa-plus me-1"></i>Create Template
+            <i class="fas fa-plus me-1"></i>Create Form
         </a>
         <?php endif; ?>
         </div>
@@ -396,7 +396,7 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <div class="stat-value"><?php echo $active_template_count; ?></div>
-                        <div class="stat-label">Active Templates</div>
+                        <div class="stat-label">Active Forms</div>
                     </div>
                     <span class="template-summary-icon"><i class="fas fa-file-alt" aria-hidden="true"></i></span>
                 </div>
@@ -476,7 +476,7 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
             </div>
             <div class="col-12">
                 <div class="small text-muted">
-                    Showing <?php echo number_format($filtered_template_count); ?> active template<?php echo $filtered_template_count === 1 ? '' : 's'; ?><?php
+                    Showing <?php echo number_format($filtered_template_count); ?> active form<?php echo $filtered_template_count === 1 ? '' : 's'; ?><?php
                     $active_filter_labels = [];
                     if ($title_search !== '') $active_filter_labels[] = 'title: ' . e($title_search);
                     if ($selected_department !== '') $active_filter_labels[] = e($selected_department);
@@ -495,12 +495,12 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
             <div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#e8f5e9,#c8e6c9);display:inline-flex;align-items:center;justify-content:center;font-size:2rem;color:#388e3c;margin-bottom:16px;">
                 <i class="fas fa-file-alt"></i>
             </div>
-            <h5 class="text-muted mb-2">No Active Templates Found</h5>
+            <h5 class="text-muted mb-2">No Active Forms Found</h5>
             <p class="text-muted small mb-4">
-                <?php echo $selected_department !== '' ? 'No active templates match the selected department.' : 'No active evaluation templates are available.'; ?>
+                <?php echo $selected_department !== '' ? 'No active forms match the selected department.' : 'No active evaluation forms are available.'; ?>
             </p>
             <?php if ($can_create_templates): ?><a href="<?php echo $template_create_url; ?>" class="btn btn-primary">
-                <i class="fas fa-plus me-2"></i>Create Template
+                <i class="fas fa-plus me-2"></i>Create Form
             </a><?php endif; ?>
         </div>
     </div>
@@ -652,12 +652,12 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
                         </div>
                     </div>
                     <h5 class="fw-bold mb-2 text-dark text-center">Broadcast Evaluation Alert</h5>
-                    <p class="text-muted small mb-4 text-center">Customize the message before notifying eligible employees about this active evaluation template.</p>
+                    <p class="text-muted small mb-4 text-center">Customize the message before notifying eligible employees about this active evaluation form.</p>
                     
                     <div class="card bg-light border-0 mb-3" style="border-radius: 12px;">
                         <div class="card-body p-3">
                             <div class="mb-2 d-flex justify-content-between align-items-center">
-                                <span class="text-muted small fw-bold"><i class="fas fa-file-alt me-1 text-success"></i>Template:</span>
+                                <span class="text-muted small fw-bold"><i class="fas fa-file-alt me-1 text-success"></i>Form:</span>
                                 <span class="badge bg-success bg-opacity-10 text-success fw-bold px-2 py-1" id="broadcastTemplateName" style="font-size: 0.8rem;"></span>
                             </div>
                             <div class="d-flex justify-content-between align-items-center">
@@ -692,7 +692,7 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
 <div class="modal fade" id="archiveModal" tabindex="-1">
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header bg-warning text-dark"><h5 class="modal-title"><i class="fas fa-archive me-2"></i>Archive Template</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-header bg-warning text-dark"><h5 class="modal-title"><i class="fas fa-archive me-2"></i>Archive Form</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
             <div class="modal-body text-center">
                 <div class="mb-3"><div style="width:60px;height:60px;border-radius:50%;background:#fff9c4;display:inline-flex;align-items:center;justify-content:center;"><i class="fas fa-archive fa-2x text-warning"></i></div></div>
                 <p>Archive <strong id="archiveTemplateName"></strong>?</p>
@@ -710,11 +710,11 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
 <div class="modal fade" id="deleteModal" tabindex="-1">
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <div class="modal-content border-danger">
-            <div class="modal-header bg-danger text-white"><h5 class="modal-title"><i class="fas fa-trash-alt me-2"></i>Delete Template</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+            <div class="modal-header bg-danger text-white"><h5 class="modal-title"><i class="fas fa-trash-alt me-2"></i>Delete Form</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
             <div class="modal-body text-center">
                 <div class="mb-3"><div style="width:60px;height:60px;border-radius:50%;background:#ffebee;display:inline-flex;align-items:center;justify-content:center;"><i class="fas fa-trash-alt fa-2x text-danger"></i></div></div>
                 <p>Are you sure you want to permanently delete <strong id="deleteTemplateName"></strong>?</p>
-                <p class="text-danger small mb-0"><i class="fas fa-exclamation-triangle me-1"></i>This action cannot be undone. Templates currently in use by evaluations cannot be deleted.</p>
+                <p class="text-danger small mb-0"><i class="fas fa-exclamation-triangle me-1"></i>This action cannot be undone. Forms currently in use by evaluations cannot be deleted.</p>
             </div>
             <div class="modal-footer justify-content-center">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -761,7 +761,7 @@ function toggleBatchDeleteBtn() {
 }
 
 function confirmBatchDelete() {
-    if (confirm("Are you sure you want to delete all selected templates? Templates currently in use by evaluations will be safely skipped.")) {
+    if (confirm("Are you sure you want to delete all selected forms? Forms currently in use by evaluations will be safely skipped.")) {
         document.getElementById('batchDeleteForm').submit();
     }
 }

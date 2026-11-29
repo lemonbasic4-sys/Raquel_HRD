@@ -368,7 +368,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($template_id <= 0) {
-        $errors[] = 'Please select an evaluation template.';
+        $errors[] = 'Please select an evaluation form.';
     }
 
     $individualTemplate=annualQuery($conn,'SELECT * FROM evaluation_templates WHERE template_id=?',[$template_id])[0]??[];
@@ -401,7 +401,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $existing_stmt->close();
 
         if ($existing_eval_check && $editing_id !== (int)$existing_eval_check['evaluation_id']) {
-            $errors[] = 'You have already submitted a self-rating for this template (Status: ' . $existing_eval_check['status'] . '). Duplicate submissions are not allowed.';
+            $errors[] = 'You have already submitted a self-rating for this form (Status: ' . $existing_eval_check['status'] . '). Duplicate submissions are not allowed.';
         }
     }
 
@@ -869,7 +869,7 @@ if ($selected_template_id > 0) {
         $existing_stmt->close();
 
         if ($existing_eval_check) {
-            redirectWith(BASE_URL . '/employee/self-rating.php', 'danger', 'You have already submitted a self-rating for this template (Status: ' . $existing_eval_check['status'] . '). Duplicate evaluations are not allowed.');
+            redirectWith(BASE_URL . '/employee/self-rating.php', 'danger', 'You have already submitted a self-rating for this form (Status: ' . $existing_eval_check['status'] . '). Duplicate evaluations are not allowed.');
         }
     }
 }
@@ -1816,7 +1816,7 @@ require_once '../includes/header.php';
 <div class="progress-indicator self-rating-progress" role="navigation" aria-label="Evaluation progress">
     <?php
     $prog_steps = [
-        ['label' => 'Select Template', 'icon' => 'fas fa-list'],
+        ['label' => 'Select Form', 'icon' => 'fas fa-list'],
         ['label' => 'KRA Ratings',     'icon' => 'fas fa-tasks'],
         ['label' => 'Behaviour',        'icon' => 'fas fa-user'],
         ['label' => 'Review & Submit',  'icon' => 'fas fa-paper-plane'],
@@ -1883,7 +1883,7 @@ require_once '../includes/header.php';
                                 <div class="d-flex justify-content-between align-items-start gap-3">
                                     <div>
                                         <div class="fw-semibold">
-                                            <?php echo e($assigned_item['template_name'] ?? 'Assigned Template'); ?></div>
+                                            <?php echo e($assigned_item['template_name'] ?? 'Assigned Form'); ?></div>
                                         <div class="small text-muted">
                                             Assigned by <?php echo e($assigned_item['assigned_by_name'] ?? 'your Head'); ?>
                                             <?php if (!empty($assigned_item['assigned_at'])): ?>
@@ -1953,7 +1953,7 @@ require_once '../includes/header.php';
                             <div class="fw-semibold"><?php echo e($view_eval['evaluation_type'] ?? '—'); ?></div>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label text-muted">Template</label>
+                            <label class="form-label text-muted">Form</label>
                             <div class="fw-semibold"><?php echo e($view_eval['template_name'] ?? '—'); ?></div>
                         </div>
                         <div class="col-md-6">
@@ -2313,11 +2313,11 @@ require_once '../includes/header.php';
                             </div>
                         <?php endif; ?>
 
-                        <!-- 1. Primary Action: Template Selection at TOP -->
+                        <!-- 1. Primary Action: Form Selection at TOP -->
                         <div class="row g-3 mb-4">
                             <div class="col-12">
                                 <label class="form-label fw-bold text-primary" style="font-size: 0.95rem;">
-                                    <i class="fas fa-file-signature me-2"></i>Select Evaluation Template
+                                    <i class="fas fa-file-signature me-2"></i>Select Evaluation Form
                                 </label>
                                 <?php if ($is_assigned_edit && $selected_template): ?>
                                     <input type="hidden" name="template_id"
@@ -2329,12 +2329,12 @@ require_once '../includes/header.php';
                                 <?php elseif ($edit_eval && $selected_template): ?>
                                     <input type="hidden" name="template_id" value="<?php echo (int) $selected_template['template_id']; ?>">
                                     <input type="text" class="form-control form-control-lg fw-semibold bg-light" value="<?php echo e($selected_template['template_name']); ?>" readonly>
-                                    <small class="text-muted mt-1 d-block"><i class="fas fa-lock me-1"></i>Template is locked for this draft.</small>
+                                    <small class="text-muted mt-1 d-block"><i class="fas fa-lock me-1"></i>Form is locked for this draft.</small>
                                 <?php else: ?>
                                     <select class="form-select form-select-lg border-primary shadow-sm" name="template_id" id="templateSelect" autocomplete="off"
                                         onchange="if(this.value){ window.location='?template=' + this.value; } else { window.location='self-rating.php'; }"
                                         required>
-                                        <option value="" disabled <?php echo $selected_template_id <= 0 ? 'selected' : ''; ?>>-- Choose an Active Template --</option>
+                                        <option value="" disabled <?php echo $selected_template_id <= 0 ? 'selected' : ''; ?>>-- Choose an Active Form --</option>
                                         <?php while ($template = $templates->fetch_assoc()): ?>
                                             <?php
                                             $probationary_template = in_array($template['evaluation_type'], ['Initial', 'Final'], true);
@@ -2386,7 +2386,7 @@ require_once '../includes/header.php';
                             </div>
                         </div>
 
-                        <!-- 3. Template Metadata Details -->
+                        <!-- 3. Form Metadata Details -->
                         <?php
                         $disp_form_code = $edit_eval['form_code'] ?? ($selected_template['form_code'] ?? '—');
                         $disp_rev_date = $edit_eval['revision_date'] ?? ($selected_template['revision_date'] ?? '');
@@ -2470,7 +2470,7 @@ require_once '../includes/header.php';
                             <div class="col-sm-6"><label class="form-label" for="evaluationPeriodTo">Period To</label><input id="evaluationPeriodTo" type="date" class="form-control" value="<?php echo e($display_end); ?>" readonly></div>
                         </div>
                         <div class="page-hero fadeup p-3 mb-3 text-center" style="overflow-wrap: anywhere;">
-                            <div class="small text-white-50 fw-semibold mb-1">Evaluation Template</div>
+                            <div class="small text-white-50 fw-semibold mb-1">Evaluation Form</div>
                             <div class="fw-bold fs-5 text-white"><?php echo e($selected_template['template_name']); ?></div>
                         </div>
                         <input type="hidden" name="period_start" value="<?php echo e($display_start); ?>">
@@ -2803,7 +2803,7 @@ require_once '../includes/header.php';
                             <?php else: ?>
                                 <div class="empty-state">
                                     <i class="fas fa-file-signature d-block"></i>
-                                    <p class="mb-0">Select an active template to start your self-rating.</p>
+                                    <p class="mb-0">Select an active form to start your self-rating.</p>
                                 </div>
                             <?php endif; ?>
                         <?php endif; ?>
@@ -3090,7 +3090,7 @@ function showReviewModal() {
                 <strong>${escapeReviewHtml(reviewPositionText)}</strong>
             </div>
             <div class="review-summary-item">
-                <span>Template</span>
+                <span>Form</span>
                 <strong>${escapeReviewHtml(reviewTemplateText)}</strong>
             </div>
         </section>

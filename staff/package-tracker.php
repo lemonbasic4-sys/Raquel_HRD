@@ -105,7 +105,7 @@ require_once '../includes/header.php';
     </div>
     <div class="table-responsive">
         <table class="table align-middle mb-0">
-            <thead><tr><th>Review</th><th>Department / Template</th><th>Period</th><th>Team</th><th>Status / Stage</th><th class="text-end">Route</th></tr></thead>
+            <thead><tr><th>Review</th><th>Department / Form</th><th>Period</th><th>Team</th><th>Status / Stage</th><th class="text-end">Route</th></tr></thead>
             <tbody>
             <?php if (!$packages): ?>
                 <tr><td colspan="6" class="text-center py-5 text-muted"><i class="fas fa-folder-open fa-2x d-block mb-2 opacity-50"></i>No evaluation reviews have been created yet.</td></tr>
@@ -143,7 +143,7 @@ require_once '../includes/header.php';
                 ?>
                     <tr class="package-row" data-search="<?php echo e($search_text); ?>" data-status="<?php echo e($status); ?>" data-department="<?php echo (int)$package['department_id']; ?>">
                         <td><div class="fw-bold">#<?php echo $id; ?></div><small class="text-muted"><?php echo e($package['evaluation_type']); ?></small></td>
-                        <td><div class="fw-semibold"><?php echo e($package['department_name'] ?? 'Department unavailable'); ?></div><small class="text-muted"><?php echo e($package['template_name'] ?? 'Template unavailable'); ?></small></td>
+                        <td><div class="fw-semibold"><?php echo e($package['department_name'] ?? 'Department unavailable'); ?></div><small class="text-muted"><?php echo e($package['template_name'] ?? 'Form unavailable'); ?></small></td>
                         <td><div><?php echo e(formatDate($package['period_start'])); ?> – <?php echo e(formatDate($package['period_end'])); ?></div><small class="text-muted">Updated <?php echo e(formatDate($package['updated_at'], 'M d, Y h:i A')); ?></small></td>
                         <td><span class="badge bg-light text-dark border"><?php echo (int)$package['member_count']; ?> member<?php echo (int)$package['member_count'] === 1 ? '' : 's'; ?></span></td>
                         <td><span class="badge <?php echo e($status_classes[$status] ?? 'bg-secondary text-white'); ?>"><?php echo e($status); ?></span><div class="small text-muted mt-1"><?php echo e($stage); ?></div></td>

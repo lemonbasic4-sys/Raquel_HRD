@@ -24,7 +24,7 @@
     window.filterByStatus = setStatus;
 
     document.addEventListener('DOMContentLoaded', () => {
-        const labels = {branch:'All Branches', department:'All Departments', template:'All Templates', evaluation_type:'All Types'};
+        const labels = {branch:'All Branches', department:'All Departments', template:'All Forms', evaluation_type:'All Types'};
         for (const [key, id] of Object.entries(ids)) {
             const control = document.getElementById(id);
             if (!control) continue;

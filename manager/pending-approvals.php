@@ -732,11 +732,11 @@ $regularization_pending_count = count($regularization_pending);
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <!-- Template -->
+                    <!-- Form -->
                     <div class="col-md-4 col-lg-3">
-                        <label class="form-label text-muted small fw-bold mb-1 d-block" style="font-size: 0.65rem;">Template</label>
+                        <label class="form-label text-muted small fw-bold mb-1 d-block" style="font-size: 0.65rem;">Form</label>
                         <select class="form-select form-select-sm" name="template">
-                            <option value="">All Templates</option>
+                            <option value="">All Forms</option>
                             <?php foreach ($template_options as $tpl): ?>
                                 <option value="<?php echo (int) $tpl['template_id']; ?>" <?php echo $filter_template === (int) $tpl['template_id'] ? 'selected' : ''; ?>>
                                     <?php echo e($tpl['template_name']); ?>

@@ -361,7 +361,7 @@ $devplan_count = count($existing_dev_plans);
         </p>
         <h1 class="h3 mb-2 fw-bold">Review &amp; Adjust: <?php echo e($evaluation['first_name'] . ' ' . $evaluation['last_name']); ?></h1>
         <p class="mb-0">
-            <strong><?php echo e($evaluation['job_title']); ?></strong> &bull; Template: <?php echo e($evaluation['template_name']); ?> &bull; Period: <?php echo e($evaluation['evaluation_period_start']); ?> to <?php echo e($evaluation['evaluation_period_end']); ?>
+            <strong><?php echo e($evaluation['job_title']); ?></strong> &bull; Form: <?php echo e($evaluation['template_name']); ?> &bull; Period: <?php echo e($evaluation['evaluation_period_start']); ?> to <?php echo e($evaluation['evaluation_period_end']); ?>
         </p>
         <div class="d-flex flex-wrap gap-2 pt-2 border-top border-white-10">
         <span class="badge" style="background:rgba(40,167,69,0.2); border:1px solid rgba(40,167,69,0.4); color:#96e0a8;">

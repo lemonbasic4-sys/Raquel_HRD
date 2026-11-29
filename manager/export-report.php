@@ -90,7 +90,7 @@ switch ($report_type) {
     // ===========================
     case 'performance_summary':
         $report_title = 'Performance Summary';
-        $headers = ['#', 'Employee', 'Position', 'Department', 'Branch', 'Template', 'Eval Period', 'Score (%)', 'Performance Level', 'Approved Date'];
+        $headers = ['#', 'Employee', 'Position', 'Department', 'Branch', 'Form', 'Eval Period', 'Score (%)', 'Performance Level', 'Approved Date'];
 
         $where = "WHERE ev.status = 'Approved' AND ev.deleted_at IS NULL AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)";
         $params = [];

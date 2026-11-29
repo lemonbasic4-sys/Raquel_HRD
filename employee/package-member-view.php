@@ -192,7 +192,7 @@ require_once '../includes/header.php';
                 </p>
                 <h1 class="h3 mb-2 fw-bold"><?php echo e($evaluation['first_name'] . ' ' . $evaluation['last_name']); ?></h1>
                 <p class="mb-0">
-                    <strong><?php echo e($evaluation['job_title']); ?></strong> &bull; Template: <?php echo e($evaluation['template_name']); ?> &bull; Period: <?php echo e($evaluation['evaluation_period_start']); ?> to <?php echo e($evaluation['evaluation_period_end']); ?>
+                    <strong><?php echo e($evaluation['job_title']); ?></strong> &bull; Form: <?php echo e($evaluation['template_name']); ?> &bull; Period: <?php echo e($evaluation['evaluation_period_start']); ?> to <?php echo e($evaluation['evaluation_period_end']); ?>
                 </p>
             </div>
         </div>

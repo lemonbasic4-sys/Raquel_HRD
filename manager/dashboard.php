@@ -882,7 +882,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
                             <div class="p-3 rounded-3 text-center bg-white bg-opacity-10 border border-white border-opacity-10 text-white hover-zoom hub-link-card" style="transition: all 0.2s;">
                                 <i class="fas fa-file-alt fa-2x mb-2 text-light"></i>
                                 <div class="fw-bold small hub-link-title">Evaluations</div>
-                                <div class="text-white-50 hub-link-subtitle" style="font-size:0.68rem;">Templates &amp; History</div>
+                                <div class="text-white-50 hub-link-subtitle" style="font-size:0.68rem;">Forms &amp; History</div>
                             </div>
                         </a>
                     </div>

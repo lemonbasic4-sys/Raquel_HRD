@@ -16,7 +16,7 @@ $regular_pending = $performance_actor ? annualPendingCount($conn, $performance_a
     <p class="mb-1 text-uppercase fw-bold" style="letter-spacing:1px;color:var(--rp-primary-gold-light);font-size:.85rem;">Performance Evaluation Process</p>
     <?php if ($regular_category && !empty($member) && in_array($view ?? '', ['review','results'],true)): ?>
     <h1 class="h3 mb-2 fw-bold">Review &amp; Adjust: <?php echo e($member['first_name'].' '.$member['last_name']); ?></h1>
-    <p class="mb-3"><strong><?php echo e($member['position_name']); ?></strong> &bull; Template: <?php echo e($member['template_name']); ?> &bull; Period: <?php echo e($member['period_start'].' to '.$member['period_end']); ?></p>
+    <p class="mb-3"><strong><?php echo e($member['position_name']); ?></strong> &bull; Form: <?php echo e($member['template_name']); ?> &bull; Period: <?php echo e($member['period_start'].' to '.$member['period_end']); ?></p>
     <?php else: ?>
     <h1 class="h3 mb-2 fw-bold">Performance Evaluation</h1>
     <p class="mb-3">Review submitted employee ratings and follow their approval progress.</p>

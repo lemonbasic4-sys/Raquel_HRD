@@ -1,5 +1,5 @@
 <?php
-$page_title = 'Create Evaluation Template';
+$page_title = 'Create Evaluation Form';
 require_once '../includes/session-check.php';
 require_once '../includes/functions.php';
 if (!ensureHierarchicalEvaluationSchema($conn)) {
@@ -12,7 +12,7 @@ checkRole(['HR Manager', 'HR Supervisor', 'Employee', 'President and CEO']);
 $creator_context = getEvaluationTemplateCreatorContext($conn, (int)($_SESSION['user_id'] ?? 0));
 $is_employee_template_portal = basename(dirname($_SERVER['SCRIPT_NAME'])) === 'employee';
 if (!$creator_context || empty($creator_context['can_create_templates'])) {
-    redirectWith(BASE_URL . '/employee/dashboard.php', 'danger', 'Your active organizational role is not authorized to create evaluation templates.');
+    redirectWith(BASE_URL . '/employee/dashboard.php', 'danger', 'Your active organizational role is not authorized to create evaluation forms.');
 }
 if (!empty($creator_context['is_ceo']) && basename(dirname($_SERVER['SCRIPT_NAME'])) !== 'employee') {
     redirectWith(BASE_URL . '/employee/evaluation-templates.php', 'info', 'President and CEO template creation is available in the Employee Portal.');
@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $behavior_framework_version = '';
     $evaluation_type = $_POST['evaluation_type'] ?? 'Annual';
     if ($evaluation_type === 'Quarterly') {
-        redirectWith($template_create_url, 'danger', 'New Quarterly evaluation templates are disabled. Use Annual, Initial, or Final.');
+        redirectWith($template_create_url, 'danger', 'New Quarterly evaluation forms are disabled. Use Annual, Initial, or Final.');
     }
     $is_probationary_template = isset($_POST['probationary_template']) || in_array($evaluation_type, ['Initial', 'Final'], true);
     if (!in_array($evaluation_type, ['Initial', 'Final', 'Quarterly', 'Annual'], true)) $evaluation_type = 'Annual';
@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (empty($template_name)) {
-        redirectWith($template_create_url, 'danger', 'Template name is required.');
+        redirectWith($template_create_url, 'danger', 'Form name is required.');
     }
     if (empty($kra_names) && empty($beh_names)) {
         redirectWith($template_create_url, 'danger', 'At least one criterion is required.');
@@ -145,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     annualQuery($conn,'UPDATE evaluation_templates SET individual_workflow=?,assessment_from=?,assessment_to=? WHERE template_id=?',
         [in_array($evaluation_type,['Annual','Quarterly'],true) ? 1 : 0,$assessmentFrom,$assessmentTo,(int)$template_id]);
     if (!saveEvaluationTemplateTargetPositionIds($conn, $template_id, $target_position_ids)) {
-        throw new RuntimeException('Failed to assign target positions to the evaluation template.');
+        throw new RuntimeException('Failed to assign target positions to the evaluation form.');
     }
 
     // Insert KRA criteria
@@ -177,10 +177,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $creator_position = trim((string)($creator_context['position_title'] ?? ''));
     $creator_label = $creator_position !== '' ? " by {$creator_position}" : '';
-    logAudit($conn, $_SESSION['user_id'], 'CREATE', 'Template', $template_id, "Created evaluation template: $template_name$creator_label");
+    logAudit($conn, $_SESSION['user_id'], 'CREATE', 'Template', $template_id, "Created evaluation form: $template_name$creator_label");
     if(in_array($evaluation_type,['Annual','Quarterly'],true)) individualNotifyTemplateAvailability($conn,(int)$template_id);
     notifyHrStaffOfTemplateChange($conn, $template_id, 'Published');
-    redirectWith($template_list_url, 'success', "Template '$template_name' created successfully.");
+    redirectWith($template_list_url, 'success', "Form '$template_name' created successfully.");
 }
 
 // Expose departments containing the creator's configured direct-report
@@ -427,10 +427,10 @@ require_once '../includes/header.php';
     <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
         <div>
             <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);"><?php echo !empty($creator_context['is_ceo']) ? 'President and CEO' : e($creator_context['role']); ?> · Evaluations</div>
-            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-magic me-2" style="color:#BD9414;"></i>Create Evaluation Template Wizard</h4>
+            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-magic me-2" style="color:#BD9414;"></i>Create Evaluation Form Wizard</h4>
         </div>
         <a href="<?php echo $template_list_url; ?>" class="btn btn-outline-light btn-sm rounded-pill px-3">
-            <i class="fas fa-arrow-left me-1"></i>Back to Templates
+            <i class="fas fa-arrow-left me-1"></i>Back to Forms
         </a>
     </div>
 
@@ -440,8 +440,8 @@ require_once '../includes/header.php';
             <div class="stat-card wizard-summary-card">
                 <div class="d-flex justify-content-between align-items-start">
                     <div class="wizard-summary-copy">
-                        <span class="wizard-identifier-window" id="statTemplateIdentifier" title="New Template"><span class="wizard-identifier-track"><span>New Template</span><span aria-hidden="true">New Template</span></span></span>
-                        <div class="stat-label">Template Identifier</div>
+                        <span class="wizard-identifier-window" id="statTemplateIdentifier" title="New Form"><span class="wizard-identifier-track"><span>New Form</span><span aria-hidden="true">New Form</span></span></span>
+                        <div class="stat-label">Form Identifier</div>
                     </div>
                     <span class="wizard-summary-icon"><i class="fas fa-barcode" aria-hidden="true"></i></span>
                 </div>
@@ -512,7 +512,7 @@ require_once '../includes/header.php';
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 me-2" id="wizardCurrentBadge">Step 1 of 5</span>
-            <span class="fw-bold text-dark" id="wizardCurrentTitle">Template Information</span>
+            <span class="fw-bold text-dark" id="wizardCurrentTitle">Form Information</span>
         </div>
         <div class="text-muted small" id="wizardProgressPercentage">20% Completed</div>
     </div>
@@ -524,7 +524,7 @@ require_once '../includes/header.php';
         <!-- Step 1 -->
         <div class="wizard-step-item active" id="stepIndicator1" onclick="jumpToStep(1)">
             <div class="wizard-step-circle" id="stepCircle1">1</div>
-            <div class="wizard-step-label">Template Info</div>
+            <div class="wizard-step-label">Form Info</div>
             <div class="wizard-step-sublabel">Basic Details</div>
         </div>
 
@@ -568,16 +568,16 @@ require_once '../includes/header.php';
     <div class="content-card mb-4 border-0 shadow-sm border-start border-4 border-primary">
         <div class="card-header bg-white border-bottom pb-3 d-flex align-items-center justify-content-between">
             <h5 class="mb-0 text-primary fw-bold">
-                <i class="fas fa-info-circle me-2"></i>Stage 1: Template Information
+                <i class="fas fa-info-circle me-2"></i>Stage 1: Form Information
             </h5>
             <span class="badge bg-primary px-3 py-2">Stage 1 of 5</span>
         </div>
         <div class="card-body">
-            <p class="text-muted small mb-4">Enter basic information for this evaluation template, such as the template name, target department, and form control identifiers.</p>
+            <p class="text-muted small mb-4">Enter basic information for this evaluation form, such as the template name, target department, and form control identifiers.</p>
             
             <div class="row mb-3">
                 <div class="col-md-6 mb-3">
-                    <label class="form-label fw-semibold">Template Name <span class="text-danger">*</span></label>
+                    <label class="form-label fw-semibold">Form Name <span class="text-danger">*</span></label>
                     <input type="text" class="form-control" name="template_name" id="inputTemplateName" required placeholder="e.g., Annual Performance Review 2026">
                 </div>
                 <div class="col-md-3 mb-3">
@@ -619,7 +619,7 @@ require_once '../includes/header.php';
             <div class="row mb-3">
                 <div class="col-md-12 mb-3">
                     <label class="form-label fw-semibold">Description</label>
-                    <textarea class="form-control" name="description" id="inputDescription" rows="3" placeholder="Brief description of this evaluation template purpose and guidelines..."></textarea>
+                    <textarea class="form-control" name="description" id="inputDescription" rows="3" placeholder="Brief description of this evaluation form purpose and guidelines..."></textarea>
                 </div>
             </div>
             <div class="row">
@@ -828,7 +828,7 @@ require_once '../includes/header.php';
                     <i class="fas fa-arrow-left me-2"></i>Previous
                 </button>
                 <button type="button" class="btn btn-primary rounded-pill px-5 shadow" onclick="nextStep(4)">
-                    Review Template Status &amp; Pop-up (Stage 5) <i class="fas fa-clipboard-check ms-2"></i>
+                    Review Form Status &amp; Pop-up (Stage 5) <i class="fas fa-clipboard-check ms-2"></i>
                 </button>
             </div>
         </div>
@@ -842,7 +842,7 @@ require_once '../includes/header.php';
     <div class="content-card mb-4 border-0 shadow-sm border-start border-4 border-dark">
         <div class="card-header bg-white border-bottom pb-3 d-flex align-items-center justify-content-between">
             <h5 class="mb-0 text-dark fw-bold">
-                <i class="fas fa-list-check me-2 text-primary"></i>Stage 5: Template Status &amp; Final Review Pop-up
+                <i class="fas fa-list-check me-2 text-primary"></i>Stage 5: Form Status &amp; Final Review Pop-up
             </h5>
             <span class="badge bg-dark px-3 py-2">Stage 5 of 5</span>
         </div>
@@ -851,12 +851,12 @@ require_once '../includes/header.php';
                 <div style="width:64px;height:64px;border-radius:50%;background:#1565c0;color:#fff;display:inline-flex;align-items:center;justify-content:center;" class="mb-3 shadow">
                     <i class="fas fa-clipboard-list fa-2x"></i>
                 </div>
-                <h4 class="fw-bold text-dark mb-2">Template Ready for Final Review</h4>
+                <h4 class="fw-bold text-dark mb-2">Form Ready for Final Review</h4>
                 <p class="text-muted small mx-auto" style="max-width:550px;">
-                    All configuration steps (Template Info, Master Weight Split, KRA Items, and Core Behaviors) have been entered. Click the button below to trigger the pop-up modal showing the <strong>whole details of the template status</strong>.
+                    All configuration steps (Form Info, Master Weight Split, KRA Items, and Core Behaviors) have been entered. Click the button below to trigger the pop-up modal showing the <strong>whole details of the form status</strong>.
                 </p>
                 <button type="button" class="btn btn-primary btn-lg rounded-pill px-5 shadow-lg mt-2" onclick="openTemplateStatusModal()">
-                    <i class="fas fa-external-link-alt me-2"></i>Open Full Template Status Pop-up
+                    <i class="fas fa-external-link-alt me-2"></i>Open Full Form Status Pop-up
                 </button>
             </div>
 
@@ -877,7 +877,7 @@ require_once '../includes/header.php';
                         <i class="fas fa-cloud me-1 text-success"></i><span id="autosaveText">Draft saved</span>
                     </span>
                     <button type="button" class="btn btn-success btn-lg rounded-pill px-5 shadow" onclick="openTemplateStatusModal()">
-                        <i class="fas fa-check-circle me-2"></i>Review &amp; Finalize Template
+                        <i class="fas fa-check-circle me-2"></i>Review &amp; Finalize Form
                     </button>
                 </div>
             </div>
@@ -903,7 +903,7 @@ require_once '../includes/header.php';
                         <i class="fas fa-clipboard-check fa-2x text-warning"></i>
                     </div>
                     <div>
-                        <h4 class="modal-title fw-bold mb-0 text-white" id="templateStatusModalLabel">Template Status &amp; Specification Overview</h4>
+                        <h4 class="modal-title fw-bold mb-0 text-white" id="templateStatusModalLabel">Form Status &amp; Specification Overview</h4>
                         <div class="text-white-50 small mt-1">Review full template configuration &amp; system integrity checks before saving</div>
                     </div>
                 </div>
@@ -931,7 +931,7 @@ require_once '../includes/header.php';
                 <!-- Section 1: Basic Information -->
                 <div class="card border-0 shadow-sm mb-4" style="border-radius:14px;">
                     <div class="card-header bg-white border-bottom py-3">
-                        <h6 class="fw-bold text-primary mb-0"><i class="fas fa-info-circle me-2"></i>1. Template Basic Information</h6>
+                        <h6 class="fw-bold text-primary mb-0"><i class="fas fa-info-circle me-2"></i>1. Form Basic Information</h6>
                     </div>
                     <div class="card-body p-4">
                         <div class="row g-3" id="modalTemplateInfo">
@@ -1009,7 +1009,7 @@ require_once '../includes/header.php';
                     <i class="fas fa-pencil-alt me-2"></i>Back to Edit Form
                 </button>
                 <button type="button" class="btn btn-success btn-lg rounded-pill px-5 shadow-lg" id="modalFinalSubmitBtn" onclick="doFinalSubmit()">
-                    <i class="fas fa-check-circle me-2"></i>Looks Good — Create Template Now
+                    <i class="fas fa-check-circle me-2"></i>Looks Good — Create Form Now
                 </button>
             </div>
         </div>
@@ -1059,11 +1059,11 @@ const defaultBehaviors = [
 ];
 
 const stepTitles = {
-    1: 'Template Information',
+    1: 'Form Information',
     2: 'Master Weight Configuration',
     3: 'Key Result Areas (KRA)',
     4: 'Core Behaviors & Values',
-    5: 'Template Status & Pop-up Review'
+    5: 'Form Status & Pop-up Review'
 };
 
 // ============================================================
@@ -1121,7 +1121,7 @@ function validateStep(step) {
     if (step === 1) {
         const name = document.querySelector('[name="template_name"]')?.value?.trim();
         if (!name) {
-            errors.push('Template Name is required before proceeding to Step 2.');
+            errors.push('Form Name is required before proceeding to Step 2.');
         }
     } else if (step === 2) {
         const kra = parseFloat(document.getElementById('kraWeight')?.value) || 0;
@@ -1491,7 +1491,7 @@ function openTemplateStatusModal() {
         <div class="col-12 col-md-6">
             <div class="p-3 rounded-3 h-100" style="background:#f8fafc; border:1px solid #e2e8f0;">
                 <div class="text-muted small text-uppercase fw-semibold" style="font-size:0.72rem; letter-spacing:0.04em;">
-                    <i class="fas fa-file-lines me-1 text-primary"></i>Template Name
+                    <i class="fas fa-file-lines me-1 text-primary"></i>Form Name
                 </div>
                 <div class="fw-bold text-dark fs-6 mt-1">${escAttr(tplName)}</div>
             </div>
@@ -1636,7 +1636,7 @@ function compileInlineStatusSummary() {
         <div class="row g-3">
             <div class="col-md-3">
                 <div class="p-3 bg-white rounded-3 border shadow-sm text-center">
-                    <div class="text-muted small text-uppercase fw-semibold">Template Name</div>
+                    <div class="text-muted small text-uppercase fw-semibold">Form Name</div>
                     <div class="fw-bold text-primary text-truncate mt-1">${escAttr(tplName)}</div>
                 </div>
             </div>
@@ -1673,7 +1673,7 @@ function doFinalSubmit() {
     const btn = document.getElementById('modalFinalSubmitBtn');
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Saving Template...';
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Saving Form...';
     }
     
     document.getElementById('templateForm').submit();
@@ -1829,7 +1829,7 @@ function updateTemplateIdentifierMarquee() {
 
     const tplNameInput = document.querySelector('[name="template_name"]');
     const formCodeInput = document.querySelector('[name="form_code"]');
-    const text = tplNameInput?.value?.trim() || formCodeInput?.value?.trim() || 'New Template';
+    const text = tplNameInput?.value?.trim() || formCodeInput?.value?.trim() || 'New Form';
     windowEl.title = text;
     const track = document.createElement('span');
     track.className = 'wizard-identifier-track';

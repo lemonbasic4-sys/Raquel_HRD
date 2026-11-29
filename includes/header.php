@@ -144,7 +144,7 @@ switch ($effective_role) {
                 // ['icon' => 'fas fa-project-diagram', 'label' => 'Operation Management', 'url' => BASE_URL . '/manager/operation-management.php', 'page' => 'operation-management.php'],
             ],
             'EVALUATIONS' => [
-                ['icon' => 'fas fa-file-alt', 'label' => 'Templates', 'url' => BASE_URL . '/manager/templates.php', 'page' => 'templates.php'],
+                ['icon' => 'fas fa-file-alt', 'label' => 'Forms', 'url' => BASE_URL . '/manager/templates.php', 'page' => 'templates.php'],
                 ['icon' => 'fas fa-layer-group', 'label' => 'Performance Evaluation', 'url' => BASE_URL . '/employee/team-evaluation-packages.php', 'page' => 'team-evaluation-packages.php',
                  'badge' => $_mgr_pkg_pending ?: null, 'badge_class' => 'bg-warning text-dark'],
                 ['icon' => 'fas fa-check-double', 'label' => 'Pending Approvals', 'url' => BASE_URL . '/manager/pending-approvals.php', 'page' => 'pending-approvals.php',
@@ -192,7 +192,7 @@ switch ($effective_role) {
                 ['icon' => 'fas fa-briefcase', 'label' => 'Positions', 'url' => BASE_URL . '/supervisor/positions.php', 'page' => 'positions.php'],
             ],
             'EVALUATIONS' => [
-                ['icon' => 'fas fa-file-alt', 'label' => 'Templates', 'url' => BASE_URL . '/supervisor/templates.php', 'page' => 'templates.php'],
+                ['icon' => 'fas fa-file-alt', 'label' => 'Forms', 'url' => BASE_URL . '/supervisor/templates.php', 'page' => 'templates.php'],
                 ['icon' => 'fas fa-layer-group', 'label' => 'Performance Evaluation', 'url' => BASE_URL . '/employee/team-evaluation-packages.php', 'page' => 'team-evaluation-packages.php',
                  'badge' => $_sup_pkg_pending ?: null, 'badge_class' => 'bg-warning text-dark'],
                 ['icon' => 'fas fa-clipboard-check', 'label' => 'Pending Validations', 'url' => BASE_URL . '/supervisor/pending-endorsements.php', 'page' => 'pending-endorsements.php'],
@@ -231,7 +231,7 @@ switch ($effective_role) {
             ],
             'EVALUATIONS & MONITORING' => [
                 ['icon' => 'fas fa-tasks', 'label' => 'Evaluation Tracker', 'url' => BASE_URL . '/staff/package-tracker.php', 'page' => 'package-tracker.php'],
-                ['icon' => 'fas fa-file-alt', 'label' => 'Templates', 'url' => BASE_URL . '/staff/templates.php', 'page' => 'templates.php'],
+                ['icon' => 'fas fa-file-alt', 'label' => 'Forms', 'url' => BASE_URL . '/staff/templates.php', 'page' => 'templates.php'],
                 ['icon' => 'fas fa-history', 'label' => 'Evaluation History', 'url' => BASE_URL . '/staff/evaluation-history.php', 'page' => 'evaluation-history.php'],
             ],
             'CAREER' => [
@@ -440,7 +440,7 @@ switch ($effective_role) {
         if (!$is_hr_personnel && $template_creator_context && !empty($template_creator_context['can_create_templates'])) {
             $menu_evaluations[] = [
                 'icon' => 'fas fa-file-alt',
-                'label' => 'Evaluation Templates',
+                'label' => 'Evaluation Forms',
                 'url' => BASE_URL . '/employee/evaluation-templates.php',
                 'page' => 'evaluation-templates.php',
             ];

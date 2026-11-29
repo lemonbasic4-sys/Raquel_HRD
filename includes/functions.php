@@ -634,8 +634,8 @@ function notifyHrStaffOfTemplateChange($conn, $template_id, $event): void
     $recipients = $conn->query("SELECT user_id FROM users WHERE role = 'HR Staff' AND is_active = 1 AND deleted_at IS NULL");
     if (!$recipients) return;
     while ($recipient = $recipients->fetch_assoc()) {
-        createNotification($conn, (int) $recipient['user_id'], 'Evaluation Template ' . $event,
-            "{$name} ({$department}) was {$event}. Check the template library for the current version.",
+        createNotification($conn, (int) $recipient['user_id'], 'Evaluation Form ' . $event,
+            "{$name} ({$department}) was {$event}. Check the form library for the current version.",
             $link, 'templates', 0);
     }
 }
@@ -3848,7 +3848,7 @@ function getEvaluationTemplateCreatorContext($conn, $user_id)
     $is_ceo = $role === 'President and CEO'
         || (in_array((int)($context['rank_category_id'] ?? 0), [1, 2], true)
             && preg_match('/president|chief executive officer|\bceo\b/i', (string)($context['position_title'] ?? '')));
-    // Template-authoring eligibility follows the configured organization tree:
+    // Form-authoring eligibility follows the configured organization tree:
     // any supported employee account with active direct-report positions can create.
     $has_direct_report_positions = false;
     if (in_array($role, ['Employee', 'HR Manager', 'HR Supervisor'], true)) {
@@ -3918,7 +3918,7 @@ function isEvaluationTemplateOwner($conn, $template_id, $user_id)
     return $is_owner;
 }
 
-/** Template owners and active same-department, same-rank manager/supervisor peers can manage a template. */
+/** Form owners and active same-department, same-rank manager/supervisor peers can manage a template. */
 function canManageEvaluationTemplate($conn, $template_id, $user_id)
 {
     $stmt = $conn->prepare("SELECT et.created_by,

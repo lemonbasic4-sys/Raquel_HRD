@@ -1004,11 +1004,11 @@ require_once '../includes/header.php';
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <!-- Template -->
+                    <!-- Form -->
                     <div class="col-md-4 col-lg-3">
-                        <label class="form-label text-muted small fw-bold mb-1 d-block" style="font-size: 0.65rem;">Template</label>
+                        <label class="form-label text-muted small fw-bold mb-1 d-block" style="font-size: 0.65rem;">Form</label>
                         <select class="form-select form-select-sm" name="template">
-                            <option value="">All Templates</option>
+                            <option value="">All Forms</option>
                             <?php foreach ($template_options as $tpl): ?>
                                 <option value="<?php echo (int) $tpl['template_id']; ?>" <?php echo $filter_template === (int) $tpl['template_id'] ? 'selected' : ''; ?>>
                                     <?php echo e($tpl['template_name']); ?>
@@ -1163,7 +1163,7 @@ require_once '../includes/header.php';
                                             <table class="table table-sm align-middle mb-0 pending-nested-table">
                                                 <thead>
                                                     <tr>
-                                                        <th class="ps-3">Template</th>
+                                                        <th class="ps-3">Form</th>
                                                         <th>Submitted By</th>
                                                         <th>Submitted</th>
                                                         <th>Type &amp; Progress</th>

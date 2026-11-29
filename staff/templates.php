@@ -1,5 +1,5 @@
 <?php
-$page_title = 'Template Viewing';
+$page_title = 'Form Viewing';
 require_once '../includes/session-check.php';
 checkRole(['HR Staff']);
 require_once '../includes/functions.php';
@@ -9,7 +9,7 @@ if (!ensureHierarchicalEvaluationSchema($conn)) {
 }
 require_once '../includes/header.php';
 
-// Fetch active templates with criteria count and total weight
+// Fetch active forms with criteria count and total weight
 $template_scope = '1 = 1';
 $templates = $conn->query("SELECT et.*,
     (SELECT GROUP_CONCAT(DISTINCT jt.job_title ORDER BY jt.job_title SEPARATOR ', ')
@@ -35,14 +35,14 @@ $criteria_total = (int) ($conn->query("SELECT COUNT(*) as c FROM evaluation_crit
 <div class="page-hero fadeup">
     <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-3">
         <div>
-            <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:0;color:rgba(255,255,255,.55);">HR Staff · Template Library</div>
-            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-file-alt me-2" style="color:#BD9414;"></i>Template Viewing</h4>
+            <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:0;color:rgba(255,255,255,.55);">HR Staff · Form Library</div>
+            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-file-alt me-2" style="color:#BD9414;"></i>Form Viewing</h4>
         </div>
         <div class="badge bg-white text-dark border-0 py-2 px-3" style="border-radius:20px;font-size:.75rem;box-shadow:0 4px 10px rgba(0,0,0,.1);">
             <i class="fas fa-lock me-1"></i>Read-only access
         </div>
     </div>
-    <p class="text-white-50 small mb-0"><i class="fas fa-eye me-1"></i>Browse active evaluation templates and review their scoring criteria before creating evaluations.</p>
+    <p class="text-white-50 small mb-0"><i class="fas fa-eye me-1"></i>Browse active evaluation forms and review their scoring criteria before creating evaluations.</p>
 
     <div class="row g-3 mt-4">
         <div class="col-6 col-md-4">
@@ -50,7 +50,7 @@ $criteria_total = (int) ($conn->query("SELECT COUNT(*) as c FROM evaluation_crit
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <div class="stat-value"><?php echo $template_total; ?></div>
-                        <div class="stat-label">Active Templates</div>
+                        <div class="stat-label">Active Forms</div>
                     </div>
                     <i class="fas fa-layer-group stat-icon" style="color:#0d6efd;"></i>
                 </div>
@@ -72,7 +72,7 @@ $criteria_total = (int) ($conn->query("SELECT COUNT(*) as c FROM evaluation_crit
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <div class="stat-value" style="font-size:1.25rem;">Read only</div>
-                        <div class="stat-label">Template access</div>
+                        <div class="stat-label">Form access</div>
                     </div>
                     <i class="fas fa-file-signature stat-icon" style="color:#ffc107;"></i>
                 </div>
@@ -85,8 +85,8 @@ $criteria_total = (int) ($conn->query("SELECT COUNT(*) as c FROM evaluation_crit
     <div class="content-card">
         <div class="card-body text-center py-5">
             <i class="fas fa-file-alt fa-3x mb-3 text-muted opacity-25"></i>
-            <h5 class="text-muted">No Active Templates</h5>
-            <p class="text-muted small">There are currently no active evaluation templates available for viewing.</p>
+            <h5 class="text-muted">No Active Forms</h5>
+            <p class="text-muted small">There are currently no active evaluation forms available for viewing.</p>
         </div>
     </div>
 <?php else: ?>

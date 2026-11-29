@@ -1,5 +1,5 @@
 <?php
-$page_title = 'Template Archive';
+$page_title = 'Form Archive';
 require_once '../includes/session-check.php';
 checkRole(['HR Manager', 'HR Supervisor', 'HR Staff', 'Employee', 'President and CEO']);
 require_once '../includes/functions.php';
@@ -69,7 +69,7 @@ if (isset($_GET['activate']) && is_numeric($_GET['activate'])) {
     $conn->query("UPDATE evaluation_templates et SET status = 'Active' WHERE et.template_id = $tid AND $template_scope_sql");
     if ($conn->affected_rows > 0) notifyHrStaffOfTemplateChange($conn, $tid, 'Restored');
     logAudit($conn, $_SESSION['user_id'], 'UPDATE', 'Template', $tid, 'Restored archived template to Active');
-    redirectWith($template_archive_url, 'success', 'Template restored to active successfully.');
+    redirectWith($template_archive_url, 'success', 'Form restored to active successfully.');
 }
 
 // Handle permanent delete
@@ -78,16 +78,16 @@ if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
     if (!canManageEvaluationTemplate($conn, $tid, $current_user_id)) {
         redirectWith($template_archive_url, 'danger', 'You can only delete templates you own.');
     }
-    // Delete related evaluation scores that reference this template's criteria
+    // Delete related evaluation scores that reference this form's criteria
     $conn->query("DELETE es FROM evaluation_scores es INNER JOIN evaluation_criteria ec ON es.criterion_id = ec.criterion_id INNER JOIN evaluation_templates et ON et.template_id = ec.template_id WHERE ec.template_id = $tid AND $template_scope_sql");
-    // Delete evaluations using this template
+    // Delete evaluations using this form
     $conn->query("DELETE ev FROM evaluations ev INNER JOIN evaluation_templates et ON et.template_id = ev.template_id WHERE ev.template_id = $tid AND $template_scope_sql");
     // Delete criteria
     $conn->query("DELETE ec FROM evaluation_criteria ec INNER JOIN evaluation_templates et ON et.template_id = ec.template_id WHERE ec.template_id = $tid AND $template_scope_sql");
     // Delete the template
     $conn->query("DELETE et FROM evaluation_templates et WHERE et.template_id = $tid AND $template_scope_sql");
     logAudit($conn, $_SESSION['user_id'], 'DELETE', 'Template', $tid, 'Permanently deleted archived template');
-    redirectWith($template_archive_url, 'success', 'Template deleted permanently.');
+    redirectWith($template_archive_url, 'success', 'Form deleted permanently.');
 }
 
 require_once '../includes/header.php';
@@ -108,7 +108,7 @@ $archive_count = $templates->num_rows;
     <div class="archive-hero-content">
         <div>
             <div class="archive-eyebrow"><?php echo !empty($creator_context['is_ceo']) ? 'President and CEO' : e($viewer_role); ?> · Evaluations</div>
-            <h1 class="h4 text-white fw-bold mb-2"><i class="fas fa-archive me-2" aria-hidden="true"></i>Evaluation Template Archive</h1>
+            <h1 class="h4 text-white fw-bold mb-2"><i class="fas fa-archive me-2" aria-hidden="true"></i>Evaluation Form Archive</h1>
             <p class="text-white-50 small mb-0">Review inactive forms and restore the ones you need again.</p>
         </div>
         <a href="<?php echo e($template_list_url); ?>" class="btn btn-outline-light btn-sm archive-back"><i class="fas fa-arrow-left me-2" aria-hidden="true"></i>Active templates</a>
@@ -133,9 +133,9 @@ $archive_count = $templates->num_rows;
                 <i class="fas fa-box-open"></i>
             </div>
             <h3 class="h5 fw-bold mb-2">No archived templates</h3>
-            <p class="text-muted small mb-4">Templates you archive will appear here for review or restoration.</p>
+            <p class="text-muted small mb-4">Forms you archive will appear here for review or restoration.</p>
             <a href="<?php echo e($template_list_url); ?>" class="btn btn-outline-success">
-                <i class="fas fa-file-alt me-2"></i>View Active Templates
+                <i class="fas fa-file-alt me-2"></i>View Active Forms
             </a>
         </div>
     </div>
@@ -219,7 +219,7 @@ $archive_count = $templates->num_rows;
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-success text-white">
-                <h5 class="modal-title"><i class="fas fa-undo me-2"></i>Restore Template</h5>
+                <h5 class="modal-title"><i class="fas fa-undo me-2"></i>Restore Form</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body text-center">
@@ -244,7 +244,7 @@ $archive_count = $templates->num_rows;
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title"><i class="fas fa-exclamation-triangle me-2"></i>Delete Template</h5>
+                <h5 class="modal-title"><i class="fas fa-exclamation-triangle me-2"></i>Delete Form</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body text-center">
@@ -254,7 +254,7 @@ $archive_count = $templates->num_rows;
                     </div>
                 </div>
                 <p>Permanently delete <strong id="deleteTemplateName"></strong>?</p>
-                <p class="text-danger small"><i class="fas fa-exclamation-circle me-1"></i>This will also remove all evaluations using this template. This cannot be undone!</p>
+                <p class="text-danger small"><i class="fas fa-exclamation-circle me-1"></i>This will also remove all evaluations using this form. This cannot be undone!</p>
             </div>
             <div class="modal-footer justify-content-center">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>

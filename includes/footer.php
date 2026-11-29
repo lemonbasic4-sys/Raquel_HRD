@@ -61,7 +61,7 @@ if (isset($_SESSION['role']) && $_SESSION['role'] === 'Employee'):
     <nav class="employee-bottom-nav d-md-none" aria-label="Employee Portal Navigation">
         <a href="<?php echo BASE_URL; ?>/employee/evaluation-templates.php" class="nav-item <?php echo (($current_page ?? '') === 'evaluation-templates.php') ? 'active' : ''; ?>">
             <i class="fas fa-file-alt nav-icon"></i>
-            <span class="nav-label">Evaluation Templates</span>
+            <span class="nav-label">Evaluation Forms</span>
         </a>
     </nav>
 <?php endif; ?>
@@ -129,7 +129,7 @@ if (in_array($_ft_role, ['HR Manager', 'HR Supervisor', 'HR Staff', 'Admin'])):
             <a href="<?php echo BASE_URL; ?>/manager/branches.php"><i class="fas fa-building"></i>Branches</a>
             <a href="<?php echo BASE_URL; ?>/manager/departments.php"><i class="fas fa-sitemap"></i>Departments</a>
             <a href="<?php echo BASE_URL; ?>/manager/positions.php"><i class="fas fa-briefcase"></i>Positions</a>
-            <a href="<?php echo BASE_URL; ?>/manager/templates.php"><i class="fas fa-file-alt"></i>Templates</a>
+            <a href="<?php echo BASE_URL; ?>/manager/templates.php"><i class="fas fa-file-alt"></i>Forms</a>
             <a href="<?php echo BASE_URL; ?>/manager/career-movements.php"><i class="fas fa-route"></i>Career Movements</a>
             <a href="<?php echo BASE_URL; ?>/manager/succession-planning.php"><i class="fas fa-user-tie"></i>Succession Planning<?php if (($_mgr_succession_pending ?? 0) > 0): ?><span class="badge rounded-pill bg-warning text-dark ms-auto"><?php echo $_mgr_succession_pending > 9 ? '9+' : $_mgr_succession_pending; ?></span><?php endif; ?></a>
             <a href="<?php echo BASE_URL; ?>/manager/evaluation-history.php"><i class="fas fa-history"></i>Eval History</a>
@@ -199,7 +199,7 @@ if (in_array($_ft_role, ['HR Manager', 'HR Supervisor', 'HR Staff', 'Admin'])):
         <i class="fas fa-ellipsis-h hr-nav-icon"></i>
         <span class="hr-nav-label">More</span>
         <div class="hr-nav-more-dropdown" id="hrNavMoreMenu" role="menu">
-            <a href="<?php echo BASE_URL; ?>/supervisor/templates.php"><i class="fas fa-file-alt"></i>Templates</a>
+            <a href="<?php echo BASE_URL; ?>/supervisor/templates.php"><i class="fas fa-file-alt"></i>Forms</a>
             <a href="<?php echo BASE_URL; ?>/supervisor/evaluation-history.php"><i class="fas fa-history"></i>Eval History</a>
             <a href="<?php echo BASE_URL; ?>/supervisor/analytics.php"><i class="fas fa-chart-bar"></i>Analytics</a>
             <a href="<?php echo BASE_URL; ?>/supervisor/audit-trail.php"><i class="fas fa-clipboard-list"></i>My Audit Trail</a>
@@ -253,7 +253,7 @@ if (in_array($_ft_role, ['HR Manager', 'HR Supervisor', 'HR Staff', 'Admin'])):
         <span class="hr-nav-label">More</span>
         <div class="hr-nav-more-dropdown" id="hrNavMoreMenu" role="menu">
             <a href="<?php echo BASE_URL; ?>/staff/package-tracker.php"><i class="fas fa-tasks"></i>Evaluation Tracker</a>
-            <a href="<?php echo BASE_URL; ?>/staff/templates.php"><i class="fas fa-file-alt"></i>Templates</a>
+            <a href="<?php echo BASE_URL; ?>/staff/templates.php"><i class="fas fa-file-alt"></i>Forms</a>
             <a href="<?php echo BASE_URL; ?>/staff/performance-evaluation.php"><i class="fas fa-layer-group"></i>Performance Evaluation</a>
             <a href="<?php echo BASE_URL; ?>/staff/branches.php"><i class="fas fa-building"></i>Branches &amp; Roster</a>
             <a href="<?php echo BASE_URL; ?>/staff/add-employee.php"><i class="fas fa-user-plus"></i>Add Employee</a>
