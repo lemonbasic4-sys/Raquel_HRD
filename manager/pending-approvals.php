@@ -338,15 +338,6 @@ $res = $conn->query("SELECT DISTINCT u.user_id, u.full_name
      ORDER BY u.full_name");
 while ($r = $res->fetch_assoc()) { $staff_options[] = $r; }
 
-$all_eval_staff_options = [];
-$res2 = $conn->query("SELECT DISTINCT u.user_id, u.full_name
-     FROM evaluations ev
-     INNER JOIN employees e ON ev.employee_id = e.employee_id
-     INNER JOIN users u ON ev.submitted_by = u.user_id
-     WHERE e.is_active = 1
-     ORDER BY u.full_name");
-while ($r = $res2->fetch_assoc()) { $all_eval_staff_options[] = $r; }
-
 // Filter parameters mapping
 $allowed_eval_types = ['Initial', 'Final', 'Annual'];
 $attention_filters = [
@@ -758,20 +749,6 @@ $regularization_pending_count = count($regularization_pending);
                                     <?php endforeach; ?>
                                 </optgroup>
                             <?php endif; ?>
-                            <?php
-                            // Only show All Evaluations group if it has extra submitters not in pending
-                            $pending_ids = array_column($staff_options, 'user_id');
-                            $extra_staff = array_filter($all_eval_staff_options, fn($s) => !in_array($s['user_id'], $pending_ids));
-                            ?>
-                            <?php if (!empty($extra_staff)): ?>
-                                <optgroup label="All Evaluations">
-                                    <?php foreach ($extra_staff as $staff): ?>
-                                        <option value="<?php echo (int) $staff['user_id']; ?>" <?php echo $filter_staff === (int) $staff['user_id'] ? 'selected' : ''; ?>>
-                                            <?php echo e($staff['full_name']); ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </optgroup>
-                            <?php endif; ?>
                         </select>
                     </div>
                     <!-- Score Range -->
@@ -819,38 +796,9 @@ $regularization_pending_count = count($regularization_pending);
 
 
 <style>
-    .approval-center-tabs {
-        background: #fff;
-        border-radius: 12px 12px 0 0;
-        border: 1px solid #f0f0f0;
-        border-bottom: none;
-        padding: 5px 15px 0;
-    }
-    .approval-center-tabs .nav-link {
-        border: none;
-        padding: 15px 25px;
-        font-weight: 600;
-        color: var(--text-muted);
-        position: relative;
-        transition: all 0.3s;
-    }
-    .approval-center-tabs .nav-link.active {
-        color: var(--primary-blue) !important;
-        background: transparent !important;
-    }
-    .approval-center-tabs .nav-link.active::after {
-        content: '';
-        position: absolute;
-        bottom: 0;
-        left: 20px;
-        right: 20px;
-        height: 4px;
-        background: var(--primary-blue);
-        border-radius: 10px;
-    }
     .approval-card-list {
         background: #fff;
-        border-radius: 0 0 12px 12px;
+        border-radius: 12px;
         border: 1px solid #f0f0f0;
         min-height: 400px;
     }
@@ -933,24 +881,7 @@ $regularization_pending_count = count($regularization_pending);
 
 <div class="row mb-5" id="managerApprovalList" data-queue-auto-refresh="manager">
     <div class="col-12">
-        <div class="approval-center-tabs d-flex justify-content-between align-items-center">
-            <ul class="nav nav-tabs border-0" id="approvalTabs" role="tablist">
-                <li class="nav-item">
-                    <button class="nav-link active" id="evaluations-tab" data-bs-toggle="tab" data-bs-target="#evaluations-pane" type="button" role="tab">
-                        <i class="fas fa-file-signature me-2"></i>Evaluations
-                        <span class="badge rounded-pill bg-primary ms-1"><?php echo $pending_count; ?></span>
-                    </button>
-                </li>
-            </ul>
-            <div class="search-box me-3">
-                <i class="fas fa-search search-icon"></i>
-                <input type="text" class="form-control form-control-sm border-0 bg-light" id="unifiedSearch" placeholder="Search approvals...">
-            </div>
-        </div>
-
-        <div class="tab-content approval-card-list shadow-sm" id="approvalTabsContent">
-            <!-- Evaluations Tab -->
-            <div class="tab-pane fade show active" id="evaluations-pane" role="tabpanel">
+        <div class="approval-card-list shadow-sm">
                 <div class="table-responsive">
                     <table class="table modern-table align-middle mb-0" id="evalTable">
                         <thead>
@@ -1059,7 +990,6 @@ $regularization_pending_count = count($regularization_pending);
             </div>
         </div>
     </div>
-</div>
 
 <div id="managerApprovalModals">
 <?php 
@@ -1518,27 +1448,6 @@ function initializeManagerApprovalUI(root = document) {
     tooltipTriggerList.map(function (tooltipTriggerEl) {
         return bootstrap.Tooltip.getOrCreateInstance(tooltipTriggerEl);
     });
-
-    const search = document.getElementById('unifiedSearch');
-    if (search && search.dataset.queueBound !== '1') {
-        search.dataset.queueBound = '1';
-        search.addEventListener('input', function() {
-        const filter = this.value.toLowerCase();
-        const activePane = document.querySelector('.tab-pane.active');
-        if (!activePane) return;
-        const rows = activePane.querySelectorAll('tbody tr');
-        
-        rows.forEach(row => {
-            const text = row.textContent.toLowerCase();
-            row.style.display = text.includes(filter) ? '' : 'none';
-        });
-
-        const activeTable = activePane.querySelector('.table');
-        if (activeTable && activeTable.id) {
-            applyZebraStriping('#' + activeTable.id);
-        }
-        });
-    }
 }
 
 function startManagerApprovalRefresh() {
@@ -2140,23 +2049,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Instant client-side search in table rows
-    const unifiedSearch = document.getElementById('unifiedSearch');
-    if (unifiedSearch) {
-        unifiedSearch.addEventListener('input', function() {
-            const query = this.value.toLowerCase().trim();
-            const rows = document.querySelectorAll('#evalTable tbody tr');
-            rows.forEach(row => {
-                if (row.querySelector('td[colspan]')) return; // ignore empty state
-                const text = row.textContent.toLowerCase();
-                if (text.includes(query)) {
-                    row.style.display = '';
-                } else {
-                    row.style.display = 'none';
-                }
-            });
-        });
-    }
 });
 </script>
 
