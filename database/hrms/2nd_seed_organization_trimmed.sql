@@ -1,6 +1,6 @@
 SET NAMES utf8mb4;
 USE raquel_hrms;
-SET FOREIGN_KEY_CHECKS = 0;
+SET FOREIGN_KEY_CHECKS = 1;
 
 -- ============================================
 -- Branches (151 entries)
@@ -22,31 +22,31 @@ REPLACE INTO rank_categories (rank_category_id, rank_name, level_order, is_activ
 -- Departments for the standalone admin test database.
 -- ============================================
 REPLACE INTO departments (department_id, department_name, description, is_active, created_at, updated_at) VALUES
-(7, 'Human Resources', 'Handles personnel management and recruitment.', 1, NOW(), NOW());
+(1, 'Acquired Properties', 'Handles acquired property coordination, sales, and support.', 1, NOW(), NOW()),
+(7, 'Human Resources', 'Handles personnel management and recruitment.', 1, NOW(), NOW()),
+(10, 'Office of the President', 'Handles executive leadership and direct executive support.', 1, NOW(), NOW());
+
 
 -- ============================================
 -- Job Titles (Positions)
 -- ============================================
 
 REPLACE INTO job_titles (job_title_id, job_title, rank_category_id, department_id, is_active, is_head, reports_to, created_at, updated_at) VALUES
+(1100, 'President and CEO', 1, 10, 1, 1, NULL, NOW(), NOW()),
+-- Acquired Properties (100-119)
+(100, 'VP for Acquired Properties', 1, 1, 1, 1, 1100, NOW(), NOW()),
+
 -- Human Resources (700-729)
 -- HR managers report to the CEO; HR supervisors report to Manager I; HR staff
 -- report to Supervisor I. Application routing resolves the active position holder.
 (700, 'HR Manager I', 3, 7, 1, 1, 1100, NOW(), NOW()),
 (701, 'HR Manager II', 3, 7, 1, 1, 1100, NOW(), NOW()),
-(702, 'HR Manager III', 3, 7, 1, 1, 1100, NOW(), NOW()),
-(703, 'HR Manager IV', 3, 7, 1, 1, 1100, NOW(), NOW()),
-(704, 'HR Manager V', 3, 7, 1, 1, 1100, NOW(), NOW()),
 (705, 'HR Supervisor I', 4, 7, 1, 1, 700, NOW(), NOW()),
 (706, 'HR Supervisor II', 4, 7, 1, 1, 700, NOW(), NOW()),
-(707, 'HR Supervisor III', 4, 7, 1, 1, 700, NOW(), NOW()),
-(708, 'HR Supervisor IV', 4, 7, 1, 1, 700, NOW(), NOW()),
-(709, 'HR Supervisor V', 4, 7, 1, 1, 700, NOW(), NOW()),
 (710, 'HR Staff I', 5, 7, 1, 0, 705, NOW(), NOW()),
-(711, 'HR Staff II', 5, 7, 1, 0, 705, NOW(), NOW()),
-(712, 'HR Staff III', 5, 7, 1, 0, 705, NOW(), NOW()),
-(713, 'HR Staff IV', 5, 7, 1, 0, 705, NOW(), NOW()),
-(714, 'HR Staff V', 5, 7, 1, 0, 705, NOW(), NOW());
+(711, 'HR Staff II', 5, 7, 1, 0, 705, NOW(), NOW());
+
+
 
 -- -- ====================================
 -- 1. System Administrator (Standalone)

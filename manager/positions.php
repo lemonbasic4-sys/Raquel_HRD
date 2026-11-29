@@ -254,6 +254,8 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
         pointer-events: auto;
     }
     .position-save-toast.is-visible { opacity: 1; transform: translateY(0); }
+    .position-save-toast.is-error { border-left-color: #ef4444; }
+    .position-save-toast.is-error .position-save-toast__icon { background: #fecaca; color: #7f1d1d; }
     .position-save-toast__icon {
         flex: 0 0 30px;
         width: 30px;
@@ -806,7 +808,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
             : '');
     }
 
-    function showPositionSaveToast(message) {
+    function showPositionSaveToast(message, type = 'success') {
         let stack = document.querySelector('.position-save-toast-stack');
         if (!stack) {
             stack = document.createElement('div');
@@ -818,12 +820,12 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
         }
 
         const toast = document.createElement('div');
-        toast.className = 'position-save-toast';
-        toast.setAttribute('role', 'status');
+        toast.className = 'position-save-toast' + (type === 'danger' ? ' is-error' : '');
+        toast.setAttribute('role', type === 'danger' ? 'alert' : 'status');
         const icon = document.createElement('span');
         icon.className = 'position-save-toast__icon';
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = '✓';
+        icon.textContent = type === 'danger' ? '!' : '\u2713';
         const text = document.createElement('span');
         text.className = 'position-save-toast__message';
         text.textContent = message;
@@ -881,8 +883,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
                         throw new Error(`The save request returned an unexpected response (HTTP ${response.status} from ${response.url}).`);
                     }
                     if (!response.ok || result.type !== 'success') {
-                        feedback.className = 'alert alert-danger';
-                        feedback.textContent = result.message || 'The position could not be saved.';
+                        showPositionSaveToast(result.message || 'The position could not be saved.', 'danger');
                         return;
                     }
 
@@ -911,8 +912,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
                     const searchInput = document.getElementById('searchPosition');
                     if (searchInput) searchInput.dispatchEvent(new Event('input', { bubbles: true }));
                 } catch (error) {
-                    feedback.className = 'alert alert-danger';
-                    feedback.textContent = error.message || 'Could not save the position. Please try again.';
+                    showPositionSaveToast(error.message || 'Could not save the position. Please try again.', 'danger');
                 } finally {
                     if (submitButton) {
                         submitButton.disabled = false;
