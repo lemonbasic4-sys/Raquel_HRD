@@ -133,22 +133,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $tin_number = trim($_POST['tin_number'] ?? '');
 
     // Addresses
-    $res_region = trim($_POST['res_region'] ?? '');
-    $res_house_no = trim($_POST['res_house_no'] ?? '');
-    $res_street = trim($_POST['res_street'] ?? '');
-    $res_subdivision = trim($_POST['res_subdivision'] ?? '');
-    $res_barangay = trim($_POST['res_barangay'] ?? '');
-    $res_city = trim($_POST['res_city'] ?? '');
-    $res_province = trim($_POST['res_province'] ?? '');
-    $res_zip_code = trim($_POST['res_zip_code'] ?? '');
-    $perm_region = trim($_POST['perm_region'] ?? '');
-    $perm_house_no = trim($_POST['perm_house_no'] ?? '');
-    $perm_street = trim($_POST['perm_street'] ?? '');
-    $perm_subdivision = trim($_POST['perm_subdivision'] ?? '');
-    $perm_barangay = trim($_POST['perm_barangay'] ?? '');
-    $perm_city = trim($_POST['perm_city'] ?? '');
-    $perm_province = trim($_POST['perm_province'] ?? '');
-    $perm_zip_code = trim($_POST['perm_zip_code'] ?? '');
+    // Disabled location selects are absent from POST; retain their saved values.
+    $addressInput = static function (string $key) use ($emp): string {
+        return trim((string)($_POST[$key] ?? $emp[$key] ?? ''));
+    };
+    $res_region = $addressInput('res_region');
+    $res_house_no = $addressInput('res_house_no');
+    $res_street = $addressInput('res_street');
+    $res_subdivision = $addressInput('res_subdivision');
+    $res_barangay = $addressInput('res_barangay');
+    $res_city = $addressInput('res_city');
+    $res_province = $addressInput('res_province');
+    $res_zip_code = $addressInput('res_zip_code');
+    $perm_region = $addressInput('perm_region');
+    $perm_house_no = $addressInput('perm_house_no');
+    $perm_street = $addressInput('perm_street');
+    $perm_subdivision = $addressInput('perm_subdivision');
+    $perm_barangay = $addressInput('perm_barangay');
+    $perm_city = $addressInput('perm_city');
+    $perm_province = $addressInput('perm_province');
+    $perm_zip_code = $addressInput('perm_zip_code');
 
     // Contact
     $telephone_number = trim($_POST['telephone_number'] ?? '');
@@ -196,7 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $job_title_id = !empty($_POST['job_title_id']) ? (int) $_POST['job_title_id'] : null;
     $job_title = trim($_POST['job_title'] ?? '');
     $department_id = !empty($_POST['department_id']) ? (int) $_POST['department_id'] : null;
-    $rank_category_id = !empty($_POST['rank_category_id']) ? (int) $_POST['rank_category_id'] : null;
+    $rank_category_id = $emp['rank_category_id'] ?? null;
     $branch_id = !empty($_POST['branch_id']) ? (int) $_POST['branch_id'] : null;
     $employment_status = $_POST['employment_status'] ?? 'Regular';
     $employment_type = $_POST['employment_type'] ?? 'Full-time';
@@ -210,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $contract_end_date = !empty($_POST['contract_end_date']) ? $_POST['contract_end_date'] : null;
 
     if ($job_title_id !== null) {
-        $jtStmt = $conn->prepare("SELECT job_title, department_id, is_active FROM job_titles WHERE job_title_id = ?");
+        $jtStmt = $conn->prepare("SELECT job_title, department_id, rank_category_id, is_active FROM job_titles WHERE job_title_id = ?");
         $jtStmt->bind_param("i", $job_title_id);
         $jtStmt->execute();
         $jtRow = $jtStmt->get_result()->fetch_assoc();
@@ -227,6 +231,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $job_title = (string) $jtRow['job_title'];
+        $rank_category_id = $jtRow['rank_category_id'] !== null ? (int) $jtRow['rank_category_id'] : null;
     }
 
     if (empty($first_name) || empty($last_name) || empty($hire_date) || empty($department_id) || ($job_title_id === null && $job_title === '')) {
