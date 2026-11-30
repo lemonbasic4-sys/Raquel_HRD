@@ -47,87 +47,9 @@ $branches_insights_res = $conn->query("
 ");
 $branches_insights = $branches_insights_res->fetch_all(MYSQLI_ASSOC);
 
-$recent_evaluations = $conn->query("SELECT ev.evaluation_id, ev.evaluation_type, ev.status, ev.total_score,
-        ev.submitted_date, CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
-        e.job_title, d.department_name
-    FROM evaluations ev
-    JOIN employees e ON e.employee_id = ev.employee_id
-    LEFT JOIN departments d ON d.department_id = e.department_id
-    WHERE ev.evaluation_type = 'Annual'
-    ORDER BY COALESCE(ev.submitted_date, ev.created_at) DESC, ev.evaluation_id DESC
-    LIMIT 5")->fetch_all(MYSQLI_ASSOC);
-
-
 // Gender Counts (Excluding Admins)
 $male_count = $conn->query("SELECT COUNT(*) as c FROM employees WHERE gender = 'Male' AND is_active = 1 AND employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)")->fetch_assoc()['c'];
 $female_count = $conn->query("SELECT COUNT(*) as c FROM employees WHERE gender = 'Female' AND is_active = 1 AND employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)")->fetch_assoc()['c'];
-
-$pending_rows = [];
-$pending_result = $conn->query("SELECT ev.*, CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
-    e.job_title, e.profile_picture, et.template_name, u.full_name AS submitted_by_name
-    FROM evaluations ev
-    LEFT JOIN employees e ON ev.employee_id = e.employee_id
-    LEFT JOIN users u ON ev.submitted_by = u.user_id
-    LEFT JOIN evaluation_templates et ON ev.template_id = et.template_id
-    WHERE ev.status = 'Pending Manager'
-    ORDER BY ev.submitted_date DESC");
-while ($row = $pending_result->fetch_assoc()) {
-    $pending_rows[] = $row;
-}
-
-$pending_groups = [];
-foreach ($pending_rows as $row) {
-    $employeeId = (int) ($row['employee_id'] ?? 0);
-    if ($employeeId <= 0) {
-        continue;
-    }
-    if (!isset($pending_groups[$employeeId])) {
-        $pending_groups[$employeeId] = [
-            'employee_id' => $employeeId,
-            'employee_name' => $row['employee_name'] ?? '',
-            'profile_picture' => $row['profile_picture'] ?? '',
-            'job_title' => $row['job_title'] ?? '',
-            'evaluations' => [],
-        ];
-    }
-    $pending_groups[$employeeId]['evaluations'][] = $row;
-}
-$pending_groups = array_values($pending_groups);
-$queue_preview_groups = array_slice($pending_groups, 0, 5);
-$queue_employee_count = count($pending_groups);
-
-// Organization evaluation packages use routed approval steps, not the legacy
-// evaluations.status = 'Pending Manager' queue above. Include direct and
-// unclaimed HR Manager role assignments so the dashboard agrees with its badge.
-$pending_packages = [];
-if (ensureOrganizationEvaluationPackageSchema($conn)) {
-    syncPendingOrganizationPackageGovernanceApprovers($conn);
-    syncWaitingOrganizationPackages($conn);
-    $dashboard_user_id = (int)($_SESSION['user_id'] ?? 0);
-    if ($dashboard_user_id > 0) {
-        $dashboard_reviewer_match = organizationPackageReviewerMatchSql('rs');
-        $package_stmt = $conn->prepare("SELECT DISTINCT ep.*, d.department_name, et.template_name,
-                rs.step_label, rs.step_type, rs.action_status
-            FROM evaluation_packages ep
-            JOIN evaluation_package_route_steps rs ON rs.package_id = ep.package_id
-            JOIN departments d ON d.department_id = ep.department_id
-            JOIN evaluation_templates et ON et.template_id = ep.template_id
-            WHERE ($dashboard_reviewer_match OR (rs.eligible_role = ? AND rs.claimed_at IS NULL))
-              AND ((rs.step_order = 1 AND rs.action_status IN ('Pending', 'Waiting'))
-                   OR (rs.step_order > 1 AND rs.action_status = 'Pending'))
-              AND ep.status NOT IN ('Approved and Applied', 'Cancelled')
-            ORDER BY ep.updated_at DESC");
-        $dashboard_role = (string)($_SESSION['role'] ?? 'HR Manager');
-        $package_stmt->bind_param('iis', $dashboard_user_id, $dashboard_user_id, $dashboard_role);
-        $package_stmt->execute();
-        $pending_packages = $package_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-        $package_stmt->close();
-    }
-}
-$pending_package_count = count($pending_packages);
-$dashboard_package_category=array_filter($pending_packages,static fn($package)=>in_array($package['evaluation_type'] ?? '',['Initial','Final'],true)) ? 'probationary' : 'regular';
-$dashboard_package_url=BASE_URL.'/employee/team-evaluation-packages.php?category='.$dashboard_package_category;
-$dashboard_queue_count = $queue_employee_count + $pending_package_count;
 
 // 1. Performance Distribution Data
 $perf_dist = $conn->query("SELECT performance_level, COUNT(*) as count FROM evaluations ev WHERE $dashboardStatus AND $dashboardFinal AND $dashboard_regular_eval_filter AND performance_level IS NOT NULL GROUP BY performance_level");
@@ -137,7 +59,6 @@ while ($row = $perf_dist->fetch_assoc()) {
         $perf_data[$row['performance_level']] = (int) $row['count'];
     }
 }
-$has_queue_content = $queue_employee_count > 0;
 
 // 2. Evaluation Status Data
 $status_dist = $conn->query("SELECT status, COUNT(*) as count FROM evaluations WHERE $dashboard_regular_eval_filter GROUP BY status");
@@ -229,249 +150,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
 
 
 <style>
-    /* Premium Approval Tabs */
-    .approval-tabs .nav-link {
-        border: none;
-        padding: 12px 20px;
-        color: var(--text-muted);
-        font-weight: 600;
-        font-size: 0.9rem;
-        position: relative;
-        transition: all 0.3s;
-    }
-    .approval-tabs .nav-link.active {
-        color: var(--primary-blue) !important;
-        background: transparent !important;
-    }
-    .approval-tabs .nav-link.active::after {
-        content: '';
-        position: absolute;
-        bottom: 0;
-        left: 20px;
-        right: 20px;
-        height: 3px;
-        background: var(--primary-blue);
-        border-radius: 10px;
-    }
-
-    /* Give the dashboard queue the same strong section-heading treatment as
-       the other HR dashboard panels, using the established system colors. */
-    #approvalQueueSection > .col-12 > .chart-card {
-        overflow: hidden;
-        border-radius: 16px;
-    }
-
-    #approvalQueueSection .approval-queue-heading {
-        min-height: 58px;
-        padding: 12px 20px;
-        background: #1b2e04;
-        color: #fff;
-    }
-
-    #approvalQueueSection .approval-queue-heading h5 {
-        color: #fff;
-        font-size: 1rem;
-        font-weight: 700;
-    }
-
-    #approvalQueueSection .approval-queue-heading .queue-count {
-        display: inline-flex;
-        min-width: 24px;
-        height: 24px;
-        align-items: center;
-        justify-content: center;
-        margin-left: 7px;
-        padding: 0 7px;
-        border-radius: 20px;
-        background: #bd9414;
-        color: #17220d;
-        font-size: .72rem;
-        font-weight: 800;
-    }
-
-    #approvalQueueSection .approval-queue-heading .queue-view-all {
-        border: 1px solid rgba(255, 255, 255, .35);
-        border-radius: 8px;
-        color: #fff;
-        font-size: .76rem;
-        font-weight: 600;
-        padding: 7px 13px;
-        text-decoration: none;
-        transition: background .15s ease;
-    }
-
-    #approvalQueueSection .approval-queue-heading .queue-view-all:hover {
-        background: rgba(255, 255, 255, .12);
-    }
-
-    #approvalQueueSection .approval-list {
-        padding: 14px 18px;
-        background: #f8faf7;
-    }
-
-    #approvalQueueSection .approval-item,
-    #approvalQueueSection .approval-group-wrap {
-        border-color: #e6ebe3;
-        box-shadow: 0 2px 8px rgba(23, 50, 13, .045);
-    }
-
-    #approvalQueueSection .approval-item:hover {
-        border-color: #bd9414;
-        transform: translateY(-1px);
-        box-shadow: 0 5px 14px rgba(23, 50, 13, .09);
-    }
-
-    /* Approval List Cards */
-    .approval-list {
-        padding: 15px;
-    }
-    .approval-item {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 15px;
-        background: #fff;
-        border-radius: 12px;
-        margin-bottom: 12px;
-        border: 1px solid #f0f0f0;
-        transition: all 0.2s ease;
-    }
-    .approval-item:hover {
-        transform: translateX(5px);
-        border-color: var(--primary-light);
-        box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-    }
-    .approval-item .emp-info {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        flex: 1;
-        min-width: 0;
-    }
-    .approval-item .avatar-circle,
-    .approval-group-header .avatar-circle {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
-        background: rgba(41, 67, 6, 0.08);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 800;
-        color: var(--primary-blue);
-        flex-shrink: 0;
-        overflow: hidden;
-    }
-
-    .approval-item .avatar-circle img,
-    .approval-group-header .avatar-circle img {
-        height: 100%;
-        object-fit: cover;
-        width: 100%;
-    }
-
-    .approval-item .avatar-initials,
-    .approval-group-header .avatar-initials {
-        font-size: 0.85rem;
-        font-weight: 800;
-        line-height: 1;
-    }
-
-    .approval-group-wrap {
-        background: #fff;
-        border: 1px solid #f0f0f0;
-        border-radius: 12px;
-        margin-bottom: 12px;
-        overflow: hidden;
-    }
-
-    .approval-group-header {
-        align-items: center;
-        cursor: pointer;
-        display: flex;
-        gap: 16px;
-        justify-content: space-between;
-        padding: 15px;
-        transition: background 0.2s ease;
-    }
-
-    .approval-group-header:hover {
-        background: #fbfcf8;
-    }
-
-    .approval-group-header[aria-expanded="true"] .group-chevron {
-        transform: rotate(180deg);
-    }
-
-    .group-chevron {
-        transition: transform 0.2s ease;
-    }
-
-    .approval-group-entries {
-        background: #f8faf5;
-        border-top: 1px solid #eef2e8;
-        padding: 0 15px 12px;
-    }
-
-    .approval-group-entry {
-        align-items: center;
-        background: #fff;
-        border: 1px solid #eef2e8;
-        border-radius: 10px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        justify-content: space-between;
-        margin-top: 10px;
-        padding: 12px;
-    }
-
-    .approval-group-entry .entry-template {
-        font-size: 0.82rem;
-        font-weight: 700;
-        min-width: 0;
-    }
-    .approval-item .details {
-        min-width: 0;
-    }
-    .approval-item .details h6 {
-        margin: 0;
-        font-size: 0.95rem;
-        font-weight: 700;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .approval-item .details span {
-        color: var(--text-muted);
-        font-size: 0.75rem;
-        display: block;
-    }
-    .approval-item .score-meter {
-        width: 140px;
-        padding: 0 20px;
-        flex-shrink: 0;
-    }
-    .approval-item .score-val {
-        font-weight: 700;
-        display: block;
-        margin-bottom: 4px;
-        font-size: 0.85rem;
-    }
-    .approval-item .status-meta {
-        font-size: 0.75rem;
-        color: var(--text-muted);
-        text-align: right;
-        flex-shrink: 0;
-        padding-right: 15px;
-    }
-    .approval-item .btn-review {
-        border-radius: 20px;
-        padding: 6px 18px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        flex-shrink: 0;
-    }
     .empty-state-card {
         padding: 40px 20px;
         text-align: center;
@@ -523,28 +201,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
 
     /* Responsive Filter Group */
     @media (max-width: 768px) {
-        .approval-item,
-        .approval-group-header {
-            align-items: stretch;
-            flex-direction: column;
-        }
-
-        .approval-item .status-meta,
-        .approval-group-header .status-meta {
-            text-align: left;
-        }
-
-        .approval-item .btn-review,
-        .approval-group-header .btn-review {
-            width: 100%;
-            text-align: center;
-        }
-
-        .approval-group-entry {
-            flex-direction: column;
-            align-items: stretch;
-        }
-
         .cc-header.d-flex.justify-content-between {
             flex-direction: column;
             align-items: flex-start !important;
@@ -584,9 +240,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
     .hr-manager-dashboard .dashboard-chart-wrap { min-width: 0; position: relative; width: 100%; }
     .hr-manager-dashboard .chart-card .cc-header,
     .hr-manager-dashboard .watchlist-header { flex-wrap: wrap; }
-    .hr-manager-dashboard .approval-item .details h6 { white-space: normal; overflow-wrap: anywhere; }
-    .hr-manager-dashboard .approval-item .details,
-    .hr-manager-dashboard .approval-item .status-meta { min-width: 0; overflow-wrap: anywhere; }
     .hr-manager-dashboard .insight-toolbar { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 18px; }
     .hr-manager-dashboard .insight-toolbar .insight-label { margin: 0; padding-top: 8px; }
     .hr-manager-dashboard .insight-branch-picker { width: min(100%, 300px); min-width: 0; }
@@ -664,15 +317,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
         body.hr-mobile-active .hr-manager-dashboard .chart-card { background: #fff !important; border: 1px solid #eef2e8 !important; border-radius: 14px; box-shadow: 0 2px 12px rgba(41, 67, 6, .07) !important; margin-bottom: 0 !important; overflow: hidden !important; }
         body.hr-mobile-active .hr-manager-dashboard .chart-card.allow-overflow { overflow: visible !important; }
         .hr-manager-dashboard .card-body { padding: 16px !important; }
-        .hr-manager-dashboard .approval-queue-heading { padding: 12px 14px !important; }
-        .hr-manager-dashboard #approvalQueueSection .approval-list { padding: 10px; }
-        .hr-manager-dashboard .approval-item,
-        .hr-manager-dashboard .approval-group-header { gap: 10px; padding: 12px; }
-        .hr-manager-dashboard .approval-item .emp-info { align-items: flex-start; }
-        .hr-manager-dashboard .approval-item .btn-review,
-        .hr-manager-dashboard .approval-group-header .btn-review,
-        .hr-manager-dashboard .approval-group-entry .btn-review { align-self: stretch; width: 100%; min-height: 38px; }
-        .hr-manager-dashboard .approval-group-entries { padding: 0 10px 10px; }
         .hr-manager-dashboard .chart-card .cc-header { align-items: flex-start !important; gap: 8px; padding: 14px; }
         .hr-manager-dashboard .chart-card .cc-header h5 { font-size: .95rem; line-height: 1.35; }
         .hr-manager-dashboard .chart-card .cc-header > .badge,
@@ -706,7 +350,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
     @media (max-width: 420px) {
         .hr-manager-dashboard .page-hero { padding-left: 12px !important; padding-right: 12px !important; }
         .hr-manager-dashboard .hub-card-body { padding: 14px !important; }
-        .hr-manager-dashboard .approval-item .avatar-circle { height: 36px; width: 36px; }
         .hr-manager-dashboard .list-group-item { flex-wrap: wrap; }
         .hr-manager-dashboard .list-group-item > .text-end { margin-left: auto; }
         .hr-manager-dashboard .watchlist-body { padding: 10px; }
@@ -822,241 +465,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
             </div>
         </div>
     </div>
-    </div>
-</div>
-
-<!-- CENTRALIZED HR SYSTEM COMMAND CENTER HUB (Disabled)
-<div class="row mb-4">
-    <div class="col-12">
-        <div class="card border-0 shadow-sm rounded-4 overflow-hidden" style="background: linear-gradient(135deg, #1b2e04 0%, #294306 100%);">
-            <div class="card-body p-4 text-white hub-card-body">
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
-                    <div>
-                        <div class="badge bg-warning text-dark px-3 py-1 mb-2 fw-bold text-uppercase" style="letter-spacing: 0.08em; font-size: 0.72rem;">Centralized HR Management Hub</div>
-                        <h5 class="fw-bold text-white mb-1"><i class="fas fa-sitemap me-2" style="color:#BD9414;"></i>Raquel Pawnshop HR Integrated System</h5>
-                        <p class="text-white-50 small mb-0">Access all core employee records, analytics dashboards, succession planning, and digital evaluation forms in one central platform.</p>
-                    </div>
-                </div>
-                <div class="row g-3 pt-2 hub-quick-links">
-                    <div class="col-6 col-md-4 col-xl-3 col-xxl-2">
-                        <a href="employees.php" class="text-decoration-none">
-                            <div class="p-3 rounded-3 text-center bg-white bg-opacity-10 border border-white border-opacity-10 text-white hover-zoom hub-link-card" style="transition: all 0.2s;">
-                                <i class="fas fa-users fa-2x mb-2 text-warning"></i>
-                                <div class="fw-bold small hub-link-title">Employees</div>
-                                <div class="text-white-50 hub-link-subtitle" style="font-size:0.68rem;">Directory &amp; PDS</div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-6 col-md-4 col-xl-3 col-xxl-2">
-                        <a href="succession-planning.php" class="text-decoration-none">
-                            <div class="p-3 rounded-3 text-center bg-white bg-opacity-10 border border-white border-opacity-10 text-white hover-zoom hub-link-card" style="transition: all 0.2s;">
-                                <i class="fas fa-user-tie fa-2x mb-2" style="color:#9de0ec;"></i>
-                                <div class="fw-bold small hub-link-title">Succession</div>
-                                <div class="text-white-50 hub-link-subtitle" style="font-size:0.68rem;">Top 10 Candidates</div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-6 col-md-4 col-xl-3 col-xxl-2">
-                        <a href="career-movements.php" class="text-decoration-none">
-                            <div class="p-3 rounded-3 text-center bg-white bg-opacity-10 border border-white border-opacity-10 text-white hover-zoom hub-link-card" style="transition: all 0.2s;">
-                                <i class="fas fa-route fa-2x mb-2 text-info"></i>
-                                <div class="fw-bold small hub-link-title">Movements</div>
-                                <div class="text-white-50 hub-link-subtitle" style="font-size:0.68rem;">Promotions &amp; Transfers</div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-6 col-md-4 col-xl-3 col-xxl-2">
-                        <a href="analytics.php?cohort=regular" class="text-decoration-none">
-                            <div class="p-3 rounded-3 text-center bg-white bg-opacity-10 border border-white border-opacity-10 text-white hover-zoom hub-link-card" style="transition: all 0.2s;">
-                                <i class="fas fa-chart-bar fa-2x mb-2 text-success"></i>
-                                <div class="fw-bold small hub-link-title">Regular Analytics</div>
-                                <div class="text-white-50 hub-link-subtitle" style="font-size:0.68rem;">Annual Evaluations</div>
-                            </div>
-                        </a>
-                    </div>
-                    
-                    <div class="col-6 col-md-4 col-xl-3 col-xxl-2">
-                        <a href="templates.php" class="text-decoration-none">
-                            <div class="p-3 rounded-3 text-center bg-white bg-opacity-10 border border-white border-opacity-10 text-white hover-zoom hub-link-card" style="transition: all 0.2s;">
-                                <i class="fas fa-file-alt fa-2x mb-2 text-light"></i>
-                                <div class="fw-bold small hub-link-title">Evaluations</div>
-                                <div class="text-white-50 hub-link-subtitle" style="font-size:0.68rem;">Forms &amp; History</div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-6 col-md-4 col-xl-3 col-xxl-2">
-                        <a href="<?php echo e($dashboard_package_url); ?>" class="text-decoration-none">
-                            <div class="p-3 rounded-3 text-center bg-white bg-opacity-10 border border-white border-opacity-10 text-white hover-zoom hub-link-card" style="transition: all 0.2s;">
-                                <i class="fas fa-layer-group fa-2x mb-2" style="color:#f5a3ab;"></i>
-                                <div class="fw-bold small hub-link-title">Performance Evaluation</div>
-                                <div class="text-white-50 hub-link-subtitle" style="font-size:0.68rem;">Consolidation Flow</div>
-                            </div>
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
--->
-
-<div id="approvalQueueTop"></div>
-
-<div class="row manager-dashboard-queue" id="approvalQueueSection">
-    <div class="col-12">
-        <div class="chart-card">
-            <div class="approval-queue-heading d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h5 class="mb-0"><i class="fas fa-clock me-2" style="color:#BD9414;"></i>Approval Queue
-                    <?php if ($pending_evals + $pending_package_count > 0): ?>
-                        <span class="queue-count"><?php echo $pending_evals + $pending_package_count; ?></span>
-                    <?php endif; ?>
-                </h5>
-                <div class="d-flex align-items-center gap-2">
-                    <a href="<?php echo e($pending_package_count > 0 ? $dashboard_package_url : BASE_URL.'/manager/pending-approvals.php'); ?>" class="queue-view-all">
-                        View All <i class="fas fa-arrow-right ms-1"></i>
-                    </a>
-                </div>
-            </div>
-            <div class="cc-body p-0">
-                <div class="tab-content" id="pendingTabsContent">
-                    <div class="tab-pane fade show active" id="evals" role="tabpanel">
-                        <div class="approval-list">
-                            <?php foreach ($pending_packages as $package):
-                                $package_waiting = ($package['action_status'] ?? '') === 'Waiting';
-                            ?>
-                                <div class="approval-item">
-                                    <div class="emp-info">
-                                        <div class="avatar-circle"><span class="avatar-initials"><i class="fas fa-layer-group"></i></span></div>
-                                        <div class="details">
-                                            <h6><?php echo e($package['department_name']); ?> &mdash; <?php echo e($package['template_name']); ?></h6>
-                                            <span><?php echo e($package['evaluation_type']); ?> &middot; <?php echo formatDate($package['period_start']); ?> to <?php echo formatDate($package['period_end']); ?></span>
-                                        </div>
-                                    </div>
-                                    <div class="status-meta d-none d-sm-block">
-                                        <div class="fw-bold text-dark"><?php echo $package_waiting ? 'Waiting for submissions' : 'Pending HR Manager'; ?></div>
-                                        <div class="x-small"><?php echo e($package['step_label']); ?> &middot; You are the next reviewer</div>
-                                    </div>
-                                    <a href="<?php echo BASE_URL; ?>/employee/team-evaluation-packages.php?category=<?php echo in_array($package['evaluation_type'] ?? '',['Initial','Final'],true) ? 'probationary' : 'regular'; ?>" class="btn btn-primary btn-review"><?php echo $package_waiting ? 'View Progress' : 'Review'; ?></a>
-                                </div>
-                            <?php endforeach; ?>
-                            <?php if (empty($queue_preview_groups) && empty($pending_packages)): ?>
-                                <div class="empty-state-card">
-                                    <i class="fas fa-clipboard-check"></i>
-                                    <p class="mb-0">All evaluations have been processed.</p>
-                                </div>
-                            <?php elseif (!empty($queue_preview_groups)): ?>
-                                <?php foreach ($queue_preview_groups as $group):
-                                    $evaluations = $group['evaluations'];
-                                    $evalCount = count($evaluations);
-                                    $name_parts = preg_split('/\s+/', trim($group['employee_name'] ?? ''));
-                                    $initials = strtoupper(substr($name_parts[0] ?? 'U', 0, 1) . substr($name_parts[1] ?? '', 0, 1));
-                                    $avatar_url = getEmployeeAvatar($group['profile_picture'] ?? '');
-                                    $has_photo = !empty($group['profile_picture']) && strpos($avatar_url, '/logo/logo.png') === false;
-                                    $groupCollapseId = 'mgrDashQueue' . (int) $group['employee_id'];
-                                ?>
-                                    <?php if ($evalCount === 1):
-                                        $row = $evaluations[0];
-                                        $score = (float) ($row['total_score'] ?? 0);
-                                        $score_width = min(100, max(0, ($score / 4) * 100));
-                                    ?>
-                                        <div class="approval-item">
-                                            <div class="emp-info">
-                                                <div class="avatar-circle">
-                                                    <?php if ($has_photo): ?>
-                                                        <img src="<?php echo e($avatar_url); ?>?v=<?php echo time(); ?>" alt="<?php echo e($group['employee_name']); ?>">
-                                                    <?php else: ?>
-                                                        <span class="avatar-initials"><?php echo e($initials ?: 'U'); ?></span>
-                                                    <?php endif; ?>
-                                                </div>
-                                                <div class="details">
-                                                    <h6><?php echo e($group['employee_name']); ?></h6>
-                                                    <span><?php echo e($row['template_name'] ?? 'Evaluation'); ?> · Endorsed for manager review</span>
-                                                </div>
-                                            </div>
-                                            <div class="score-meter d-none d-md-block">
-                                                <span class="score-val"><?php echo e($row['total_score'] ?? '0.00'); ?> / 4</span>
-                                                <div class="progress" style="height: 4px;">
-                                                    <div class="progress-bar <?php echo ($score >= 3) ? 'bg-success' : (($score >= 2) ? 'bg-primary' : 'bg-warning'); ?>" style="width: <?php echo $score_width; ?>%;"></div>
-                                                </div>
-                                            </div>
-                                            <div class="status-meta d-none d-sm-block">
-                                                <div class="fw-bold text-dark"><?php echo formatDate($row['submitted_date']); ?></div>
-                                                <div class="x-small">Pending Manager</div>
-                                            </div>
-                                            <a href="<?php echo BASE_URL; ?>/manager/pending-approvals.php?review=<?php echo (int) $row['evaluation_id']; ?>" class="btn btn-primary btn-review">Review</a>
-                                        </div>
-                                    <?php else: ?>
-                                        <div class="approval-group-wrap">
-                                            <div class="approval-group-header"
-                                                 role="button"
-                                                 tabindex="0"
-                                                 data-bs-toggle="collapse"
-                                                 data-bs-target="#<?php echo e($groupCollapseId); ?>"
-                                                 aria-expanded="false"
-                                                 aria-controls="<?php echo e($groupCollapseId); ?>">
-                                                <div class="emp-info">
-                                                    <div class="avatar-circle">
-                                                        <?php if ($has_photo): ?>
-                                                            <img src="<?php echo e($avatar_url); ?>?v=<?php echo time(); ?>" alt="<?php echo e($group['employee_name']); ?>">
-                                                        <?php else: ?>
-                                                            <span class="avatar-initials"><?php echo e($initials ?: 'U'); ?></span>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                    <div class="details">
-                                                        <h6><?php echo e($group['employee_name']); ?></h6>
-                                                        <span>
-                                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><?php echo $evalCount; ?> evaluations pending</span>
-                                                            <?php if (!empty($group['job_title'])): ?>
-                                                                <span class="text-muted ms-1"><?php echo e($group['job_title']); ?></span>
-                                                            <?php endif; ?>
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                                <div class="status-meta d-none d-sm-block">
-                                                    <div class="fw-bold text-dark">Pending Manager</div>
-                                                    <div class="x-small">Click to expand</div>
-                                                </div>
-                                                <button type="button" class="btn btn-outline-primary btn-review" data-bs-toggle="collapse" data-bs-target="#<?php echo e($groupCollapseId); ?>" aria-expanded="false" onclick="event.stopPropagation();">
-                                                    <i class="fas fa-chevron-down group-chevron me-1"></i>Show
-                                                </button>
-                                            </div>
-                                            <div class="collapse approval-group-entries" id="<?php echo e($groupCollapseId); ?>">
-                                                <?php foreach ($evaluations as $row):
-                                                    $score = (float) ($row['total_score'] ?? 0);
-                                                    $score_width = min(100, max(0, ($score / 4) * 100));
-                                                ?>
-                                                    <div class="approval-group-entry">
-                                                        <div class="flex-grow-1 min-w-0">
-                                                            <div class="entry-template"><?php echo e($row['template_name'] ?? 'Evaluation'); ?></div>
-                                                            <div class="small text-muted">
-                                                                <?php echo e($row['evaluation_type'] ?? 'Annual'); ?> ·
-                                                                Submitted <?php echo formatDate($row['submitted_date']); ?>
-                                                            </div>
-                                                        </div>
-                                                        <div class="score-meter">
-                                                            <span class="score-val"><?php echo e($row['total_score'] ?? '0.00'); ?> / 4</span>
-                                                            <div class="progress" style="height: 4px;">
-                                                                <div class="progress-bar <?php echo ($score >= 3) ? 'bg-success' : (($score >= 2) ? 'bg-primary' : 'bg-warning'); ?>" style="width: <?php echo $score_width; ?>%;"></div>
-                                                            </div>
-                                                        </div>
-                                                        <a href="<?php echo BASE_URL; ?>/manager/pending-approvals.php?review=<?php echo (int) $row['evaluation_id']; ?>" class="btn btn-primary btn-sm btn-review">Review</a>
-                                                    </div>
-                                                <?php endforeach; ?>
-                                            </div>
-                                        </div>
-                                    <?php endif; ?>
-                                <?php endforeach; ?>
-                                <div class="text-center pb-3">
-                                    <a href="<?php echo BASE_URL; ?>/manager/pending-approvals.php" class="text-decoration-none small text-muted hover-primary">
-                                        View all pending evaluations <i class="fas fa-arrow-right ms-1"></i>
-                                    </a>
-                                </div>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
     </div>
 </div>
 
@@ -1230,7 +638,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
 
 <!-- AGE DISTRIBUTION ROW -->
 <div class="row g-4 mb-4">
-    <div class="col-12 col-xxl-6">
+    <div class="col-12">
         <div class="chart-card">
             <div class="cc-header d-flex justify-content-between align-items-center">
                 <h5><i class="fas fa-chart-pie me-2 text-danger"></i>Employee Age Distribution</h5>
@@ -1276,57 +684,12 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
         </div>
     </div>
 
-    <div class="col-12 col-xxl-6">
-        <div class="chart-card h-100">
-            <div class="cc-header d-flex justify-content-between align-items-center">
-                <h5 class="mb-0"><i class="fas fa-clipboard-check me-2"></i>Recent Regular Evaluations</h5>
-                <a href="evaluation-history.php" class="btn btn-sm btn-outline-secondary">View All</a>
-            </div>
-            <div class="cc-body p-0">
-                <?php if (empty($recent_evaluations)): ?>
-                    <div class="empty-state-card py-5"><i class="fas fa-file-alt"></i><p class="mb-0 small">No evaluations have been submitted yet.</p></div>
-                <?php else: ?>
-                    <div class="list-group list-group-flush">
-                        <?php foreach ($recent_evaluations as $recent): ?>
-                            <div class="list-group-item d-flex align-items-center justify-content-between gap-3 py-3">
-                                <div class="min-w-0">
-                                    <div class="fw-bold text-truncate"><?php echo e($recent['employee_name']); ?></div>
-                                    <small class="text-muted text-truncate d-block"><?php echo e($recent['department_name'] ?? ''); ?> &middot; <?php echo e($recent['evaluation_type'] ?? 'Evaluation'); ?></small>
-                                </div>
-                                <div class="text-end flex-shrink-0">
-                                    <span class="badge bg-light text-dark border"><?php echo e($recent['status']); ?></span>
-                                    <small class="text-muted d-block mt-1"><?php echo formatDate($recent['submitted_date']); ?></small>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
-            </div>
-        </div>
-    </div>
 </div>
-
-<div id="dashboardDeferredSections"></div>
 
 <script>
     // User's assigned branch (from session), injected server-side
     const USER_ASSIGNED_BRANCH = <?php echo json_encode($user_branch_name); ?>;
-    const HAS_DASHBOARD_QUEUE_ITEMS = <?php echo json_encode($dashboard_queue_count > 0); ?>;
     document.addEventListener('DOMContentLoaded', function () {
-        const deferredSectionsHost = document.getElementById('dashboardDeferredSections');
-        const approvalQueueTop = document.getElementById('approvalQueueTop');
-        const approvalQueueSection = document.getElementById('approvalQueueSection');
-
-        if (approvalQueueSection) {
-            if (HAS_DASHBOARD_QUEUE_ITEMS && approvalQueueTop) {
-                // Active approvals should be visible immediately below the hub.
-                approvalQueueTop.appendChild(approvalQueueSection);
-            } else if (deferredSectionsHost) {
-                // Keep the empty state below analytics when there is nothing to action.
-                deferredSectionsHost.appendChild(approvalQueueSection);
-            }
-        }
-
         // Branch selector updates the workforce card without a page reload.
         const branchSelect = document.getElementById('branchWorkforceSelect');
 
