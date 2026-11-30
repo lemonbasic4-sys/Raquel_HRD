@@ -17,8 +17,10 @@ $date_from     = $_GET['date_from']  ?? '';
 $date_to       = $_GET['date_to']    ?? '';
 $filter_branch = $_GET['branch']     ?? '';
 $filter_dept   = $_GET['department'] ?? '';
-$mobilityTabActive = ($_GET['tab'] ?? '') === 'mobility';
-$hiringTabActive = ($_GET['tab'] ?? 'hiring') === 'hiring';
+$analyticsTab = $_GET['tab'] ?? 'hiring';
+if (!in_array($analyticsTab, ['hiring', 'overview', 'org', 'mobility', 'yoy', 'demographics'], true)) $analyticsTab = 'hiring';
+$mobilityTabActive = $analyticsTab === 'mobility';
+$hiringTabActive = $analyticsTab === 'hiring';
 $cohort        = (($_GET['cohort'] ?? 'regular') === 'probationary') ? 'probationary' : 'regular';
 $evaluation_type_filter = $cohort === 'probationary'
     ? "ev.evaluation_type IN ('Initial','Final')"
@@ -701,7 +703,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
     <summary class="analytics-filter-toggle"><span><i class="fas fa-filter me-2"></i>Filters</span><i class="fas fa-chevron-down analytics-filter-chevron" aria-hidden="true"></i></summary>
     <div class="analytics-filter-body">
     <form method="GET" action="" class="row align-items-end g-3 analytics-filter-form">
-        <input type="hidden" name="tab" id="analytics-active-tab" value="<?php echo $mobilityTabActive ? 'mobility' : 'hiring'; ?>"<?php echo $hiringTabActive || $mobilityTabActive ? '' : ' disabled'; ?>>
+        <input type="hidden" name="tab" id="analytics-active-tab" value="<?php echo e($analyticsTab); ?>">
         <div class="col-md-2 col-6">
             <label class="form-label fw-semibold" style="font-size:.78rem;">Evaluation Group</label>
             <select class="form-select form-select-sm" name="cohort">
@@ -945,12 +947,12 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
         </button>
     </li>
     <li class="nav-item">
-        <button class="nav-link<?php echo !$hiringTabActive && !$mobilityTabActive ? ' active' : ''; ?>" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab" aria-selected="<?php echo !$hiringTabActive && !$mobilityTabActive ? 'true' : 'false'; ?>">
+        <button class="nav-link<?php echo $analyticsTab === 'overview' ? ' active' : ''; ?>" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab" aria-selected="<?php echo $analyticsTab === 'overview' ? 'true' : 'false'; ?>">
             <i class="fas fa-eye me-2"></i>Performance Overview
         </button>
     </li>
     <li class="nav-item">
-        <button class="nav-link" id="org-tab" data-bs-toggle="tab" data-bs-target="#org" type="button" role="tab">
+        <button class="nav-link<?php echo $analyticsTab === 'org' ? ' active' : ''; ?>" id="org-tab" data-bs-toggle="tab" data-bs-target="#org" type="button" role="tab">
             <i class="fas fa-sitemap me-2"></i>Organizational Analysis
         </button>
     </li>
@@ -960,12 +962,12 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
         </button>
     </li>
     <li class="nav-item">
-        <button class="nav-link" id="yoy-tab" data-bs-toggle="tab" data-bs-target="#yoy" type="button" role="tab">
+        <button class="nav-link<?php echo $analyticsTab === 'yoy' ? ' active' : ''; ?>" id="yoy-tab" data-bs-toggle="tab" data-bs-target="#yoy" type="button" role="tab">
             <i class="fas fa-arrow-trend-up me-2"></i>Year-Over-Year Progression
         </button>
     </li>
     <li class="nav-item">
-        <button class="nav-link" id="demographics-tab" data-bs-toggle="tab" data-bs-target="#demographics" type="button" role="tab">
+        <button class="nav-link<?php echo $analyticsTab === 'demographics' ? ' active' : ''; ?>" id="demographics-tab" data-bs-toggle="tab" data-bs-target="#demographics" type="button" role="tab">
             <i class="fas fa-users me-2"></i>Demographics Insights
         </button>
     </li>
@@ -976,7 +978,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
         <?php require __DIR__ . '/../includes/supervisor-hiring-analytics.php'; ?>
     </div>
     <!-- ═══════════════════════ TAB 1: OVERVIEW ═══════════════════════ -->
-    <div class="tab-pane fade<?php echo !$hiringTabActive && !$mobilityTabActive ? ' show active' : ''; ?>" id="overview" role="tabpanel">
+    <div class="tab-pane fade<?php echo $analyticsTab === 'overview' ? ' show active' : ''; ?>" id="overview" role="tabpanel">
         <div class="row g-3 mb-3">
             <!-- Performance Distribution -->
             <div class="col-lg-5">
@@ -1086,7 +1088,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
     </div>
 
     <!-- ═══════════════════════ TAB 2: ORGANIZATIONAL BREAKDOWN ═══════════════════════ -->
-    <div class="tab-pane fade" id="org" role="tabpanel">
+    <div class="tab-pane fade<?php echo $analyticsTab === 'org' ? ' show active' : ''; ?>" id="org" role="tabpanel">
         <div class="row g-3 mb-3">
             <!-- Branch Comparison -->
             <div class="col-lg-6">
@@ -1248,7 +1250,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
     </div>
 
     <!-- ═══════════════════════ TAB: YEAR-OVER-YEAR PROGRESSION ═══════════════════════ -->
-    <div class="tab-pane fade" id="yoy" role="tabpanel">
+    <div class="tab-pane fade<?php echo $analyticsTab === 'yoy' ? ' show active' : ''; ?>" id="yoy" role="tabpanel">
         <!-- Selector Buttons -->
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <div class="btn-group btn-group-sm bg-white p-1 rounded border" style="box-shadow: 0 2px 8px rgba(0,0,0,0.05);" role="group">
@@ -1331,7 +1333,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
     </div>
 
     <!-- ═══════════════════════ TAB 4: DEMOGRAPHICS INSIGHTS ═══════════════════════ -->
-    <div class="tab-pane fade" id="demographics" role="tabpanel">
+    <div class="tab-pane fade<?php echo $analyticsTab === 'demographics' ? ' show active' : ''; ?>" id="demographics" role="tabpanel">
         <!-- ══════ DEMOGRAPHICS INSIGHTS SECTION ══════ -->
         <div class="demo-section-divider">
             <i class="fas fa-users me-2" style="color:#294306;"></i>Demographics Insights
@@ -1731,16 +1733,11 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 document.addEventListener('DOMContentLoaded', function () {
     const analyticsNav = document.getElementById('analyticsTabs');
     analyticsNav?.addEventListener('shown.bs.tab', function (event) {
-        const hiringOpen = event.target.id === 'hiring-tab';
+        const selectedTab = event.target.id.replace(/-tab$/, '');
         const activeTabInput = document.getElementById('analytics-active-tab');
-        if (activeTabInput) {
-            activeTabInput.disabled = !hiringOpen && event.target.id !== 'mobility-tab';
-            activeTabInput.value = event.target.id === 'mobility-tab' ? 'mobility' : 'hiring';
-        }
+        if (activeTabInput) activeTabInput.value = selectedTab;
         const url = new URL(window.location.href);
-        if (hiringOpen) url.searchParams.set('tab', 'hiring');
-        else if (event.target.id === 'mobility-tab') url.searchParams.set('tab', 'mobility');
-        else url.searchParams.delete('tab');
+        url.searchParams.set('tab', selectedTab);
         url.hash = '';
         window.history.replaceState(null, '', url);
         event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
