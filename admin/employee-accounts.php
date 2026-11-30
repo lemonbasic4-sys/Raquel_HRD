@@ -332,11 +332,6 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
     </a>
 </div>
 
-<div class="alert alert-info py-2 fadeup-1" style="font-size:0.9rem;">
-    <i class="fas fa-info-circle me-2"></i>
-    Employee Portal accounts are separate from HR system accounts. Company ID is suggested as the portal username, but you can use a custom one.
-</div>
-
 <div class="content-card portal-accounts-card fadeup-2" id="portal-status-results">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
         <h5 class="mb-0"><i class="fas fa-user-lock me-2"></i>Portal Account Status</h5>
