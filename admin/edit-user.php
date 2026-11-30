@@ -121,7 +121,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 require_once '../includes/header.php';
 ?>
+<style>
+.admin-edit-user-page { max-width:1100px; margin:0 auto; }
+.admin-edit-user-page .account-hero { padding:1rem 1.25rem; margin-bottom:1rem; border-radius:14px; background:linear-gradient(120deg,#183b09,#315806); color:#fff; }
+.admin-edit-user-page .account-hero-top { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:.75rem; }
+.admin-edit-user-page .account-back { color:rgba(255,255,255,.9); font-size:.78rem; font-weight:700; text-decoration:none; }
+.admin-edit-user-page .account-status { padding:.35rem .65rem; border-radius:999px; background:rgba(255,255,255,.13); font-size:.72rem; font-weight:700; }
+.admin-edit-user-page .account-person { display:flex; align-items:center; gap:1rem; }
+.admin-edit-user-page .account-avatar { width:54px; height:54px; object-fit:cover; border-radius:50%; border:3px solid rgba(255,255,255,.5); }
+.admin-edit-user-page .account-eyebrow { color:#f3cf62; font-size:.68rem; font-weight:750; letter-spacing:.09em; text-transform:uppercase; }
+.admin-edit-user-page .account-name { margin:.15rem 0; font-size:1.18rem; font-weight:800; }
+.admin-edit-user-page .account-role { margin:0; color:rgba(255,255,255,.75); font-size:.85rem; }
+.admin-edit-user-page > .d-flex, .admin-edit-user-page .card-header, .admin-edit-user-page .card-body > .d-flex { display:none !important; }
+.admin-edit-user-page .content-card { padding:1rem 1.2rem 1.1rem; border:1px solid #e2eae0; border-radius:14px; background:#fff; box-shadow:0 7px 22px rgba(29,63,31,.06); }
+.admin-edit-user-page .card-body { padding:0; }
+.admin-edit-user-page .content-card h2 { margin:0 0 .2rem; font-size:1.05rem; font-weight:800; }
+.admin-edit-user-page .account-subtitle { margin-bottom:1rem; color:#68766d; font-size:.78rem; }
+.admin-edit-user-page .account-fields { max-width:760px; }
+.admin-edit-user-page .account-field { margin-bottom:.85rem; }
+.admin-edit-user-page .account-field label { display:block; margin-bottom:.3rem; font-size:.75rem; font-weight:800; }
+.admin-edit-user-page .account-field .form-control { min-height:39px; border-radius:7px; font-size:.86rem; }
+.admin-edit-user-page .account-field .form-text { margin-top:.25rem; font-size:.7rem; }
+.admin-edit-user-page .account-info-row { margin-top:1rem; padding:.75rem .9rem; border-radius:9px; background:#f2f8f1; font-size:.82rem; }
+.admin-edit-user-page .account-actions { display:flex; justify-content:flex-end; gap:.6rem; margin-top:1rem; padding-top:.9rem; border-top:1px solid #e8eee6; }
+.admin-edit-user-page .account-actions .btn { padding:.5rem 1.2rem; border-radius:9px; font-size:.85rem; font-weight:700; }
+@media (max-width:575.98px) { .admin-edit-user-page .account-hero-top { align-items:flex-start; } .admin-edit-user-page .account-card { padding:.9rem; } }
+</style>
 <div class="admin-edit-user-page">
+    <div class="account-hero">
+        <div class="account-hero-top">
+            <a href="<?php echo BASE_URL; ?>/admin/users.php" class="account-back"><i class="fas fa-arrow-left me-2"></i>Back to Users</a>
+            <span class="account-status"><i class="fas fa-<?php echo !empty($user['account_hold']) ? 'lock' : (!empty($user['is_active']) ? 'check-circle' : 'ban'); ?> me-1"></i><?php echo !empty($user['account_hold']) ? 'Account on hold' : (!empty($user['is_active']) ? 'Account active' : 'Account inactive'); ?></span>
+        </div>
+        <div class="account-person">
+            <img src="<?php echo getUserAvatar($user['user_profile_picture'], $user['employee_profile_picture']); ?>" alt="Profile" class="account-avatar">
+            <div>
+                <div class="account-eyebrow"><?php echo $can_edit_username ? 'HR Portal Account' : 'System Account'; ?></div>
+                <h1 class="account-name"><?php echo e($user['full_name']); ?></h1>
+                <p class="account-role"><?php echo e($user['job_title'] ?: $user['role']); ?></p>
+            </div>
+        </div>
+    </div>
     <div class="d-flex justify-content-between align-items-center mb-4">
         <p class="text-muted mb-0">Update account credentials or release an account hold</p>
         <a href="<?php echo BASE_URL; ?>/admin/users.php" class="btn btn-secondary"><i class="fas fa-arrow-left me-2"></i>Back to Users</a>
@@ -129,6 +169,8 @@ require_once '../includes/header.php';
     <div class="content-card">
         <div class="card-header"><h5 class="mb-0"><i class="fas fa-key me-2"></i>Manage Account Credentials: <?php echo e($user['full_name']); ?></h5></div>
         <div class="card-body">
+            <h2>Portal Credentials</h2>
+            <p class="account-subtitle">Update the username or password for this account.</p>
             <div class="d-flex align-items-center gap-3 mb-4">
                 <img src="<?php echo getUserAvatar($user['user_profile_picture'], $user['employee_profile_picture']); ?>"
                     alt="Profile" class="rounded-circle" style="width:64px;height:64px;object-fit:cover;">
@@ -136,32 +178,42 @@ require_once '../includes/header.php';
             </div>
             <form method="post">
                 <?php echo csrfField(); ?>
+                <div class="account-fields">
                 <?php if ($can_edit_username): ?>
-                    <div class="mb-3" style="max-width:430px;">
-                        <label class="form-label" for="editUsername">HR Portal Username <span class="text-danger">*</span></label>
+                    <div class="account-field">
+                        <label class="form-label" for="editUsername">Portal Username</label>
                         <input type="text" class="form-control" name="username" id="editUsername" value="<?php echo e($user['username']); ?>" minlength="3" maxlength="50" pattern="[A-Za-z0-9._-]{3,50}" autocomplete="off" required>
-                        <div class="form-text">Use 3–50 letters, numbers, dots, underscores, or hyphens.</div>
+                        <div class="form-text">The username used to log in to the HR portal.</div>
+                    </div>
+                <?php else: ?>
+                    <div class="account-field">
+                        <label class="form-label" for="currentUsername">Username</label>
+                        <input type="text" class="form-control" id="currentUsername" value="<?php echo e($user['username']); ?>" disabled>
                     </div>
                 <?php endif; ?>
-                <div class="mb-3" style="max-width:430px;">
+                <div class="account-field">
                     <label class="form-label" for="newPassword">New Password</label>
                     <input type="password" class="form-control" name="password" id="newPassword" minlength="6" autocomplete="new-password">
-                    <div class="form-text">Leave blank to keep the current password. At least 6 characters if changed.</div>
+                    <div class="form-text">Enter a new password (at least 6 characters). Leave blank to keep the current password.</div>
                 </div>
-                <div class="mb-3" style="max-width:430px;">
-                    <label class="form-label" for="confirmPassword">Confirm New Password</label>
+                <div class="account-field">
+                    <label class="form-label" for="confirmPassword">Confirm Password</label>
                     <input type="password" class="form-control" name="confirm_password" id="confirmPassword" minlength="6" autocomplete="new-password">
+                    <div class="form-text">Re-enter the new password to confirm.</div>
+                </div>
                 </div>
                 <?php if (!empty($user['account_hold'])): ?>
-                    <div class="alert alert-warning" style="max-width:600px;">
+                    <div class="account-info-row">
                         <strong><i class="fas fa-lock me-1"></i>Account on hold</strong>
                         <div class="small mt-1"><?php echo e($user['account_hold_reason'] ?: 'This account requires Admin review before access can resume.'); ?></div>
-                        <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="release_hold" id="releaseHold"><label class="form-check-label" for="releaseHold">Release hold (keep current password if no new password is entered)</label></div>
+                        <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="release_hold" id="releaseHold"><label class="form-check-label" for="releaseHold">Release hold</label></div>
                     </div>
+                <?php else: ?>
+                    <div class="account-info-row"><strong>Account Status</strong><div class="text-muted small"><?php echo !empty($user['is_active']) ? 'Active' : 'Inactive'; ?>. Manage status from User Management.</div></div>
                 <?php endif; ?>
-                <div class="d-flex justify-content-between gap-2 mt-4">
-                    <a href="<?php echo BASE_URL; ?>/admin/users.php" class="btn btn-secondary">Cancel</a>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>Save Account Changes</button>
+                <div class="account-actions">
+                    <a href="<?php echo BASE_URL; ?>/admin/users.php" class="btn btn-light">Cancel</a>
+                    <button type="submit" class="btn btn-success">Save Changes</button>
                 </div>
             </form>
         </div>

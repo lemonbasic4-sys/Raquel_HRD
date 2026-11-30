@@ -84,6 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $new_username = trim($_POST['username'] ?? '');
     $new_password = (string)($_POST['password'] ?? '');
+    $confirm_password = (string)($_POST['confirm_password'] ?? '');
     $is_active = isset($_POST['is_active']) ? 1 : 0;
 
     $errors = [];
@@ -93,6 +94,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($new_password !== '' && strlen($new_password) < 6) {
         $errors[] = 'Password must be at least 6 characters.';
+    }
+    if ($new_password !== $confirm_password) {
+        $errors[] = 'New passwords do not match.';
     }
 
     if ($is_active && $new_password === '' && (int)$user['portal_login_failures'] >= 9) {
@@ -217,31 +221,35 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
      Page Header
 ═══════════════════════════════════════════ -->
 <style>
-    .admin-portal-user-page { max-width:1050px; margin:0 auto; }
-    .admin-portal-user-page .page-hero { position:relative; overflow:hidden; padding:1.2rem 1.35rem; margin-bottom:1rem; }
-    .admin-portal-user-page .portal-hero-top { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem; }
-    .admin-portal-user-page .portal-back { display:inline-flex; align-items:center; gap:.45rem; color:rgba(255,255,255,.82); font-size:.76rem; font-weight:700; text-decoration:none; }
-    .admin-portal-user-page .portal-status { display:inline-flex; align-items:center; gap:.4rem; padding:.35rem .65rem; color:#fff; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.14); border-radius:999px; font-size:.72rem; font-weight:700; }
-    .admin-portal-user-page .epu-avatar { width:68px; height:68px; border:3px solid rgba(255,255,255,.35); }
-    .admin-portal-user-page .epu-meta-chip { padding:.3rem .55rem; font-size:.7rem; }
-    .admin-portal-user-page .epu-form-card { margin-bottom:1rem; border:1px solid #e2eae0; border-radius:15px; box-shadow:0 7px 22px rgba(29,63,31,.06); overflow:hidden; }
-    .admin-portal-user-page .epu-form-card-header { padding:.85rem 1.1rem; background:#fff; border-bottom:1px solid #e8eee6; }
-    .admin-portal-user-page .epu-form-card-icon { width:36px; height:36px; }
-    .admin-portal-user-page .epu-form-card-body { padding:1.05rem 1.1rem; }
-    .admin-portal-user-page .epu-field-label { margin-bottom:.35rem; font-size:.75rem; }
-    .admin-portal-user-page .epu-form-control { min-height:40px; font-size:.86rem; }
-    .admin-portal-user-page .epu-field-hint { margin-top:.3rem; font-size:.7rem; }
-    .admin-portal-user-page .epu-switch-row { margin-top:1rem; padding:.75rem .85rem; border-radius:10px; }
-    .admin-portal-user-page .epu-form-actions { margin-top:1rem; padding-top:.85rem; }
-    .admin-portal-user-page .epu-danger-card { margin-top:0; border-radius:14px; }
-    .admin-portal-user-page .epu-danger-card-inner { padding:.85rem 1rem; }
-    .admin-portal-user-page .epu-danger-desc { margin-bottom:0; font-size:.75rem; }
+    .admin-portal-user-page { max-width:1100px; margin:0 auto; }
+    .admin-portal-user-page .page-hero { position:relative; overflow:hidden; padding:1rem 1.25rem; margin-bottom:1rem; }
+    .admin-portal-user-page .portal-hero-top { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:.75rem; }
+    .admin-portal-user-page .portal-back { display:inline-flex; align-items:center; gap:.4rem; color:rgba(255,255,255,.9); font-size:.78rem; font-weight:700; text-decoration:none; }
+    .admin-portal-user-page .portal-status { display:inline-flex; align-items:center; gap:.4rem; padding:.35rem .65rem; color:#fff; background:rgba(255,255,255,.12); border-radius:999px; font-size:.72rem; font-weight:700; }
+    .admin-portal-user-page .epu-avatar { width:54px; height:54px; border:3px solid rgba(255,255,255,.5); }
+    .admin-portal-user-page .epu-hero-name { font-size:1.18rem !important; }
+    .admin-portal-user-page .epu-hero-role { margin-bottom:0 !important; }
+    .admin-portal-user-page .epu-form-card { border:1px solid #e2eae0; border-radius:14px; box-shadow:0 7px 22px rgba(29,63,31,.06); }
+    .admin-portal-user-page .epu-form-card-header { display:block; padding:1rem 1.2rem .25rem; background:#fff; border:0; }
+    .admin-portal-user-page .epu-form-card-title { font-size:1.05rem; }
+    .admin-portal-user-page .epu-form-card-body { padding:.5rem 1.2rem 1.1rem; }
+    .admin-portal-user-page .epu-fields { max-width:760px; }
+    .admin-portal-user-page .epu-field { margin-bottom:.85rem; }
+    .admin-portal-user-page .epu-field-label { margin-bottom:.3rem; font-size:.75rem; text-transform:none; letter-spacing:0; color:#203123; }
+    .admin-portal-user-page .epu-form-control { width:100%; min-height:39px; padding:.5rem .7rem; border:1px solid #cbd5e1 !important; border-radius:7px; font-size:.86rem; }
+    .admin-portal-user-page .epu-form-control:focus { border-color:#2e6f18 !important; box-shadow:0 0 0 3px rgba(46,111,24,.12) !important; }
+    .admin-portal-user-page .epu-field-hint { margin-top:.25rem; font-size:.7rem; }
+    .admin-portal-user-page .epu-switch-row { margin-top:1rem; padding:.75rem .9rem; background:#f2f8f1; border:0; border-radius:9px; }
+    .admin-portal-user-page .epu-switch-info { gap:0; }
+    .admin-portal-user-page .epu-form-actions { justify-content:space-between; align-items:center; margin-top:1rem; padding-top:.9rem; }
+    .admin-portal-user-page .epu-primary-actions { display:flex; gap:.6rem; }
+    .admin-portal-user-page .epu-btn-delete { padding:8px 13px; font-size:.78rem; }
     @media (max-width:767.98px) {
         .admin-portal-user-page .page-hero { padding:1rem; }
         .admin-portal-user-page .portal-hero-top { align-items:flex-start; }
         .admin-portal-user-page .epu-form-card-body { padding:.9rem; }
-        .admin-portal-user-page .epu-danger-card-inner { align-items:stretch; }
-        .admin-portal-user-page .epu-btn-delete { width:100%; }
+        .admin-portal-user-page .epu-form-actions { align-items:stretch; flex-direction:column-reverse; }
+        .admin-portal-user-page .epu-primary-actions { justify-content:flex-end; }
     }
 </style>
 <!-- ═══════════════════════════════════════════
@@ -253,7 +261,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
         <a href="<?php echo BASE_URL; ?>/admin/employee-accounts.php?page=<?php echo $page; ?><?php echo $dept > 0 ? '&department=' . $dept : ''; ?>" class="portal-back"><i class="fas fa-arrow-left"></i>Portal accounts</a>
         <span class="portal-status"><i class="fas fa-<?php echo !empty($user['is_active']) ? 'check-circle' : 'ban'; ?>"></i><?php echo !empty($user['is_active']) ? 'Account active' : 'Account inactive'; ?></span>
     </div>
-    <div class="d-flex align-items-center gap-4 flex-wrap">
+    <div class="d-flex align-items-center gap-3">
         <div class="epu-avatar-wrap">
             <img src="<?php echo getEmployeeAvatar($user['profile_picture']); ?>"
                  alt="Profile" class="epu-avatar">
@@ -262,14 +270,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
         <div class="epu-hero-info">
             <div style="color:#f3cf62;font-size:.68rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase;margin-bottom:.2rem;">Employee Portal Account</div>
             <h3 class="epu-hero-name" style="color: #ffffff; font-weight: 800; font-size: 1.35rem; margin: 0 0 4px;"><?php echo e($user['last_name'] . ', ' . $user['first_name']); ?></h3>
-            <p class="epu-hero-role" style="color: rgba(255,255,255,0.75); font-size: 0.85rem; margin: 0 0 12px;"><?php echo e($user['job_title'] ?? 'Employee'); ?></p>
-            <div class="epu-hero-meta">
-                <?php if (!empty($user['branch_name'])): ?>
-                <span class="epu-meta-chip"><i class="fas fa-building"></i><?php echo e($user['branch_name']); ?></span>
-                <?php endif; ?>
-                <span class="epu-meta-chip"><i class="fas fa-id-badge"></i><?php echo e(getEmployeeDisplayId($user)); ?></span>
-                <span class="epu-meta-chip"><i class="fas fa-user"></i><?php echo e($user['username']); ?></span>
-            </div>
+            <p class="epu-hero-role" style="color: rgba(255,255,255,0.75); font-size: 0.85rem; margin: 0;"><?php echo e($user['job_title'] ?? 'Employee'); ?></p>
         </div>
     </div>
 </div>
@@ -279,52 +280,39 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
 ═══════════════════════════════════════════ -->
 <div class="epu-form-card fadeup-1">
     <div class="epu-form-card-header">
-        <div class="epu-form-card-icon"><i class="fas fa-key"></i></div>
         <div>
             <h6 class="epu-form-card-title">Portal Credentials</h6>
-            <p class="epu-form-card-subtitle">Update username, password, or account status</p>
+            <p class="epu-form-card-subtitle">Update the employee's portal login credentials and account status.</p>
         </div>
     </div>
     <div class="epu-form-card-body">
         <form method="POST" id="updatePortalForm">
             <?php echo csrfField(); ?>
-            <div class="row g-4">
-                <div class="col-md-6">
+            <div class="epu-fields">
+                <div class="epu-field">
                     <label class="epu-field-label" for="portal_username">Portal Username</label>
-                    <div class="epu-input-group">
-                        <span class="epu-input-prefix"><i class="fas fa-at"></i></span>
-                        <input type="text" class="epu-form-control" name="username" id="portal_username"
-                               value="<?php echo e($user['username']); ?>" required>
-                        <button type="button" class="epu-input-action" onclick="setUsernameToEmployeeId()"
-                                title="Use Employee ID as username">
-                            <i class="fas fa-id-card"></i>
-                        </button>
-                    </div>
-                    <div class="epu-field-hint">Current portal username. Use the ID-card button to restore the Employee ID.</div>
+                    <input type="text" class="epu-form-control" name="username" id="portal_username"
+                           value="<?php echo e($user['username']); ?>" required>
+                    <div class="epu-field-hint">The username used to log in to the employee portal.</div>
                 </div>
 
-                <div class="col-md-6">
-                    <label class="epu-field-label" for="portal_password">
-                        New Password <span class="epu-optional-tag">optional</span>
-                    </label>
-                    <div class="epu-input-group">
-                        <span class="epu-input-prefix"><i class="fas fa-lock"></i></span>
-                        <input type="password" class="epu-form-control" name="password" id="portal_password"
-                               minlength="6" placeholder="Leave blank to keep current">
-                        <button type="button" class="epu-input-action" onclick="generatePassword()" title="Generate random password">
-                            <i class="fas fa-dice"></i>
-                        </button>
-                        <button type="button" class="epu-input-action" onclick="togglePasswordView()" id="togglePwBtn" title="Show/hide password">
-                            <i class="fas fa-eye" id="togglePwIcon"></i>
-                        </button>
-                    </div>
-                    <div class="epu-field-hint">Minimum 6 characters. Use the dice to auto-generate.</div>
+                <div class="epu-field">
+                    <label class="epu-field-label" for="portal_password">New Password</label>
+                    <input type="password" class="epu-form-control" name="password" id="portal_password"
+                           minlength="6" autocomplete="new-password">
+                    <div class="epu-field-hint">Enter a new password (at least 6 characters). Leave blank to keep the current password.</div>
+                </div>
+
+                <div class="epu-field">
+                    <label class="epu-field-label" for="portal_confirm_password">Confirm Password</label>
+                    <input type="password" class="epu-form-control" name="confirm_password" id="portal_confirm_password"
+                           minlength="6" autocomplete="new-password">
+                    <div class="epu-field-hint">Re-enter the new password to confirm.</div>
                 </div>
             </div>
 
             <div class="epu-switch-row">
                 <div class="epu-switch-info">
-                    <i class="fas fa-toggle-on epu-switch-icon"></i>
                     <div>
                         <div class="epu-switch-label">Account Status</div>
                         <div class="epu-switch-desc">Disable to block portal login without deleting the account</div>
@@ -338,12 +326,11 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
             </div>
 
             <div class="epu-form-actions">
-                <a href="<?php echo BASE_URL; ?>/admin/employee-accounts.php?page=<?php echo $page; ?><?php echo $dept > 0 ? '&department=' . $dept : ''; ?>" class="epu-btn-cancel">
-                    <i class="fas fa-times me-2"></i>Cancel
-                </a>
-                <button type="submit" class="epu-btn-save">
-                    <i class="fas fa-save me-2"></i>Save Changes
-                </button>
+                <button type="button" class="epu-btn-delete" data-bs-toggle="modal" data-bs-target="#deletePortalModal">Delete Account</button>
+                <div class="epu-primary-actions">
+                    <a href="<?php echo BASE_URL; ?>/admin/employee-accounts.php?page=<?php echo $page; ?><?php echo $dept > 0 ? '&department=' . $dept : ''; ?>" class="epu-btn-cancel">Cancel</a>
+                    <button type="submit" class="epu-btn-save">Save Changes</button>
+                </div>
             </div>
         </form>
     </div>
@@ -352,19 +339,6 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
 <!-- ═══════════════════════════════════════════
      Danger Zone Card
 ═══════════════════════════════════════════ -->
-<div class="epu-danger-card fadeup-2">
-    <div class="epu-danger-card-inner">
-        <div class="epu-danger-icon-wrap"><i class="fas fa-exclamation-triangle"></i></div>
-        <div class="epu-danger-info">
-            <h6 class="epu-danger-title">Delete Portal Account</h6>
-            <p class="epu-danger-desc">This action is irreversible. Deleting may also remove related portal records (e.g., PDS submissions) due to database constraints.</p>
-        </div>
-        <button type="button" class="epu-btn-delete" data-bs-toggle="modal" data-bs-target="#deletePortalModal">
-            <i class="fas fa-trash-alt me-2"></i>Delete Account
-        </button>
-    </div>
-</div>
-
 <!-- ═══════════════════════════════════════════
      Delete Confirmation Modal
 ═══════════════════════════════════════════ -->
@@ -410,35 +384,6 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
     </div>
   </div>
 </div>
-
-<script>
-function setUsernameToEmployeeId() {
-    document.getElementById('portal_username').value = '<?php echo e(getEmployeeDisplayId($user)); ?>';
-}
-
-function togglePasswordView() {
-    const input = document.getElementById('portal_password');
-    const icon  = document.getElementById('togglePwIcon');
-    if (input.type === 'password') {
-        input.type = 'text';
-        icon.className = 'fas fa-eye-slash';
-    } else {
-        input.type = 'password';
-        icon.className = 'fas fa-eye';
-    }
-}
-
-function generatePassword() {
-    const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*";
-    let pass = "";
-    for (let i = 0; i < 10; i++) {
-        pass += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    const input = document.getElementById('portal_password');
-    input.value = pass;
-    input.type = 'text';
-}
-</script>
 
 </div>
 <?php require_once '../includes/footer.php'; ?>
