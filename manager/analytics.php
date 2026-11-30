@@ -339,14 +339,19 @@ if ($demo_gender_q) {
 $demo_civil = [];
 $demo_civil_order = ['Single','Married','Widowed','Separated','Other'];
 $demo_civil_raw   = [];
+$demo_civil_names = [];
 $demo_civil_q = $conn->query("
-    SELECT civil_status, COUNT(*) AS cnt
+    SELECT civil_status, first_name, last_name
     FROM employees
     WHERE is_active = 1 AND deleted_at IS NULL AND civil_status IS NOT NULL
-    GROUP BY civil_status
+    ORDER BY last_name, first_name
 ");
 if ($demo_civil_q) {
-    while ($r = $demo_civil_q->fetch_assoc()) $demo_civil_raw[$r['civil_status']] = (int)$r['cnt'];
+    while ($r = $demo_civil_q->fetch_assoc()) {
+        $status = $r['civil_status'];
+        $demo_civil_raw[$status] = ($demo_civil_raw[$status] ?? 0) + 1;
+        $demo_civil_names[$status][] = trim($r['last_name'] . ', ' . $r['first_name']);
+    }
 }
 foreach ($demo_civil_order as $cs) {
     $demo_civil[] = ['label' => $cs, 'cnt' => $demo_civil_raw[$cs] ?? 0];
@@ -410,21 +415,8 @@ if ($demo_tenure_q) {
 }
 $demo_tenure_counts = array_map(fn($t) => $demo_tenure_raw[$t] ?? 0, $demo_tenure_order);
 
-/* ── Educational Attainment (highest level per employee) ────────────────── */
-$demo_edu_levels = ['Elementary','Secondary','Senior High School','Vocational','College','Graduate Studies'];
-$demo_edu_labels = ['High School','Secondary','Senior High','Vocational','College Level','Graduate Studies'];
-$demo_edu_raw    = [];
-$demo_edu_q = $conn->query("
-    SELECT ee.education_level, COUNT(DISTINCT ee.employee_id) AS cnt
-    FROM employee_education ee
-    INNER JOIN employees e ON ee.employee_id = e.employee_id
-    WHERE e.is_active = 1 AND e.deleted_at IS NULL
-    GROUP BY ee.education_level
-");
-if ($demo_edu_q) {
-    while ($r = $demo_edu_q->fetch_assoc()) $demo_edu_raw[$r['education_level']] = (int)$r['cnt'];
-}
-$demo_edu_counts = array_map(fn($l) => $demo_edu_raw[$l] ?? 0, $demo_edu_levels);
+/* ── Highest recorded education level per active employee ──────────────── */
+require __DIR__ . '/../includes/demographics-education-data.php';
 
 /* ── Workforce by Organizational Group ─────────────────────────────────── */
 // Support = Head Office employees (no branch or branch_id IS NULL or department-based)
@@ -1486,7 +1478,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                             $clabel = $civil_total > 0 ? number_format($cv['cnt']/$civil_total*100,1) : 0;
                             $col    = $civilColors[$cv['label']] ?? '#888';
                         ?>
-                        <div class="demo-hbar-row">
+                        <div class="demo-hbar-row" tabindex="0" data-bs-toggle="tooltip" data-bs-custom-class="civil-names-tooltip" data-bs-title="<?php echo e(implode(' · ', $demo_civil_names[$cv['label']] ?? [])); ?>">
                             <div class="demo-hbar-label"><?php echo e($cv['label']); ?></div>
                             <div class="demo-hbar-track">
                                 <div class="demo-hbar-fill" style="width:<?php echo $cpct; ?>%;background:<?php echo $col; ?>;"></div>
@@ -1516,6 +1508,8 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 </div>
             </div>
         </div>
+
+        <?php require __DIR__ . '/../includes/demographics-civil-hover.php'; ?>
 
         <!-- ── Row 2: Employment Status | Tenure | Education ── -->
         <div class="row g-3 mb-3">
@@ -1600,6 +1594,9 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                         $nonzero_e  = array_filter($demo_edu_counts, fn($v) => $v > 0);
                         $edu_max    = $nonzero_e ? max($nonzero_e) : 1;
                         $eduColors  = ['#BD9414','#9B2226','#294306','#2E86AB','#E94F37','#7B2D8B'];
+                        ?>
+                        <div class="text-muted small mb-2">Highest recorded level per employee. Select a bar to view names.</div>
+                        <?php
                         foreach ($demo_edu_levels as $ei => $el):
                             $ecnt = $demo_edu_counts[$ei];
                             if ($ecnt === 0) continue;
@@ -1607,7 +1604,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                             $elabel = $edu_total > 0 ? number_format($ecnt/$edu_total*100,1) : 0;
                             $elbl   = $demo_edu_labels[$ei];
                         ?>
-                        <div class="demo-hbar-row">
+                        <button type="button" class="demo-hbar-row education-level-button w-100 text-start" style="border:0;" data-bs-toggle="modal" data-bs-target="#educationEmployeesModal" data-education-level="<?php echo e($el); ?>" data-education-label="<?php echo e($elbl); ?>" aria-label="View employees with highest recorded education: <?php echo e($elbl); ?>">
                             <div class="demo-hbar-label"><?php echo e($elbl); ?></div>
                             <div class="demo-hbar-track">
                                 <div class="demo-hbar-fill" style="width:<?php echo $epct; ?>%;background:<?php echo $eduColors[$ei%count($eduColors)]; ?>;"></div>
@@ -1616,7 +1613,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                                 <span class="demo-hbar-cnt"><?php echo number_format($ecnt); ?></span>
                                 <span class="demo-hbar-pct"><?php echo $elabel; ?>%</span>
                             </div>
-                        </div>
+                        </button>
                         <?php endforeach; ?>
                         <?php if ($edu_total === 0): ?>
                         <div class="empty-state" style="padding:30px 0;"><i class="fas fa-graduation-cap" style="color:#ddd;font-size:1.5rem;"></i><div style="margin-top:8px;color:#aaa;font-size:.8rem;">No education records found.</div></div>
@@ -1625,6 +1622,8 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 </div>
             </div>
         </div>
+
+        <?php require __DIR__ . '/../includes/demographics-education-directory.php'; ?>
 
         <!-- ── Row 3: Workforce by Organizational Group ── -->
         <div class="chart-card mb-2">
@@ -1696,6 +1695,8 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 </div>
             </div>
         </div>
+
+        <?php require __DIR__ . '/../includes/demographics-workforce-insights.php'; ?>
 
         <div class="row g-3 mb-3">
             <!-- Tenure Performance Cohorts -->
