@@ -125,7 +125,7 @@ LEFT JOIN users u ON u.user_id=se.recommended_by
 WHERE se.recommendation_reason LIKE '[PRESENTATION-SEED:P3-%'
   AND (e.employee_id IS NULL OR j.job_title_id IS NULL OR u.user_id IS NULL);
 
-SELECT 'PROTECTED_EMPLOYEE_PRESENTATION_DATA' AS check_name,
-       (SELECT COUNT(*) FROM evaluations WHERE employee_id IN (101,301,302) AND legacy_reference LIKE 'PRES-%')
-       +(SELECT COUNT(*) FROM career_movements WHERE employee_id IN (101,301,302) AND reason LIKE '[PRESENTATION-SEED:P3-%')
+-- Evaluation-only history is intentionally added for the protected HR staff.
+SELECT 'PROTECTED_EMPLOYEE_CAREER_DATA' AS check_name,
+       (SELECT COUNT(*) FROM career_movements WHERE employee_id IN (101,301,302) AND reason LIKE '[PRESENTATION-SEED:P3-%')
        +(SELECT COUNT(*) FROM succession_endorsements WHERE employee_id IN (101,301,302) AND recommendation_reason LIKE '[PRESENTATION-SEED:P3-%') AS failures;

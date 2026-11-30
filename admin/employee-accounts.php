@@ -655,7 +655,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                 </div>
                 <div class="modal-footer p-3 bg-light border-0 d-flex justify-content-end gap-2">
                     <button type="button" class="btn btn-secondary px-3 py-2 fw-semibold" style="border-radius: 8px; font-size: 0.85rem;" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold" style="border-radius: 8px; font-size: 0.85rem; background: linear-gradient(135deg, var(--primary-blue), var(--primary-dark)); border: none;"><i class="fas fa-save me-1.5"></i>Create Account</button>
+                    <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold" style="border-radius: 8px; font-size: 0.85rem; background: linear-gradient(135deg, var(--primary-blue), var(--primary-dark)); border: none;"><i class="fas fa-save me-2"></i>Create Account</button>
                 </div>
             </form>
         </div>
