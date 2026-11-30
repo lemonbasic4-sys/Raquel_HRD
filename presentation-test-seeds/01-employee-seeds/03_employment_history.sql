@@ -11,7 +11,7 @@ SELECT e.employee_id,e.hire_date,DATE_SUB(e.regularization_effective_date,INTERV
        CASE e.rank_category_id WHEN 1 THEN 70000 WHEN 3 THEN 50000 WHEN 4 THEN 38000 ELSE 28000 END,
        'Probationary','Successfully completed the probationary appointment period'
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%-REG'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-REG$'
   AND e.employment_status='Regular'
   AND e.regularization_effective_date IS NOT NULL
   AND NOT EXISTS (
@@ -25,7 +25,7 @@ SELECT e.employee_id,e.regularization_effective_date,NULL,e.job_title,'Raquel Pa
        CASE e.rank_category_id WHEN 1 THEN 75000 WHEN 3 THEN 55000 WHEN 4 THEN 42000 ELSE 32000 END,
        'Regular',NULL
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%-REG'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-REG$'
   AND e.employment_status='Regular'
   AND e.regularization_effective_date IS NOT NULL
   AND NOT EXISTS (
@@ -37,4 +37,4 @@ COMMIT;
 
 SELECT COUNT(*) AS presentation_internal_history_rows
 FROM employee_work_experience x JOIN employees e ON e.employee_id=x.employee_id
-WHERE e.employee_code LIKE 'DEMO-%' AND x.company_name='Raquel Pawnshop, Inc.';
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$' AND x.company_name='Raquel Pawnshop, Inc.';

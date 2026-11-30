@@ -13,15 +13,15 @@ CREATE TEMPORARY TABLE tmp_annual_peer_employees (
 );
 
 INSERT INTO tmp_annual_peer_employees VALUES
-('DEMO-AUD-REG2','Liam','Herrera','Santos','1992-04-19','Lucena City, Quezon','Male','Married','2022-02-07','2022-08-07',201,102,'DEMO-AUD-REG','09172020001','liam.herrera@demo.raquel.local','Audit evidence review','Risk-based Internal Audit'),
-('DEMO-BD-REG2','Mia','Robles','Cruz','1994-09-08','Tayabas City, Quezon','Female','Single','2022-03-14','2022-09-14',302,102,'DEMO-BD-REG','09172030001','mia.robles@demo.raquel.local','Market opportunity analysis','Business Development Planning'),
-('DEMO-COM-REG2','Noah','Evangelista','Reyes','1991-12-11','Sariaya, Quezon','Male','Married','2022-04-04','2022-10-04',401,102,'DEMO-COM-REG','09172040001','noah.evangelista@demo.raquel.local','Regulatory review','Compliance Monitoring and Reporting'),
-('DEMO-FIN-REG2','Olivia','Lim','Garcia','1993-07-22','Lipa City, Batangas','Female','Married','2022-01-17','2022-07-17',502,102,'DEMO-FIN-REG','09172050001','olivia.lim@demo.raquel.local','Account reconciliation','Financial Controls Workshop'),
-('DEMO-GS-REG2','Paolo','Serrano','Diaz','1990-05-16','Lucena City, Quezon','Male','Married','2022-05-09','2022-11-09',605,102,'DEMO-GS-REG','09172060001','paolo.serrano@demo.raquel.local','Facilities coordination','Occupational Safety and Facilities Management'),
-('DEMO-IT-REG2','Regina','Velasco','Torres','1992-10-03','San Pablo City, Laguna','Female','Single','2022-02-21','2022-08-21',801,102,'DEMO-IT-REG','09172080001','regina.velasco@demo.raquel.local','Systems delivery management','IT Service Management Foundations'),
-('DEMO-MKT-REG2','Samuel','Cortez','Aquino','1993-06-14','Candelaria, Quezon','Male','Married','2022-03-07','2022-09-07',902,102,'DEMO-MKT-REG','09172090001','samuel.cortez@demo.raquel.local','Campaign performance analysis','Integrated Marketing Communications'),
-('DEMO-OPS-REG2','Therese','Villamor','Bautista','1991-08-27','Tayabas City, Quezon','Female','Married','2022-01-10','2022-07-10',1004,141,'DEMO-OPS-REG','09172110001','therese.villamor@demo.raquel.local','Branch operations coordination','Branch Operations and Controls'),
-('DEMO-PUR-REG2','Ulysses','Tan','Mendoza','1994-01-29','Pagbilao, Quezon','Male','Single','2022-04-18','2022-10-18',1202,102,'DEMO-PUR-REG','09172120001','ulysses.tan@demo.raquel.local','Vendor documentation','Ethical Procurement and Vendor Management');
+('AUD-REG2','Liam','Herrera','Santos','1992-04-19','Lucena City, Quezon','Male','Married','2022-02-07','2022-08-07',201,102,'AUD-REG','09172020001','liam.herrera@raquel.local','Audit evidence review','Risk-based Internal Audit'),
+('BD-REG2','Mia','Robles','Cruz','1994-09-08','Tayabas City, Quezon','Female','Single','2022-03-14','2022-09-14',302,102,'BD-REG','09172030001','mia.robles@raquel.local','Market opportunity analysis','Business Development Planning'),
+('COM-REG2','Noah','Evangelista','Reyes','1991-12-11','Sariaya, Quezon','Male','Married','2022-04-04','2022-10-04',401,102,'COM-REG','09172040001','noah.evangelista@raquel.local','Regulatory review','Compliance Monitoring and Reporting'),
+('FIN-REG2','Olivia','Lim','Garcia','1993-07-22','Lipa City, Batangas','Female','Married','2022-01-17','2022-07-17',502,102,'FIN-REG','09172050001','olivia.lim@raquel.local','Account reconciliation','Financial Controls Workshop'),
+('GS-REG2','Paolo','Serrano','Diaz','1990-05-16','Lucena City, Quezon','Male','Married','2022-05-09','2022-11-09',605,102,'GS-REG','09172060001','paolo.serrano@raquel.local','Facilities coordination','Occupational Safety and Facilities Management'),
+('IT-REG2','Regina','Velasco','Torres','1992-10-03','San Pablo City, Laguna','Female','Single','2022-02-21','2022-08-21',801,102,'IT-REG','09172080001','regina.velasco@raquel.local','Systems delivery management','IT Service Management Foundations'),
+('MKT-REG2','Samuel','Cortez','Aquino','1993-06-14','Candelaria, Quezon','Male','Married','2022-03-07','2022-09-07',902,102,'MKT-REG','09172090001','samuel.cortez@raquel.local','Campaign performance analysis','Integrated Marketing Communications'),
+('OPS-REG2','Therese','Villamor','Bautista','1991-08-27','Tayabas City, Quezon','Female','Married','2022-01-10','2022-07-10',1004,141,'OPS-REG','09172110001','therese.villamor@raquel.local','Branch operations coordination','Branch Operations and Controls'),
+('PUR-REG2','Ulysses','Tan','Mendoza','1994-01-29','Pagbilao, Quezon','Male','Single','2022-04-18','2022-10-18',1202,102,'PUR-REG','09172120001','ulysses.tan@raquel.local','Vendor documentation','Ethical Procurement and Vendor Management');
 
 INSERT INTO employees
  (employee_code,first_name,last_name,middle_name,date_of_birth,place_of_birth,gender,civil_status,
@@ -42,7 +42,7 @@ INSERT INTO employee_contacts(employee_id,mobile_number,personal_email)
 SELECT e.employee_id,r.mobile_number,r.email FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code AND e.first_name=r.first_name AND e.last_name=r.last_name
 WHERE NOT EXISTS(SELECT 1 FROM employee_contacts x WHERE x.employee_id=e.employee_id);
 INSERT INTO employee_addresses(employee_id,address_type,region,house_no,street,barangay,city,province,zip_code)
-SELECT e.employee_id,a.address_type,'Region IV-A (CALABARZON)','25','Annual Seed Street','Demo Barangay','Tayabas City','Quezon','4327'
+SELECT e.employee_id,a.address_type,'Region IV-A (CALABARZON)','25','Annual Seed Street','Presentation Barangay','Tayabas City','Quezon','4327'
 FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code AND e.first_name=r.first_name AND e.last_name=r.last_name
 CROSS JOIN(SELECT 'Residential' address_type UNION ALL SELECT 'Permanent') a
 WHERE NOT EXISTS(SELECT 1 FROM employee_addresses x WHERE x.employee_id=e.employee_id AND x.address_type=a.address_type);
@@ -77,36 +77,36 @@ INSERT INTO employee_trainings(employee_id,date_from,date_to,training_title,trai
 SELECT e.employee_id,DATE_SUB(e.hire_date,INTERVAL 30 DAY),DATE_SUB(e.hire_date,INTERVAL 28 DAY),r.training_title,'Technical',16,'Raquel Learning and Development Center'
 FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code WHERE NOT EXISTS(SELECT 1 FROM employee_trainings x WHERE x.employee_id=e.employee_id);
 INSERT INTO employee_eligibility(employee_id,license_title,date_from,license_number,date_of_exam,place_of_exam)
-SELECT e.employee_id,'Career Service Professional Eligibility',DATE_SUB(e.hire_date,INTERVAL 1 YEAR),CONCAT('DEMO-',REPLACE(e.employee_code,'DEMO-',''),'-ELIG'),DATE_SUB(e.hire_date,INTERVAL 13 MONTH),'Lucena City, Quezon'
+SELECT e.employee_id,'Career Service Professional Eligibility',DATE_SUB(e.hire_date,INTERVAL 1 YEAR),CONCAT(e.employee_code,'-ELIG'),DATE_SUB(e.hire_date,INTERVAL 13 MONTH),'Lucena City, Quezon'
 FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code WHERE NOT EXISTS(SELECT 1 FROM employee_eligibility x WHERE x.employee_id=e.employee_id);
 INSERT INTO employee_skills(employee_id,skill_name)
 SELECT e.employee_id,r.skill_name FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code WHERE NOT EXISTS(SELECT 1 FROM employee_skills x WHERE x.employee_id=e.employee_id);
 INSERT INTO employee_government_ids(employee_id,sss_number,philhealth_number,pagibig_number,tin_number)
-SELECT e.employee_id,CONCAT('DEMO-SSS-',LPAD(e.employee_id,6,'0')),CONCAT('DEMO-PHIC-',LPAD(e.employee_id,6,'0')),CONCAT('DEMO-HD-',LPAD(e.employee_id,6,'0')),CONCAT('DEMO-TIN-',LPAD(e.employee_id,6,'0'))
+SELECT e.employee_id,CONCAT('SSS-',LPAD(e.employee_id,6,'0')),CONCAT('PHIC-',LPAD(e.employee_id,6,'0')),CONCAT('HD-',LPAD(e.employee_id,6,'0')),CONCAT('TIN-',LPAD(e.employee_id,6,'0'))
 FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code WHERE NOT EXISTS(SELECT 1 FROM employee_government_ids x WHERE x.employee_id=e.employee_id);
 INSERT INTO employee_disclosures(employee_id,is_related_to_company,has_admin_offense,has_criminal_charge,has_criminal_conviction,has_been_separated,is_pwd,is_solo_parent,has_recent_hospital,has_current_treatment)
 SELECT e.employee_id,0,0,0,0,0,0,0,0,0 FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code WHERE NOT EXISTS(SELECT 1 FROM employee_disclosures x WHERE x.employee_id=e.employee_id);
 INSERT INTO employee_personal_properties(employee_id,description,year_acquired,acquisition_cost)
 SELECT e.employee_id,'Personal laptop computer and mobile phone',YEAR(e.hire_date),45000 FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code WHERE NOT EXISTS(SELECT 1 FROM employee_personal_properties x WHERE x.employee_id=e.employee_id);
 INSERT INTO employee_references(employee_id,reference_name,reference_address,reference_telephone)
-SELECT e.employee_id,CONCAT('Roberto ',e.last_name),'Demo Barangay, Tayabas City, Quezon',CONCAT('0919',LPAD(e.employee_id,7,'0')) FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code WHERE NOT EXISTS(SELECT 1 FROM employee_references x WHERE x.employee_id=e.employee_id);
+SELECT e.employee_id,CONCAT('Roberto ',e.last_name),'Presentation Barangay, Tayabas City, Quezon',CONCAT('0919',LPAD(e.employee_id,7,'0')) FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code WHERE NOT EXISTS(SELECT 1 FROM employee_references x WHERE x.employee_id=e.employee_id);
 
 -- Employee Portal accounts for new peers.
 INSERT INTO users(employee_id,username,email,password_hash,full_name,role,branch_id,is_active,account_hold,first_login_completed,must_change_password)
-SELECT e.employee_id,LOWER(CONCAT('demo.',REPLACE(e.employee_code,'DEMO-',''))),LOWER(CONCAT(REPLACE(e.employee_code,'DEMO-',''),'@portal.demo.raquel.local')),
- '$2y$10$tp.59OeLYLyc/KGE3WN1Vu7RaLL3EcNfx3IhMa8GAFX9p99xBnSga',CONCAT(e.first_name,' ',e.last_name),'Employee',e.branch_id,1,0,0,1
+SELECT e.employee_id,LOWER(e.employee_code),LOWER(CONCAT(e.employee_code,'@portal.raquel.local')),
+ '$2y$10$rMVsaMOOnFhfg6Zsu8M/S.tlwfVu2uSGRn1ugeCGq.l2DHXzXysK6',CONCAT(e.first_name,' ',e.last_name),'Employee',e.branch_id,1,0,0,1
 FROM tmp_annual_peer_employees r JOIN employees e ON e.employee_code=r.employee_code
 WHERE NOT EXISTS(SELECT 1 FROM users u WHERE u.employee_id=e.employee_id AND u.role='Employee');
 
 -- Existing executive reporting heads need active accounts for Annual rating/finalization.
 INSERT INTO users(employee_id,username,email,password_hash,full_name,role,branch_id,is_active,account_hold,first_login_completed,must_change_password)
-SELECT e.employee_id,'demo.ceo.isabella','isabella.villanueva@executive.demo.raquel.local','$2y$10$tp.59OeLYLyc/KGE3WN1Vu7RaLL3EcNfx3IhMa8GAFX9p99xBnSga',CONCAT(e.first_name,' ',e.last_name),'President and CEO',e.branch_id,1,0,0,1
+SELECT e.employee_id,'ceo.isabella','isabella.villanueva@executive.raquel.local','$2y$10$rMVsaMOOnFhfg6Zsu8M/S.tlwfVu2uSGRn1ugeCGq.l2DHXzXysK6',CONCAT(e.first_name,' ',e.last_name),'President and CEO',e.branch_id,1,0,0,1
 FROM employees e WHERE e.employee_code='CEO-001' AND NOT EXISTS(SELECT 1 FROM users u WHERE u.employee_id=e.employee_id AND u.is_active=1 AND u.deleted_at IS NULL);
 INSERT INTO users(employee_id,username,email,password_hash,full_name,role,branch_id,is_active,account_hold,first_login_completed,must_change_password)
-SELECT e.employee_id,'demo.ap.marisol','marisol.santos@portal.demo.raquel.local','$2y$10$tp.59OeLYLyc/KGE3WN1Vu7RaLL3EcNfx3IhMa8GAFX9p99xBnSga',CONCAT(e.first_name,' ',e.last_name),'Employee',e.branch_id,1,0,0,1
+SELECT e.employee_id,'ap.marisol','marisol.santos@portal.raquel.local','$2y$10$rMVsaMOOnFhfg6Zsu8M/S.tlwfVu2uSGRn1ugeCGq.l2DHXzXysK6',CONCAT(e.first_name,' ',e.last_name),'Employee',e.branch_id,1,0,0,1
 FROM employees e WHERE e.employee_code='AP-001' AND NOT EXISTS(SELECT 1 FROM users u WHERE u.employee_id=e.employee_id AND u.role='Employee' AND u.is_active=1 AND u.deleted_at IS NULL);
 
 DROP TEMPORARY TABLE tmp_annual_peer_employees;
 COMMIT;
 
-SELECT COUNT(*) AS additional_regular_peers FROM employees WHERE employee_code LIKE 'DEMO-%-REG2';
+SELECT COUNT(*) AS additional_regular_peers FROM employees WHERE employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-REG2$';

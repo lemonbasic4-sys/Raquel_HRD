@@ -22,7 +22,7 @@ FROM employees e
 CROSS JOIN(SELECT 'Initial' eval_type UNION ALL SELECT 'Final') p
 JOIN evaluation_templates t ON t.target_department_id=e.department_id AND t.evaluation_type=p.eval_type
  AND t.form_code LIKE 'PRES-%' AND t.deleted_at IS NULL
-WHERE (e.employee_code LIKE 'DEMO-%-REG%' OR e.employee_code IN('AP-001','HRD-001','HRD-002','HRD-003'))
+WHERE (e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-REG2?$' OR e.employee_code IN('AP-001','HRD-001','HRD-002','HRD-003'))
  AND NOT EXISTS(SELECT 1 FROM evaluations x WHERE x.legacy_reference=CONCAT('PRES-',UPPER(p.eval_type),'-',e.employee_code));
 
 -- Current probationary employees receive an Initial record appropriate to current tenure.
@@ -38,7 +38,7 @@ SELECT e.employee_id,t.template_id,'Initial',e.hire_date,DATE_ADD(e.hire_date,IN
  CONCAT('PRES-INITIAL-',e.employee_code),'Current probationary Initial evaluation.'
 FROM employees e JOIN evaluation_templates t ON t.target_department_id=e.department_id AND t.evaluation_type='Initial'
  AND t.form_code LIKE 'PRES-%' AND t.deleted_at IS NULL
-WHERE e.employee_code LIKE 'DEMO-%-P__' AND e.employment_status='Probationary'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-P[0-9][0-9]$' AND e.employment_status='Probationary'
  AND NOT EXISTS(SELECT 1 FROM evaluations x WHERE x.legacy_reference=CONCAT('PRES-INITIAL-',e.employee_code));
 
 -- Complete Annual history from the calendar year after regularization through 2025.
@@ -62,7 +62,7 @@ CROSS JOIN(
  UNION ALL SELECT 2018 UNION ALL SELECT 2019 UNION ALL SELECT 2020
  UNION ALL SELECT 2021 UNION ALL SELECT 2022 UNION ALL SELECT 2023 UNION ALL SELECT 2024 UNION ALL SELECT 2025
 ) y
-WHERE (e.employee_code LIKE 'DEMO-%-REG%' OR e.employee_code IN('AP-001','HRD-001','HRD-002','HRD-003'))
+WHERE (e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-REG2?$' OR e.employee_code IN('AP-001','HRD-001','HRD-002','HRD-003'))
  AND YEAR(COALESCE(e.regularization_effective_date,DATE_ADD(e.hire_date,INTERVAL 6 MONTH)))<y.eval_year
  AND NOT EXISTS(SELECT 1 FROM evaluations x WHERE x.legacy_reference=CONCAT('PRES-ANNUAL-',e.employee_code,'-',y.eval_year));
 

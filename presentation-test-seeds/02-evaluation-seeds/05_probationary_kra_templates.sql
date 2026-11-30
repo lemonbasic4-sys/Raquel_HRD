@@ -8,18 +8,18 @@ CREATE TEMPORARY TABLE tmp_probationary_template_targets (
  position_1 INT, position_2 INT, domain_label VARCHAR(100), PRIMARY KEY(dept_id)
 );
 INSERT INTO tmp_probationary_template_targets VALUES
-(1,'AP','Acquired Properties','DEMO-AP-REG',108,113,'property records and client service'),
-(2,'AUD','Audit','DEMO-AUD-REG',206,207,'audit evidence and control testing'),
-(3,'BD','Business Development','DEMO-BD-REG',302,303,'market research and business development'),
-(4,'COM','Compliance','DEMO-COM-REG',403,404,'regulatory monitoring and compliance records'),
-(5,'FIN','Finance','DEMO-FIN-REG',511,516,'financial processing and reconciliation'),
-(6,'GS','General Services','DEMO-GS-REG',609,618,'facilities, safety, and support services'),
+(1,'AP','Acquired Properties','AP-REG',108,113,'property records and client service'),
+(2,'AUD','Audit','AUD-REG',206,207,'audit evidence and control testing'),
+(3,'BD','Business Development','BD-REG',302,303,'market research and business development'),
+(4,'COM','Compliance','COM-REG',403,404,'regulatory monitoring and compliance records'),
+(5,'FIN','Finance','FIN-REG',511,516,'financial processing and reconciliation'),
+(6,'GS','General Services','GS-REG',609,618,'facilities, safety, and support services'),
 (7,'HR','Human Resources','HRD-002',713,714,'employee records and HR service delivery'),
-(8,'IT','Information Technology','DEMO-IT-REG',809,810,'technology delivery and user support'),
-(9,'MKT','Marketing','DEMO-MKT-REG',904,905,'campaign execution and customer communication'),
+(8,'IT','Information Technology','IT-REG',809,810,'technology delivery and user support'),
+(9,'MKT','Marketing','MKT-REG',904,905,'campaign execution and customer communication'),
 (10,'OOP','Office of the President','CEO-001',1102,1103,'executive office coordination and records'),
-(11,'OPS','Operations','DEMO-OPS-REG',1012,1013,'branch operations and customer service'),
-(12,'PUR','Purchasing','DEMO-PUR-REG',1202,1202,'purchase documentation and vendor coordination');
+(11,'OPS','Operations','OPS-REG',1012,1013,'branch operations and customer service'),
+(12,'PUR','Purchasing','PUR-REG',1202,1202,'purchase documentation and vendor coordination');
 
 DROP TEMPORARY TABLE IF EXISTS tmp_probationary_types;
 CREATE TEMPORARY TABLE tmp_probationary_types(eval_type VARCHAR(20) PRIMARY KEY, phase_label VARCHAR(50));
@@ -54,7 +54,7 @@ INSERT INTO evaluation_template_positions(template_id,job_title_id)
 SELECT DISTINCT et.template_id,e.job_title_id
 FROM evaluation_templates et
 JOIN tmp_probationary_template_targets t ON et.form_code IN(CONCAT('PRES-',t.dept_code,'-INITIAL-2026'),CONCAT('PRES-',t.dept_code,'-FINAL-2026'))
-JOIN employees e ON e.department_id=t.dept_id AND e.employee_code LIKE 'DEMO-%-REG%'
+JOIN employees e ON e.department_id=t.dept_id AND e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-REG2?$'
 WHERE NOT EXISTS(SELECT 1 FROM evaluation_template_positions x WHERE x.template_id=et.template_id AND x.job_title_id=e.job_title_id);
 
 DROP TEMPORARY TABLE IF EXISTS tmp_probationary_kra_items;
@@ -66,7 +66,7 @@ INSERT INTO tmp_probationary_kra_items VALUES
 
 INSERT INTO evaluation_criteria(template_id,section,criterion_name,description,kpi_description,weight,scoring_method,sort_order)
 SELECT et.template_id,'KRA',CONCAT(k.item_name,' - ',t.dept_code),
- CONCAT('Demonstrate ',LOWER(k.item_name),' in assigned ',t.domain_label,' responsibilities.'),
+ CONCAT('Presentationnstrate ',LOWER(k.item_name),' in assigned ',t.domain_label,' responsibilities.'),
  CONCAT('Provide complete and verifiable evidence of ',LOWER(k.item_name),' during the probationary assessment period.'),
  k.item_weight,'Scale_1_4',k.sort_order
 FROM evaluation_templates et JOIN tmp_probationary_template_targets t
@@ -78,7 +78,7 @@ DROP TEMPORARY TABLE IF EXISTS tmp_core_behaviors;
 CREATE TEMPORARY TABLE tmp_core_behaviors(sort_order INT PRIMARY KEY,behavior_name VARCHAR(150),kpi TEXT);
 INSERT INTO tmp_core_behaviors VALUES
 (1,'Positive Attitude','Displays positive attitude at work.'),(2,'Respect','Shows respect to all people in the organization.'),
-(3,'Accountability','Takes full responsibility of the job including special task or assignment.'),(4,'Commitment','Demonstrates strong commitment to the job.'),
+(3,'Accountability','Takes full responsibility of the job including special task or assignment.'),(4,'Commitment','Presentationnstrates strong commitment to the job.'),
 (5,'Teamwork','Works cooperatively with others in achieving the goals.'),(6,'Integrity','Exhibits honesty and strong moral uprightness.'),
 (7,'Continuous Improvement','Provides diligent effort to continuously focus on getting better.'),(8,'Excellent Client Experience','Delivers the service beyond the expectations of internal and external clients.');
 

@@ -1,6 +1,6 @@
 # Phase 3 - Career Movement Seeds
 
-Import in numeric order. The files are idempotent and only target `DEMO-` employees.
+Import in numeric order. The files are idempotent and only target `` employees.
 
 1. `13_regularization_history.sql` validates Phase 1 history without duplicating regularization requests.
 2. `14_branch_transfers.sql` adds completed and pending branch transfers.

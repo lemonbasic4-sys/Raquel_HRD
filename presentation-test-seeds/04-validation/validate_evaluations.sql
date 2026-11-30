@@ -29,11 +29,11 @@ SELECT 'REGULAR_PROBATIONARY_HISTORY' check_name,
 FROM employees e
 LEFT JOIN evaluations i ON i.employee_id=e.employee_id AND i.evaluation_type='Initial' AND i.legacy_reference LIKE 'PRES-%'
 LEFT JOIN evaluations f ON f.employee_id=e.employee_id AND f.evaluation_type='Final' AND f.legacy_reference LIKE 'PRES-%'
-WHERE e.employee_code LIKE 'DEMO-%-REG%' OR e.employee_code IN('AP-001','HRD-001','HRD-002','HRD-003');
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-REG2?$' OR e.employee_code IN('AP-001','HRD-001','HRD-002','HRD-003');
 
 SELECT 'CURRENT_PROBATIONARY_INITIAL_STATUS' check_name,ev.status,COUNT(*) evaluation_count
 FROM evaluations ev JOIN employees e ON e.employee_id=ev.employee_id
-WHERE e.employee_code LIKE 'DEMO-%-P__' AND ev.evaluation_type='Initial' AND ev.legacy_reference LIKE 'PRES-%'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-P[0-9][0-9]$' AND ev.evaluation_type='Initial' AND ev.legacy_reference LIKE 'PRES-%'
 GROUP BY ev.status;
 
 SELECT 'ANNUAL_WORKFLOW_COUNTS' check_name,
@@ -56,7 +56,7 @@ FROM employees e
 JOIN (SELECT 2013 y UNION ALL SELECT 2014 UNION ALL SELECT 2015 UNION ALL SELECT 2016 UNION ALL SELECT 2017 UNION ALL SELECT 2018 UNION ALL SELECT 2019 UNION ALL SELECT 2020
       UNION ALL SELECT 2021 UNION ALL SELECT 2022 UNION ALL SELECT 2023 UNION ALL SELECT 2024 UNION ALL SELECT 2025) years
   ON years.y>YEAR(COALESCE(e.regularization_effective_date,DATE_ADD(e.hire_date,INTERVAL 6 MONTH)))
-WHERE (e.employee_code LIKE 'DEMO-%-REG%' OR e.employee_code IN('AP-001','HRD-001','HRD-002','HRD-003'))
+WHERE (e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-REG2?$' OR e.employee_code IN('AP-001','HRD-001','HRD-002','HRD-003'))
   AND NOT EXISTS(SELECT 1 FROM evaluations ev WHERE ev.employee_id=e.employee_id AND ev.evaluation_type='Annual'
       AND YEAR(ev.evaluation_period_end)=years.y AND ev.status='Approved' AND ev.legacy_reference LIKE 'PRES-ANNUAL-%');
 

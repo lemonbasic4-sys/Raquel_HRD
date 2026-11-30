@@ -1059,9 +1059,6 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="chart-card">
                     <div class="cc-header">
                         <h6><i class="fas fa-trophy me-2" style="color:#BD9414;"></i>Top Performers</h6>
-                        <a href="?export=csv&<?php echo http_build_query($_GET); ?>" class="btn btn-sm btn-outline-success" style="font-size:.72rem;padding:3px 10px;">
-                            <i class="fas fa-download me-1"></i>Export CSV
-                        </a>
                     </div>
                     <div class="cc-body p-0">
                         <?php if (empty($top_performers)): ?>

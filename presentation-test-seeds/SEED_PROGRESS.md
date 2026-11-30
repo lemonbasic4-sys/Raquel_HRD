@@ -1,5 +1,9 @@
 # Presentation Seed Progress
 
+## Current seed revision
+
+Company IDs now use department codes without a presentation prefix (for example, `OOP-P02`). The full fresh import passed in a disposable database on 2026-11-30, including all 16 failure checks. The live `raquel_hrms` database was not changed by this revision. The execution history below describes earlier imports.
+
 ## Current phase
 
 Phase 4 — final SQL validation and analytics-readiness checks completed
@@ -47,7 +51,7 @@ Phase 4 — final SQL validation and analytics-readiness checks completed
 
 ## Execution status
 
-- Live `raquel_hris` core import (files 01–04): already present when the profile-completeness issue was reported; 36 `DEMO-*` employees were verified
+- Live `raquel_hris` core import (files 01–04): already present when the profile-completeness issue was reported; 36 `*` employees were verified
 - Live `raquel_hris` complete-profile import (file 05): **performed and passed** on 2026-11-23
 - Disposable database import: **passed** in `raquel_hris_presentation_phase1_test` on 2026-11-23
 - Idempotency rerun: **passed**; core counts remained 36 employees / 129 education / 24 regularization history / 37 accounts

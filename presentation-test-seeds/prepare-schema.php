@@ -8,6 +8,11 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 
 try {
+    $databaseName = $argv[1] ?? DB_NAME;
+    if (!preg_match('/^raquel_[A-Za-z0-9_]+$/', $databaseName)) {
+        throw new RuntimeException('Invalid database name.');
+    }
+    $conn->select_db($databaseName);
     ensureAnnualEvaluationSchema($conn);
     if (!ensureOrganizationEvaluationPackageSchema($conn) ||
         !ensureHistoricalImportSchema($conn) ||

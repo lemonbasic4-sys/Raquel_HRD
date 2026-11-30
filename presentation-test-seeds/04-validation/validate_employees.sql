@@ -13,25 +13,25 @@ CREATE TEMPORARY TABLE tmp_expected_presentation_employees (
 );
 
 INSERT INTO tmp_expected_presentation_employees VALUES
-('DEMO-AP-REG','Adrian','Mendoza',1,'Regular'),('DEMO-AP-P01','Bianca','Navarro',1,'Probationary'),('DEMO-AP-P02','Carlo','Villareal',1,'Probationary'),
-('DEMO-AUD-REG','Diana','Mercado',2,'Regular'),('DEMO-AUD-P01','Enzo','Ramos',2,'Probationary'),('DEMO-AUD-P02','Faith','Soriano',2,'Probationary'),
-('DEMO-BD-REG','Gabriel','Aquino',3,'Regular'),('DEMO-BD-P01','Hazel','Castillo',3,'Probationary'),('DEMO-BD-P02','Ivan','Domingo',3,'Probationary'),
-('DEMO-COM-REG','Julia','Fernandez',4,'Regular'),('DEMO-COM-P01','Kevin','Manalo',4,'Probationary'),('DEMO-COM-P02','Lara','Pascual',4,'Probationary'),
-('DEMO-FIN-REG','Marco','Valdez',5,'Regular'),('DEMO-FIN-P01','Nadine','Rosales',5,'Probationary'),('DEMO-FIN-P02','Owen','Salazar',5,'Probationary'),
-('DEMO-GS-REG','Paula','Ignacio',6,'Regular'),('DEMO-GS-P01','Rafael','Bonifacio',6,'Probationary'),('DEMO-GS-P02','Sofia','Aguilar',6,'Probationary'),
-('DEMO-HR-REG','Tristan','Dela Cruz',7,'Regular'),('DEMO-HR-P01','Uma','Reyes',7,'Probationary'),('DEMO-HR-P02','Vince','Lorenzo',7,'Probationary'),
-('DEMO-IT-REG','Warren','Santiago',8,'Regular'),('DEMO-IT-P01','Xenia','Torralba',8,'Probationary'),('DEMO-IT-P02','Yuri','Cabrera',8,'Probationary'),
-('DEMO-MKT-REG','Zara','Alcantara',9,'Regular'),('DEMO-MKT-P01','Alyssa','Padilla',9,'Probationary'),('DEMO-MKT-P02','Bruno','Estrella',9,'Probationary'),
-('DEMO-OOP-REG','Clarisse','Montemayor',10,'Regular'),('DEMO-OOP-P01','Diego','Marquez',10,'Probationary'),('DEMO-OOP-P02','Elise','Abad',10,'Probationary'),
-('DEMO-OPS-REG','Felix','Aragon',11,'Regular'),('DEMO-OPS-P01','Gina','Malvar',11,'Probationary'),('DEMO-OPS-P02','Hugo','Lacson',11,'Probationary'),
-('DEMO-PUR-REG','Iris','Samonte',12,'Regular'),('DEMO-PUR-P01','Jonas','Guevarra',12,'Probationary'),('DEMO-PUR-P02','Kyla','Natividad',12,'Probationary');
+('AP-REG','Adrian','Mendoza',1,'Regular'),('AP-P01','Bianca','Navarro',1,'Probationary'),('AP-P02','Carlo','Villareal',1,'Probationary'),
+('AUD-REG','Diana','Mercado',2,'Regular'),('AUD-P01','Enzo','Ramos',2,'Probationary'),('AUD-P02','Faith','Soriano',2,'Probationary'),
+('BD-REG','Gabriel','Aquino',3,'Regular'),('BD-P01','Hazel','Castillo',3,'Probationary'),('BD-P02','Ivan','Domingo',3,'Probationary'),
+('COM-REG','Julia','Fernandez',4,'Regular'),('COM-P01','Kevin','Manalo',4,'Probationary'),('COM-P02','Lara','Pascual',4,'Probationary'),
+('FIN-REG','Marco','Valdez',5,'Regular'),('FIN-P01','Nadine','Rosales',5,'Probationary'),('FIN-P02','Owen','Salazar',5,'Probationary'),
+('GS-REG','Paula','Ignacio',6,'Regular'),('GS-P01','Rafael','Bonifacio',6,'Probationary'),('GS-P02','Sofia','Aguilar',6,'Probationary'),
+('HR-REG','Tristan','Dela Cruz',7,'Regular'),('HR-P01','Uma','Reyes',7,'Probationary'),('HR-P02','Vince','Lorenzo',7,'Probationary'),
+('IT-REG','Warren','Santiago',8,'Regular'),('IT-P01','Xenia','Torralba',8,'Probationary'),('IT-P02','Yuri','Cabrera',8,'Probationary'),
+('MKT-REG','Zara','Alcantara',9,'Regular'),('MKT-P01','Alyssa','Padilla',9,'Probationary'),('MKT-P02','Bruno','Estrella',9,'Probationary'),
+('OOP-REG','Clarisse','Montemayor',10,'Regular'),('OOP-P01','Diego','Marquez',10,'Probationary'),('OOP-P02','Elise','Abad',10,'Probationary'),
+('OPS-REG','Felix','Aragon',11,'Regular'),('OPS-P01','Gina','Malvar',11,'Probationary'),('OPS-P02','Hugo','Lacson',11,'Probationary'),
+('PUR-REG','Iris','Samonte',12,'Regular'),('PUR-P01','Jonas','Guevarra',12,'Probationary'),('PUR-P02','Kyla','Natividad',12,'Probationary');
 
 INSERT INTO tmp_expected_presentation_employees VALUES
-('DEMO-AUD-REG2','Liam','Herrera',2,'Regular'),('DEMO-BD-REG2','Mia','Robles',3,'Regular'),
-('DEMO-COM-REG2','Noah','Evangelista',4,'Regular'),('DEMO-FIN-REG2','Olivia','Lim',5,'Regular'),
-('DEMO-GS-REG2','Paolo','Serrano',6,'Regular'),('DEMO-IT-REG2','Regina','Velasco',8,'Regular'),
-('DEMO-MKT-REG2','Samuel','Cortez',9,'Regular'),('DEMO-OPS-REG2','Therese','Villamor',11,'Regular'),
-('DEMO-PUR-REG2','Ulysses','Tan',12,'Regular');
+('AUD-REG2','Liam','Herrera',2,'Regular'),('BD-REG2','Mia','Robles',3,'Regular'),
+('COM-REG2','Noah','Evangelista',4,'Regular'),('FIN-REG2','Olivia','Lim',5,'Regular'),
+('GS-REG2','Paolo','Serrano',6,'Regular'),('IT-REG2','Regina','Velasco',8,'Regular'),
+('MKT-REG2','Samuel','Cortez',9,'Regular'),('OPS-REG2','Therese','Villamor',11,'Regular'),
+('PUR-REG2','Ulysses','Tan',12,'Regular');
 
 -- PRE-IMPORT GATE: zero rows is PASS. Any returned row is a code collision; stop before import.
 SELECT 'CODE_COLLISION_STOP' AS check_name,e.employee_code,e.first_name,e.last_name,
@@ -75,10 +75,10 @@ FROM tmp_expected_presentation_employees x LEFT JOIN employees e ON e.employee_c
  AND e.first_name=x.first_name AND e.last_name=x.last_name;
 
 SELECT d.department_id,d.department_name,
-       COUNT(CASE WHEN e.employee_code LIKE 'DEMO-%' THEN 1 END) AS new_employee_count,
-       COUNT(CASE WHEN e.employee_code LIKE 'DEMO-%' AND e.employment_status='Probationary' THEN 1 END) AS new_probationary_count,
+       COUNT(CASE WHEN e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$' THEN 1 END) AS new_employee_count,
+       COUNT(CASE WHEN e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$' AND e.employment_status='Probationary' THEN 1 END) AS new_probationary_count,
        2 AS minimum_probationary_required,
-       IF(COUNT(CASE WHEN e.employee_code LIKE 'DEMO-%' AND e.employment_status='Probationary' THEN 1 END)>=2,'PASS','FAIL') AS result
+       IF(COUNT(CASE WHEN e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$' AND e.employment_status='Probationary' THEN 1 END)>=2,'PASS','FAIL') AS result
 FROM departments d
 LEFT JOIN employees e ON e.department_id=d.department_id AND e.is_active=1 AND e.deleted_at IS NULL
 WHERE d.is_active=1 AND d.deleted_at IS NULL
@@ -86,7 +86,7 @@ GROUP BY d.department_id,d.department_name ORDER BY d.department_id;
 
 SELECT 'MISSING_REQUIRED_PROFILE_FIELDS' AS check_name,COUNT(*) AS actual_count,0 AS expected_count
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%' AND (
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$' AND (
  e.first_name='' OR e.last_name='' OR e.hire_date IS NULL OR e.job_title_id IS NULL OR e.job_title IS NULL
  OR e.department_id IS NULL OR e.rank_category_id IS NULL OR e.branch_id IS NULL OR e.employment_status IS NULL
  OR e.reports_to IS NULL
@@ -98,7 +98,7 @@ LEFT JOIN job_titles j ON j.job_title_id=e.job_title_id
 LEFT JOIN departments d ON d.department_id=e.department_id
 LEFT JOIN branches b ON b.branch_id=e.branch_id
 LEFT JOIN employees manager ON manager.employee_id=e.reports_to
-WHERE e.employee_code LIKE 'DEMO-%' AND (
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$' AND (
  j.job_title_id IS NULL OR j.department_id<>e.department_id OR j.rank_category_id<>e.rank_category_id
  OR d.department_id IS NULL OR b.branch_id IS NULL OR manager.employee_id IS NULL
 );
@@ -112,7 +112,7 @@ LEFT JOIN employee_details ed ON ed.employee_id=e.employee_id
 LEFT JOIN employee_contacts ec ON ec.employee_id=e.employee_id
 LEFT JOIN (SELECT employee_id,COUNT(*) address_count FROM employee_addresses GROUP BY employee_id) addr ON addr.employee_id=e.employee_id
 LEFT JOIN (SELECT employee_id,MIN(emergency_id) emergency_id FROM employee_emergency_contacts WHERE is_primary=1 GROUP BY employee_id) emg ON emg.employee_id=e.employee_id
-WHERE e.employee_code LIKE 'DEMO-%';
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$';
 
 SELECT 'EDUCATION_COVERAGE' AS check_name,
        COUNT(DISTINCT e.employee_id) AS employees_with_education,45 AS expected_count,
@@ -121,7 +121,7 @@ SELECT 'EDUCATION_COVERAGE' AS check_name,
        ) THEN e.employee_id END) AS employees_without_college,
        'at least 1' AS non_college_requirement
 FROM employees e JOIN employee_education ee ON ee.employee_id=e.employee_id
-WHERE e.employee_code LIKE 'DEMO-%';
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$';
 
 SELECT 'REGULARIZATION_HISTORY' AS check_name,
        COUNT(DISTINCT CASE WHEN p.work_id IS NOT NULL AND r.work_id IS NOT NULL THEN e.employee_id END) AS complete_regular_histories,
@@ -129,18 +129,18 @@ SELECT 'REGULARIZATION_HISTORY' AS check_name,
 FROM employees e
 LEFT JOIN employee_work_experience p ON p.employee_id=e.employee_id AND p.company_name='Raquel Pawnshop, Inc.' AND p.appointment_status='Probationary'
 LEFT JOIN employee_work_experience r ON r.employee_id=e.employee_id AND r.company_name='Raquel Pawnshop, Inc.' AND r.appointment_status='Regular'
-WHERE e.employee_code LIKE 'DEMO-%-REG%' AND e.employment_status='Regular';
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-REG2?$' AND e.employment_status='Regular';
 
 SELECT 'EMPLOYEE_PORTAL_ACCOUNTS' AS check_name,
        COUNT(DISTINCT CASE WHEN u.role='Employee' THEN e.employee_id END) AS actual_count,45 AS expected_count
 FROM employees e LEFT JOIN users u ON u.employee_id=e.employee_id AND u.is_active=1 AND u.deleted_at IS NULL
-WHERE e.employee_code LIKE 'DEMO-%';
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$';
 
 SELECT 'REGULAR_HR_DUAL_ACCESS' AS check_name,
        COUNT(DISTINCT u.role) AS actual_role_count,2 AS expected_role_count,
        GROUP_CONCAT(u.role ORDER BY u.role) AS actual_roles
 FROM employees e LEFT JOIN users u ON u.employee_id=e.employee_id AND u.is_active=1 AND u.deleted_at IS NULL
-WHERE e.employee_code='DEMO-HR-REG' AND u.role IN ('Employee','HR Staff');
+WHERE e.employee_code='HR-REG' AND u.role IN ('Employee','HR Staff');
 
 -- Mirrors the 12-section completion formula in manager/supervisor/staff view-employee.php.
 SELECT 'PROFILE_COMPLETENESS_SUMMARY' AS check_name,
@@ -166,7 +166,7 @@ FROM (
           OR EXISTS(SELECT 1 FROM employee_personal_properties pp WHERE pp.employee_id=e.employee_id))
        + EXISTS(SELECT 1 FROM employee_references rf WHERE rf.employee_id=e.employee_id)
        + EXISTS(SELECT 1 FROM employee_addresses a WHERE a.employee_id=e.employee_id)) AS completed_sections
-    FROM employees e WHERE e.employee_code LIKE 'DEMO-%'
+    FROM employees e WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$'
 ) completion;
 
 SELECT 'INCOMPLETE_PRESENTATION_PROFILE' AS check_name,employee_code,completed_sections
@@ -187,7 +187,7 @@ FROM (
           OR EXISTS(SELECT 1 FROM employee_personal_properties pp WHERE pp.employee_id=e.employee_id))
        + EXISTS(SELECT 1 FROM employee_references rf WHERE rf.employee_id=e.employee_id)
        + EXISTS(SELECT 1 FROM employee_addresses a WHERE a.employee_id=e.employee_id)) AS completed_sections
-    FROM employees e WHERE e.employee_code LIKE 'DEMO-%'
+    FROM employees e WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$'
 ) completion
 WHERE completed_sections<>12;
 

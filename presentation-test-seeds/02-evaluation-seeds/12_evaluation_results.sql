@@ -11,7 +11,7 @@ SELECT ev.evaluation_id,
 FROM evaluations ev JOIN employees e ON e.employee_id=ev.employee_id
 JOIN evaluation_scores s ON s.evaluation_id=ev.evaluation_id JOIN evaluation_criteria c ON c.criterion_id=s.criterion_id
 WHERE ev.legacy_reference LIKE 'PRES-%' AND ev.evaluation_type IN('Initial','Final')
- AND e.employee_code NOT LIKE 'DEMO-%-P02'
+ AND e.employee_code NOT LIKE '%-P02'
 GROUP BY ev.evaluation_id;
 
 UPDATE evaluations ev JOIN tmp_probationary_results r ON r.evaluation_id=ev.evaluation_id

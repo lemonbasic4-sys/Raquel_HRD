@@ -3,12 +3,12 @@ SET FOREIGN_KEY_CHECKS = 1;
 START TRANSACTION;
 
 -- Add every section used by manager/supervisor/staff view-employee.php completion formula.
--- Only deterministic DEMO-* presentation employees are targeted.
+-- Only deterministic * presentation employees are targeted.
 
 INSERT INTO employee_family (employee_id,member_type,surname,first_name,middle_name,occupation)
 SELECT e.employee_id,'Mother',e.last_name,'Maria','Santos','Self-employed'
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$'
   AND NOT EXISTS (SELECT 1 FROM employee_family x WHERE x.employee_id=e.employee_id);
 
 INSERT INTO employee_trainings
@@ -30,7 +30,7 @@ SELECT e.employee_id,DATE_SUB(e.hire_date,INTERVAL 45 DAY),DATE_SUB(e.hire_date,
        END,
        'Technical',16.00,'Raquel Learning and Development Center'
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$'
   AND NOT EXISTS (SELECT 1 FROM employee_trainings x WHERE x.employee_id=e.employee_id);
 
 INSERT INTO employee_eligibility
@@ -43,10 +43,10 @@ SELECT e.employee_id,
          ELSE 'Career Service Professional Eligibility'
        END,
        DATE_SUB(e.hire_date,INTERVAL 1 YEAR),NULL,
-       CONCAT('DEMO-',REPLACE(e.employee_code,'DEMO-',''),'-ELIG'),
+       CONCAT(e.employee_code,'-ELIG'),
        DATE_SUB(e.hire_date,INTERVAL 13 MONTH),'Lucena City, Quezon'
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$'
   AND NOT EXISTS (SELECT 1 FROM employee_eligibility x WHERE x.employee_id=e.employee_id);
 
 INSERT INTO employee_skills (employee_id,skill_name)
@@ -66,17 +66,17 @@ SELECT e.employee_id,
          WHEN 12 THEN 'Purchase order documentation'
        END
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$'
   AND NOT EXISTS (SELECT 1 FROM employee_skills x WHERE x.employee_id=e.employee_id);
 
 INSERT INTO employee_government_ids (employee_id,sss_number,philhealth_number,pagibig_number,tin_number)
 SELECT e.employee_id,
-       CONCAT('DEMO-SSS-',LPAD(e.employee_id,6,'0')),
-       CONCAT('DEMO-PHIC-',LPAD(e.employee_id,6,'0')),
-       CONCAT('DEMO-HD-',LPAD(e.employee_id,6,'0')),
-       CONCAT('DEMO-TIN-',LPAD(e.employee_id,6,'0'))
+       CONCAT('SSS-',LPAD(e.employee_id,6,'0')),
+       CONCAT('PHIC-',LPAD(e.employee_id,6,'0')),
+       CONCAT('HD-',LPAD(e.employee_id,6,'0')),
+       CONCAT('TIN-',LPAD(e.employee_id,6,'0'))
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$'
   AND NOT EXISTS (SELECT 1 FROM employee_government_ids x WHERE x.employee_id=e.employee_id);
 
 INSERT INTO employee_disclosures
@@ -85,22 +85,22 @@ INSERT INTO employee_disclosures
      has_recent_hospital,has_current_treatment)
 SELECT e.employee_id,0,0,0,0,0,0,0,0,0
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$'
   AND NOT EXISTS (SELECT 1 FROM employee_disclosures x WHERE x.employee_id=e.employee_id);
 
 INSERT INTO employee_personal_properties (employee_id,description,year_acquired,acquisition_cost)
 SELECT e.employee_id,'Personal laptop computer and mobile phone',YEAR(e.hire_date),45000.00
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$'
   AND NOT EXISTS (SELECT 1 FROM employee_personal_properties x WHERE x.employee_id=e.employee_id);
 
 INSERT INTO employee_references (employee_id,reference_name,reference_address,reference_telephone)
 SELECT e.employee_id,CONCAT('Roberto ',e.last_name),
-       CONCAT('Demo Barangay, ',COALESCE(a.city,'Tayabas City'),', ',COALESCE(a.province,'Quezon')),
+       CONCAT('Presentation Barangay, ',COALESCE(a.city,'Tayabas City'),', ',COALESCE(a.province,'Quezon')),
        CONCAT('0919',LPAD(e.employee_id,7,'0'))
 FROM employees e
 LEFT JOIN employee_addresses a ON a.employee_id=e.employee_id AND a.address_type='Permanent'
-WHERE e.employee_code LIKE 'DEMO-%'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$'
   AND NOT EXISTS (SELECT 1 FROM employee_references x WHERE x.employee_id=e.employee_id);
 
 -- Probationary employees need a prior internship/work row for the profile's Work section.
@@ -110,16 +110,16 @@ INSERT INTO employee_work_experience
 SELECT e.employee_id,DATE_SUB(e.hire_date,INTERVAL 6 MONTH),DATE_SUB(e.hire_date,INTERVAL 1 DAY),
        'Student Intern','Quezon Community Cooperative',8000.00,'Internship','Completed internship program'
 FROM employees e
-WHERE e.employee_code LIKE 'DEMO-%-P__' AND e.employment_status='Probationary'
+WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-P[0-9][0-9]$' AND e.employment_status='Probationary'
   AND NOT EXISTS (SELECT 1 FROM employee_work_experience x WHERE x.employee_id=e.employee_id);
 
 COMMIT;
 
 SELECT 'PROFILE_SUPPORT_ROWS' AS result_name,
-       (SELECT COUNT(*) FROM employee_family x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code LIKE 'DEMO-%') family_rows,
-       (SELECT COUNT(*) FROM employee_trainings x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code LIKE 'DEMO-%') training_rows,
-       (SELECT COUNT(*) FROM employee_eligibility x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code LIKE 'DEMO-%') eligibility_rows,
-       (SELECT COUNT(*) FROM employee_skills x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code LIKE 'DEMO-%') skill_rows,
-       (SELECT COUNT(*) FROM employee_government_ids x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code LIKE 'DEMO-%') government_id_rows,
-       (SELECT COUNT(*) FROM employee_personal_properties x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code LIKE 'DEMO-%') asset_rows,
-       (SELECT COUNT(*) FROM employee_references x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code LIKE 'DEMO-%') reference_rows;
+       (SELECT COUNT(*) FROM employee_family x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$') family_rows,
+       (SELECT COUNT(*) FROM employee_trainings x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$') training_rows,
+       (SELECT COUNT(*) FROM employee_eligibility x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$') eligibility_rows,
+       (SELECT COUNT(*) FROM employee_skills x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$') skill_rows,
+       (SELECT COUNT(*) FROM employee_government_ids x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$') government_id_rows,
+       (SELECT COUNT(*) FROM employee_personal_properties x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$') asset_rows,
+       (SELECT COUNT(*) FROM employee_references x JOIN employees e ON e.employee_id=x.employee_id WHERE e.employee_code REGEXP '^(AP|AUD|BD|COM|FIN|GS|HR|IT|MKT|OOP|OPS|PUR)-(REG2?|P[0-9][0-9])$') reference_rows;

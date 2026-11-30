@@ -41,7 +41,7 @@ The `users.role` enum contains Admin, HR Manager, HR Supervisor, HR Staff, Emplo
 | 301 | HRD-002 | Patricia Gomez | HR Supervisor |
 | 302 | HRD-003 | Miguel Torres | HR Staff |
 
-The seed statements select only deterministic `DEMO-*` codes. They never update, replace, or delete existing employees or their child records.
+The seed statements select only deterministic `*` codes. They never update, replace, or delete existing employees or their child records.
 
 ## Seed strategy
 
