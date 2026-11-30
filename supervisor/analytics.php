@@ -13,10 +13,6 @@ $reportDate = performanceReportDateSql();
 require_once '../includes/header.php';
 
 /* ── Filters ────────────────────────────────────────────────────────────── */
-$date_from     = $_GET['date_from']  ?? '';
-$date_to       = $_GET['date_to']    ?? '';
-$filter_branch = $_GET['branch']     ?? '';
-$filter_dept   = $_GET['department'] ?? '';
 $analyticsTab = $_GET['tab'] ?? 'hiring';
 if (!in_array($analyticsTab, ['hiring', 'overview', 'org', 'mobility', 'yoy', 'demographics'], true)) $analyticsTab = 'hiring';
 $mobilityTabActive = $analyticsTab === 'mobility';
@@ -28,12 +24,6 @@ $evaluation_type_filter = $cohort === 'probationary'
 
 
 $where  = "WHERE $reportStatus AND $finalized_eval_filter AND $evaluation_type_filter";
-$params = [];  $types = '';
-
-if (!empty($date_from))    { $where .= " AND $reportDate >= ?";              $params[] = $date_from;           $types .= 's'; }
-if (!empty($date_to))      { $where .= " AND $reportDate <= ?";              $params[] = $date_to.' 23:59:59'; $types .= 's'; }
-if (!empty($filter_branch)){ $where .= " AND e.branch_id = ?";                    $params[] = (int)$filter_branch;  $types .= 'i'; }
-if (!empty($filter_dept))  { $where .= " AND e.department_id = ?";                $params[] = (int)$filter_dept;    $types .= 'i'; }
 
 /* ── Summary Stats ──────────────────────────────────────────────────────── */
 $stats_q = $conn->prepare(
@@ -44,7 +34,6 @@ $stats_q = $conn->prepare(
      FROM evaluations ev
      LEFT JOIN employees e ON ev.employee_id = e.employee_id
      $where AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)");
-if (!empty($params)) $stats_q->bind_param($types, ...$params);
 $stats_q->execute();
 $stats = $stats_q->get_result()->fetch_assoc();
 $stats_q->close();
@@ -64,7 +53,6 @@ $perf_q = $conn->prepare(
      $where AND ev.performance_level IS NOT NULL
      AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
      GROUP BY ev.performance_level");
-if (!empty($params)) $perf_q->bind_param($types, ...$params);
 $perf_q->execute();
 $pr = $perf_q->get_result();
 while ($row = $pr->fetch_assoc())
@@ -81,30 +69,17 @@ $default_trend_year = (int)date('Y');
 // If the current year has no data yet, use the most recent year that does
 if (!in_array($default_trend_year, $available_years)) $default_trend_year = $available_years[0];
 
-// Build 12-month arrays for every available year (respects branch/dept filter)
+// Build 12-month arrays for every available year.
 $all_years_trend = [];
 foreach ($available_years as $yr) {
     $all_years_trend[$yr] = array_fill(0, 12, ['value'=>0.0, 'count'=>0]);
 }
 $trendWhere = "WHERE $reportStatus AND $finalized_eval_filter AND $evaluation_type_filter
     AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role='Admin' AND employee_id IS NOT NULL)";
-$trendParams = [];
-$trendTypes = '';
-if ($filter_branch !== '') {
-    $trendWhere .= ' AND e.branch_id=?';
-    $trendParams[] = (int)$filter_branch;
-    $trendTypes .= 'i';
-}
-if ($filter_dept !== '') {
-    $trendWhere .= ' AND e.department_id=?';
-    $trendParams[] = (int)$filter_dept;
-    $trendTypes .= 'i';
-}
 $trendStmt = $conn->prepare("SELECT YEAR($reportDate) AS yr,MONTH($reportDate) AS mo,
     ROUND(AVG(ev.total_score),2) AS score,COUNT(*) AS total
     FROM evaluations ev JOIN employees e ON e.employee_id=ev.employee_id
     $trendWhere GROUP BY YEAR($reportDate),MONTH($reportDate)");
-if ($trendParams) $trendStmt->bind_param($trendTypes, ...$trendParams);
 $trendStmt->execute();
 foreach ($trendStmt->get_result() as $row) {
     if (isset($all_years_trend[(int)$row['yr']]) && (int)$row['mo'] > 0) {
@@ -114,13 +89,8 @@ foreach ($trendStmt->get_result() as $row) {
 $trendStmt->close();
 $trend_label = 'By Year';
 
-/* ── Branch Comparison  ──────────────────────────────────────────────────
-   Always shows ALL branches; date filter respected but branch/dept filters
-   are intentionally excluded so users can compare branches side-by-side.   */
+/* ── Branch Comparison ─────────────────────────────────────────────────── */
 $br_where = "WHERE $reportStatus AND $finalized_eval_filter AND $evaluation_type_filter";
-$br_params = []; $br_types = '';
-if (!empty($date_from)) { $br_where .= " AND $reportDate >= ?"; $br_params[] = $date_from;            $br_types .= 's'; }
-if (!empty($date_to))   { $br_where .= " AND $reportDate <= ?"; $br_params[] = $date_to.' 23:59:59'; $br_types .= 's'; }
 
 $branch_data = [];
 $bq = $conn->prepare(
@@ -134,7 +104,6 @@ $bq = $conn->prepare(
      AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
      GROUP BY b.branch_id, b.branch_name
      ORDER BY avg_score DESC");
-if (!empty($br_params)) $bq->bind_param($br_types, ...$br_params);
 $bq->execute();
 $br = $bq->get_result();
 while ($row = $br->fetch_assoc())
@@ -156,7 +125,6 @@ $dq = $conn->prepare(
      $where AND d.department_name IS NOT NULL
      AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
      GROUP BY d.department_id, d.department_name ORDER BY avg_score DESC");
-if (!empty($params)) $dq->bind_param($types, ...$params);
 $dq->execute();
 $dept_data = $dq->get_result()->fetch_all(MYSQLI_ASSOC);
 $dq->close();
@@ -173,7 +141,6 @@ $tq = $conn->prepare(
      AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
      GROUP BY e.employee_id, name, e.job_title, b.branch_name
      ORDER BY total_score DESC LIMIT 10");
-if (!empty($params)) $tq->bind_param($types, ...$params);
 $tq->execute();
 $top_performers = $tq->get_result()->fetch_all(MYSQLI_ASSOC);
 $tq->close();
@@ -192,7 +159,6 @@ $kb_q = $conn->prepare("
     GROUP BY d.department_id, d.department_name
     ORDER BY avg_kra DESC
 ");
-if (!empty($params)) $kb_q->bind_param($types, ...$params);
 $kb_q->execute();
 $kra_beh_data = $kb_q->get_result()->fetch_all(MYSQLI_ASSOC);
 $kb_q->close();
@@ -200,11 +166,6 @@ $kb_q->close();
 /* ── [NEW] Evaluation Lifecycle Status ──────────────────────────────────── */
 $status_dist = [];
 $status_where = "WHERE $evaluation_type_filter AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)";
-$status_params = []; $status_types = '';
-if (!empty($date_from))    { $status_where .= " AND ev.created_at >= ?"; $status_params[] = $date_from; $status_types .= 's'; }
-if (!empty($date_to))      { $status_where .= " AND ev.created_at <= ?"; $status_params[] = $date_to.' 23:59:59'; $status_types .= 's'; }
-if (!empty($filter_branch)){ $status_where .= " AND e.branch_id = ?"; $status_params[] = (int)$filter_branch; $status_types .= 'i'; }
-if (!empty($filter_dept))  { $status_where .= " AND e.department_id = ?"; $status_params[] = (int)$filter_dept; $status_types .= 'i'; }
 
 $status_q = $conn->prepare("
     SELECT ev.status, COUNT(*) as cnt
@@ -213,7 +174,6 @@ $status_q = $conn->prepare("
     $status_where
     GROUP BY ev.status
 ");
-if (!empty($status_params)) $status_q->bind_param($status_types, ...$status_params);
 $status_q->execute();
 $sr = $status_q->get_result();
 while ($row = $sr->fetch_assoc()) {
@@ -226,11 +186,6 @@ $movement_months = [];
 $movement_types = ['Promotion' => [], 'Transfer' => [], 'Demotion' => [], 'Role Change' => []];
 
 $cm_where = "WHERE cm.approval_status = 'Approved'";
-$cm_params = []; $cm_types = '';
-if (!empty($date_from))    { $cm_where .= " AND cm.effective_date >= ?"; $cm_params[] = $date_from; $cm_types .= 's'; }
-if (!empty($date_to))      { $cm_where .= " AND cm.effective_date <= ?"; $cm_params[] = $date_to; $cm_types .= 's'; }
-if (!empty($filter_branch)){ $cm_where .= " AND (cm.new_branch_id = ? OR cm.previous_branch_id = ?)"; $cm_params[] = (int)$filter_branch; $cm_params[] = (int)$filter_branch; $cm_types .= 'ii'; }
-if (!empty($filter_dept))  { $cm_where .= " AND e.department_id = ?"; $cm_params[] = (int)$filter_dept; $cm_types .= 'i'; }
 
 $cm_q = $conn->prepare("
     SELECT DATE_FORMAT(cm.effective_date, '%b %Y') as yr_mo,
@@ -245,7 +200,6 @@ $cm_q = $conn->prepare("
     ORDER BY DATE_FORMAT(cm.effective_date, '%Y-%m') ASC
     LIMIT 6
 ");
-if (!empty($cm_params)) $cm_q->bind_param($cm_types, ...$cm_params);
 $cm_q->execute();
 $cm_res = $cm_q->get_result();
 while ($row = $cm_res->fetch_assoc()) {
@@ -276,7 +230,6 @@ $tenure_q = $conn->prepare("
     GROUP BY tenure_bracket
     ORDER BY FIELD(tenure_bracket, '< 1 Year', '1-3 Years', '3-5 Years', '5+ Years')
 ");
-if (!empty($params)) $tenure_q->bind_param($types, ...$params);
 $tenure_q->execute();
 $tenure_data = $tenure_q->get_result()->fetch_all(MYSQLI_ASSOC);
 $tenure_q->close();
@@ -294,7 +247,6 @@ $gender_q = $conn->prepare("
     AND e.gender IS NOT NULL
     GROUP BY e.gender
 ");
-if (!empty($params)) $gender_q->bind_param($types, ...$params);
 $gender_q->execute();
 $gender_data = $gender_q->get_result()->fetch_all(MYSQLI_ASSOC);
 $gender_q->close();
@@ -481,10 +433,6 @@ $palette = ['#294306','#BD9414','#D71920','#2E86AB','#3BB273',
             '#C77DFF','#52B788','#F4A261','#2D6A4F','#E9C46A','#A8DADC'];
 $branch_colors = [];
 foreach ($branch_data as $i => $_) $branch_colors[] = $palette[$i % count($palette)];
-
-/* ── Filter dropdowns ───────────────────────────────────────────────────── */
-$branches_dd    = $conn->query("SELECT * FROM branches    ORDER BY branch_name");
-$departments_dd = $conn->query("SELECT department_id, department_name FROM departments WHERE is_active=1 ORDER BY department_name");
 
 /* ── Badge helpers ──────────────────────────────────────────────────────── */
 $level_meta = [
@@ -700,50 +648,19 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 
 <!-- ═══════════════════════  FILTERS  ═══════════════════════ -->
 <details class="filter-card analytics-filter-card fadeup fadeup-1">
-    <summary class="analytics-filter-toggle"><span><i class="fas fa-filter me-2"></i>Filters</span><i class="fas fa-chevron-down analytics-filter-chevron" aria-hidden="true"></i></summary>
+    <summary class="analytics-filter-toggle"><span><i class="fas fa-users me-2"></i>Evaluation Group</span><i class="fas fa-chevron-down analytics-filter-chevron" aria-hidden="true"></i></summary>
     <div class="analytics-filter-body">
     <form method="GET" action="" class="row align-items-end g-3 analytics-filter-form">
         <input type="hidden" name="tab" id="analytics-active-tab" value="<?php echo e($analyticsTab); ?>">
-        <div class="col-md-2 col-6">
+        <div class="col-md-4 col-8">
             <label class="form-label fw-semibold" style="font-size:.78rem;">Evaluation Group</label>
             <select class="form-select form-select-sm" name="cohort">
                 <option value="regular" <?php echo $cohort === 'regular' ? 'selected' : ''; ?>>Regular employees</option>
                 <option value="probationary" <?php echo $cohort === 'probationary' ? 'selected' : ''; ?>>Probationary → Regularization</option>
             </select>
         </div>
-        <div class="col-md-2 col-6">
-            <label class="form-label fw-semibold" style="font-size:.78rem;">Date From</label>
-            <input type="date" class="form-control form-control-sm" name="date_from" value="<?php echo e($date_from); ?>">
-        </div>
-        <div class="col-md-2 col-6">
-            <label class="form-label fw-semibold" style="font-size:.78rem;">Date To</label>
-            <input type="date" class="form-control form-control-sm" name="date_to" value="<?php echo e($date_to); ?>">
-        </div>
-        <div class="col-md-2 col-6">
-            <label class="form-label fw-semibold" style="font-size:.78rem;">Branch</label>
-            <select class="form-select form-select-sm" name="branch">
-                <option value="">All Branches</option>
-                <?php while ($b = $branches_dd->fetch_assoc()): ?>
-                    <option value="<?php echo $b['branch_id']; ?>" <?php echo ($filter_branch == $b['branch_id']) ? 'selected' : ''; ?>>
-                        <?php echo e($b['branch_name']); ?>
-                    </option>
-                <?php endwhile; ?>
-            </select>
-        </div>
-        <div class="col-md-2 col-6">
-            <label class="form-label fw-semibold" style="font-size:.78rem;">Department</label>
-            <select class="form-select form-select-sm" name="department">
-                <option value="">All Departments</option>
-                <?php while ($d = $departments_dd->fetch_assoc()): ?>
-                    <option value="<?php echo $d['department_id']; ?>" <?php echo ($filter_dept == $d['department_id']) ? 'selected' : ''; ?>>
-                        <?php echo e($d['department_name']); ?>
-                    </option>
-                <?php endwhile; ?>
-            </select>
-        </div>
-        <div class="col-md-2 d-flex gap-2">
+        <div class="col-md-3 col-4 d-flex gap-2">
             <button type="submit" class="btn-apply flex-fill"><i class="fas fa-filter me-1"></i>Apply</button>
-            <a href="analytics.php" class="btn btn-sm btn-outline-secondary px-3">Reset</a>
         </div>
     </form>
     <div class="small text-muted mt-3">
