@@ -1,5 +1,5 @@
 SET NAMES utf8mb4;
-USE raquel_hrms;
+USE raquel_hrms1;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ============================================

@@ -4,9 +4,9 @@
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
-DROP DATABASE IF EXISTS raquel_hrms;
-CREATE DATABASE IF NOT EXISTS raquel_hrms;
-USE raquel_hrms;
+DROP DATABASE IF EXISTS raquel_hrms1;
+CREATE DATABASE IF NOT EXISTS raquel_hrms1;
+USE raquel_hrms1;
 
 -- ============================================
 -- 2. Branches
