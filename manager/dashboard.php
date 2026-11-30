@@ -39,15 +39,13 @@ $recent_hires = (int)$conn->query("SELECT COUNT(*) AS c FROM employees e
       AND e.hire_date <= CURDATE()
       AND NOT EXISTS (SELECT 1 FROM users u WHERE u.employee_id=e.employee_id AND u.role='Admin')")->fetch_assoc()['c'];
 
-// Fetch branches with employee counts for the insights explorer
+// Fetch branches for the insights explorer
 $branches_insights_res = $conn->query("
-    SELECT b.branch_id, b.branch_name, b.location, 
-    (SELECT COUNT(*) FROM employees e WHERE e.branch_id = b.branch_id AND e.is_active = 1 AND e.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)) as emp_count
+    SELECT b.branch_id, b.branch_name, b.location
     FROM branches b
     ORDER BY b.branch_name ASC
 ");
 $branches_insights = $branches_insights_res->fetch_all(MYSQLI_ASSOC);
-$total_emp_calc = $total_employees > 0 ? $total_employees : 1;
 
 $recent_evaluations = $conn->query("SELECT ev.evaluation_id, ev.evaluation_type, ev.status, ev.total_score,
         ev.submitted_date, CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
@@ -827,7 +825,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
     </div>
 </div>
 
-<!-- CENTRALIZED HR SYSTEM COMMAND CENTER HUB -->
+<!-- CENTRALIZED HR SYSTEM COMMAND CENTER HUB (Disabled)
 <div class="row mb-4">
     <div class="col-12">
         <div class="card border-0 shadow-sm rounded-4 overflow-hidden" style="background: linear-gradient(135deg, #1b2e04 0%, #294306 100%);">
@@ -900,6 +898,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
         </div>
     </div>
 </div>
+-->
 
 <div id="approvalQueueTop"></div>
 
@@ -1064,12 +1063,13 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
 <!-- Branch Distribution Insights -->
 <div class="row g-4 mb-4 branch-insights-section">
     <div class="col-12">
+        <form id="branchStaffForm" action="employees.php" method="get"></form>
         <div class="insight-card" id="branchInsightCard">
             <div class="insight-toolbar">
-                <span class="insight-label">Workforce Insight</span>
+
                 <div class="insight-branch-picker">
                     <label for="branchWorkforceSelect">Branch Workforce</label>
-                    <select class="form-select form-select-sm" id="branchWorkforceSelect">
+                    <select class="form-select form-select-sm" id="branchWorkforceSelect" name="branch" form="branchStaffForm" required>
                         <option value="" disabled selected>Select a branch</option>
                         <?php foreach ($branches_insights as $br):
                             $bg_dir = __DIR__ . '/../assets/img/logo/branch_background_images/';
@@ -1085,11 +1085,9 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
                                 $bg_url = BASE_URL . '/assets/img/logo/branch_background_images/main_branch.jpg';
                             }
                         ?>
-                            <option value="<?php echo (int) $bid; ?>"
+                            <option value="<?php echo e($br['branch_name']); ?>"
                                 data-name="<?php echo e($br['branch_name']); ?>"
                                 data-location="<?php echo e($br['location']); ?>"
-                                data-count="<?php echo (int) $br['emp_count']; ?>"
-                                data-percent="<?php echo round(($br['emp_count'] / $total_emp_calc) * 100, 1); ?>"
                                 data-bg="<?php echo e($bg_url); ?>"><?php echo e($br['branch_name']); ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -1106,31 +1104,9 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
                     <p id="brLocationDisplay"><i class="fas fa-map-marker-alt me-1"></i> Location Address</p>
                 </div>
 
-                <div class="stats-grid">
-                    <div class="stat-box">
-                        <small>ASSIGNED EMPLOYEES</small>
-                        <div class="stat-val" id="brCountDisplay">0</div>
-                    </div>
-                    <div class="stat-box">
-                        <small>WORKFORCE PERCENTAGE</small>
-                        <div class="stat-val"><span id="brPercentDisplay">0</span>%</div>
-                    </div>
-                </div>
-
-                <div class="distribution-bar">
-                    <div class="d-flex justify-content-between mb-1">
-                        <span class="small fw-600 text-muted">Density Overview</span>
-                        <span class="small fw-600 text-primary"><span id="brDensityText">0</span>% vs Total</span>
-                    </div>
-                    <div class="progress">
-                        <div class="progress-bar bg-primary" id="brProgressBar" role="progressbar" style="width: 0%">
-                        </div>
-                    </div>
-                </div>
-
-                <a href="employees.php" class="btn btn-primary btn-explore" id="viewBranchEmployeesLink">
+                <button type="submit" form="branchStaffForm" class="btn btn-primary btn-explore" id="viewBranchEmployeesLink">
                     <i class="fas fa-users me-2"></i>View Branch Staff
-                </a>
+                </button>
             </div>
         </div>
     </div>
@@ -1394,11 +1370,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
 
             document.getElementById('brNameDisplay').innerText = data.name;
             document.getElementById('brLocationDisplay').innerHTML = `<i class="fas fa-map-marker-alt me-1"></i> ${data.location}`;
-            document.getElementById('brCountDisplay').innerText = data.count;
-            document.getElementById('brPercentDisplay').innerText = data.percent;
-            document.getElementById('brDensityText').innerText = data.percent;
-            document.getElementById('brProgressBar').style.width = data.percent + '%';
-            document.getElementById('viewBranchEmployeesLink').href = `employees.php?branch=${encodeURIComponent(data.name)}`;
         }
 
         // --- Top Performer Branch Filter ---
