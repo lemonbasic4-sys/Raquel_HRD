@@ -393,7 +393,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                                 <?php if ($user['user_id'] != $_SESSION['user_id']): ?>
                                     <!-- Password reset -->
                                     <a href="<?php echo BASE_URL; ?>/admin/edit-user.php?id=<?php echo $user['user_id']; ?>"
-                                        class="btn btn-sm btn-outline-primary" title="<?php echo !empty($user['account_hold']) ? 'Manage Account Access' : 'Reset Password'; ?>" aria-label="<?php echo !empty($user['account_hold']) ? 'Manage Account Access' : 'Reset Password'; ?>">
+                                        class="btn btn-sm btn-outline-primary" title="Manage Account Credentials" aria-label="Manage Account Credentials">
                                         <i class="fas fa-key"></i>
                                     </a>
                                     <!-- Toggle Status -->
@@ -477,7 +477,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                                     <div class="d-flex gap-1">
                                         <!-- Password reset -->
                                         <a href="<?php echo BASE_URL; ?>/admin/edit-user.php?id=<?php echo $user['user_id']; ?>"
-                                            class="btn btn-sm btn-outline-primary" title="<?php echo !empty($user['account_hold']) ? 'Manage Account Access' : 'Reset Password'; ?>" aria-label="<?php echo !empty($user['account_hold']) ? 'Manage Account Access' : 'Reset Password'; ?>" style="padding: 5px 8px; border-radius: 6px;">
+                                            class="btn btn-sm btn-outline-primary" title="Manage Account Credentials" aria-label="Manage Account Credentials" style="padding: 5px 8px; border-radius: 6px;">
                                             <i class="fas fa-key"></i>
                                         </a>
                                         <!-- Toggle Status -->
