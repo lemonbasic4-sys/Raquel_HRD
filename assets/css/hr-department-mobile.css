@@ -947,9 +947,9 @@
    6. MODALS, ACTION SHEETS & WORKFLOW DRAWERS
    ============================================================ */
 
-/* Full-screen modal on mobile */
+/* Full-screen modal on mobile (exclude photo lightbox modals so they stay centered) */
 @media (max-width: 767.98px) {
-    body.hr-mobile-active .modal-dialog {
+    body.hr-mobile-active .modal:not(#imageModal):not(#employeePhotoModal) .modal-dialog {
         margin: 0;
         width: 100%;
         max-width: 100%;
@@ -957,7 +957,7 @@
         max-height: 100%;
     }
 
-    body.hr-mobile-active .modal-content {
+    body.hr-mobile-active .modal:not(#imageModal):not(#employeePhotoModal) .modal-content {
         border-radius: 0;
         min-height: 100vh;
         border: none;

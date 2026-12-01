@@ -313,20 +313,125 @@ if (in_array($_ft_role, ['HR Manager', 'HR Supervisor', 'HR Staff', 'Admin'])):
 
 <!-- Shared Image View Modal -->
 <div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true" style="background-color: rgba(0,0,0,0.85);">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content bg-transparent border-0">
             <button type="button" class="btn-close btn-close-white p-2 rounded-circle shadow position-absolute" 
-                style="top: 15px; right: 15px; z-index: 1100; background-color: rgba(0,0,0,0.6); border: none;"
+                style="top: 0; right: 0; z-index: 1100; background-color: rgba(0,0,0,0.6); border: none;"
                 data-bs-dismiss="modal" aria-label="Close"></button>
             <div class="modal-body p-0 text-center">
-                <img id="fullImage" src="" class="img-fluid rounded shadow" style="max-height: 85vh; border: 3px solid rgba(255,255,255,0.1); background-color: #ffffff;">
+                <img id="fullImage" src="" class="img-fluid rounded shadow" style="display:block;object-fit:contain;border: 3px solid rgba(255,255,255,0.1); background-color: #ffffff;">
                 <h6 id="fullImageName" class="text-white mt-3 fw-bold" style="text-shadow: 0 2px 4px rgba(0,0,0,0.5);"></h6>
             </div>
         </div>
     </div>
 </div>
+<style>
+#imageModal.show,
+#employeePhotoModal.show {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 16px !important;
+    overflow-y: auto !important;
+    z-index: 2050 !important;
+}
+#imageModal .modal-dialog,
+#employeePhotoModal .modal-dialog {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    width: min(100%, 420px) !important;
+    max-width: 420px !important;
+    height: auto !important;
+    max-height: calc(100dvh - 32px) !important;
+    min-height: 0 !important;
+    margin: 0 auto !important;
+    transform: none !important;
+}
+#imageModal .modal-content,
+#employeePhotoModal .modal-content {
+    min-height: 0 !important;
+    height: auto !important;
+    border-radius: 16px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+#imageModal .modal-body { width: min(78vw, 340px); margin: 0 auto; }
+#imageModal .modal-content { padding-top: 44px; }
+#employeePhotoModal .image-modal-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 4px 8px;
+}
+#employeePhotoModal .image-modal-close-btn {
+    position: static !important;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid rgba(255, 255, 255, 0.78);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.65);
+    color: #fff;
+    font-size: 1rem;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+#imageModal #fullImage {
+    width: min(78vw, 42vh, 340px);
+    height: min(78vw, 42vh, 340px);
+    max-width: 100%;
+    max-height: 42vh;
+}
+#employeePhotoModal #employeePhotoImage {
+    width: min(78vw, 48dvh, 340px) !important;
+    height: min(78vw, 48dvh, 340px) !important;
+    max-width: 100% !important;
+    max-height: 48dvh !important;
+    object-fit: contain !important;
+    background: #fff;
+}
+</style>
 
 <script src="<?php echo BASE_URL; ?>/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+<script src="<?php echo BASE_URL; ?>/assets/js/profile-photo-crop.js?v=1" defer></script>
+<script>
+(function () {
+    const photoModals = document.querySelectorAll('#imageModal, #employeePhotoModal');
+    function centerPhoto(modal) {
+        if (!modal.classList.contains('show')) return;
+        const dialog = modal.querySelector('.modal-dialog');
+        if (!dialog) return;
+        dialog.style.setProperty('transform', 'none', 'important');
+        const rect = dialog.getBoundingClientRect();
+        const viewport = window.visualViewport;
+        const centerX = viewport ? viewport.offsetLeft + viewport.width / 2 : window.innerWidth / 2;
+        const centerY = viewport ? viewport.offsetTop + viewport.height / 2 : window.innerHeight / 2;
+        dialog.style.setProperty(
+            'transform',
+            'translate(' + (centerX - rect.left - rect.width / 2) + 'px, ' +
+                (centerY - rect.top - rect.height / 2) + 'px)',
+            'important'
+        );
+    }
+    photoModals.forEach(function (modal) {
+        const recenter = function () { requestAnimationFrame(function () { centerPhoto(modal); }); };
+        modal.addEventListener('shown.bs.modal', recenter);
+        modal.querySelectorAll('img').forEach(function (img) { img.addEventListener('load', recenter); });
+        window.addEventListener('resize', recenter);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', recenter);
+            window.visualViewport.addEventListener('scroll', recenter);
+        }
+    });
+})();
+</script>
 <script>
 // ── Sidebar tooltip activation (collapsed sidebar icon labels for elderly users) ──
 (function initSidebarTooltips() {
