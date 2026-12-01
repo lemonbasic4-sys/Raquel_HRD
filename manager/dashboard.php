@@ -332,7 +332,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
         .hr-manager-dashboard .chart-card .cc-header > .btn,
         .hr-manager-dashboard .chart-card .cc-header > select { max-width: 100%; }
         .hr-manager-dashboard .chart-card .cc-body:not(.p-0) { padding: 14px; }
-        .hr-manager-dashboard #topPerformerBranchFilter { max-width: 100%; width: 100% !important; }
         .hr-manager-dashboard .chart-container,
         .hr-manager-dashboard .dashboard-chart-wrap { height: 230px !important; }
         .hr-manager-dashboard #topPerformerContainer { height: 290px !important; }
@@ -549,12 +548,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
         <div class="chart-card h-100">
             <div class="cc-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0"><i class="fas fa-trophy text-warning me-2"></i>Top Performers</h5>
-                <select id="topPerformerBranchFilter" class="form-select form-select-sm" style="width: 150px; font-size: 0.75rem; border-radius: 20px; border-color: #eee;">
-                    <option value="">All Branches</option>
-                    <?php foreach ($branches_insights as $br): ?>
-                        <option value="<?php echo $br['branch_id']; ?>"><?php echo e($br['branch_name']); ?></option>
-                    <?php endforeach; ?>
-                </select>
+                <button type="button" id="clearPerformanceFilter" class="btn btn-sm btn-outline-secondary d-none" aria-label="Clear performance rating filter"></button>
             </div>
             <div class="cc-body p-0" style="height: 330px; overflow-y: auto;" id="topPerformerContainer">
                 <?php if ($top_performers->num_rows === 0): ?>
@@ -589,7 +583,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
                                         <small class="text-muted d-block text-truncate" style="font-size: 0.75rem;"><?php echo e($tp['job_title']); ?> &bull; <?php echo e($tp['department_name'] ?? 'N/A'); ?></small>
                                     </div>
                                     <div class="text-end ps-2">
-                                        <div class="badge bg-success rounded-pill px-2 py-1" style="font-size: 0.8rem; box-shadow: 0 2px 4px rgba(25, 135, 84, 0.2);"><?php echo $tp['total_score']; ?>%</div>
+                                        <div class="badge bg-success rounded-pill px-2 py-1" style="font-size: 0.8rem; box-shadow: 0 2px 4px rgba(25, 135, 84, 0.2);"><?php echo number_format((float)$tp['total_score'], 2); ?> / 4</div>
                                     </div>
                                 </div>
                             </div>
@@ -761,30 +755,35 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
             document.getElementById('brLocationDisplay').innerHTML = `<i class="fas fa-map-marker-alt me-1"></i> ${data.location}`;
         }
 
-        // --- Top Performer Branch Filter ---
-        const topPerformerFilter = document.getElementById('topPerformerBranchFilter');
+        // The pie rating filters the Top Performers list.
         const topPerformerContainer = document.getElementById('topPerformerContainer');
-
-        if (topPerformerFilter) {
-            topPerformerFilter.addEventListener('change', function() {
-                const branchId = this.value;
-                
-                // Visual feedback
-                topPerformerContainer.style.transition = 'opacity 0.2s ease';
-                topPerformerContainer.style.opacity = '0.4';
-                
-                fetch(`ajax/get-top-performers.php?branch_id=${branchId}`)
-                    .then(response => response.text())
-                    .then(html => {
-                        topPerformerContainer.innerHTML = html;
-                        topPerformerContainer.style.opacity = '1';
-                    })
-                    .catch(err => {
-                        console.error('Error fetching top performers:', err);
-                        topPerformerContainer.style.opacity = '1';
-                    });
-            });
+        const clearPerformanceFilter = document.getElementById('clearPerformanceFilter');
+        let selectedPerformanceLevel = '';
+        let performerRequest = 0;
+        function filterTopPerformers(level) {
+            selectedPerformanceLevel = level;
+            clearPerformanceFilter.textContent = level ? `${level} ×` : '';
+            clearPerformanceFilter.classList.toggle('d-none', !level);
+            topPerformerContainer.style.opacity = '0.4';
+            const request = ++performerRequest;
+            const url = new URL('ajax/get-top-performers.php', location.href);
+            if (level) url.searchParams.set('performance_level', level);
+            fetch(url, {credentials: 'same-origin'})
+                .then(response => {
+                    if (!response.ok) throw new Error('Could not load performers');
+                    return response.text();
+                })
+                .then(html => {
+                    if (request === performerRequest) topPerformerContainer.innerHTML = html;
+                })
+                .catch(() => {
+                    if (request === performerRequest) topPerformerContainer.innerHTML = '<div class="text-center text-danger p-4">Could not load performers. Please try again.</div>';
+                })
+                .finally(() => {
+                    if (request === performerRequest) topPerformerContainer.style.opacity = '1';
+                });
         }
+        clearPerformanceFilter.addEventListener('click', () => filterTopPerformers(''));
 
         // --- Auto-select the user's assigned branch on page load ---
         if (USER_ASSIGNED_BRANCH) {
@@ -820,6 +819,14 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
             },
             options: {
                 ...commonOptions,
+                onClick: (event, elements, chart) => {
+                    if (!elements.length) return;
+                    const level = chart.data.labels[elements[0].index];
+                    filterTopPerformers(selectedPerformanceLevel === level ? '' : level);
+                },
+                onHover: (event, elements, chart) => {
+                    chart.canvas.style.cursor = elements.length ? 'pointer' : 'default';
+                },
                 animation: {
                     animateRotate: true,
                     animateScale: true,

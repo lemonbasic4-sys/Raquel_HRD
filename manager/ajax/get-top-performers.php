@@ -3,8 +3,17 @@ require_once '../../includes/session-check.php';
 checkRole(['HR Manager']);
 require_once '../../config/database.php';
 require_once '../../includes/functions.php';
+require_once '../../includes/employee-performance-analysis.php';
+ensureAnnualEvaluationSchema($conn);
 
-$branch_id = isset($_GET['branch_id']) ? $_GET['branch_id'] : '';
+$levels = ['Outstanding', 'Exceeds Expectations', 'Meets Expectations', 'Needs Improvement'];
+$level = $_GET['performance_level'] ?? '';
+if (!is_string($level) || ($level !== '' && !in_array($level, $levels, true))) {
+    http_response_code(400);
+    exit;
+}
+$statusSql = performanceReportStatusSql();
+$finalSql = finalizedPerformanceSql('ev');
 
 $query = "
     SELECT ev.total_score, ev.performance_level, e.employee_id,
@@ -12,21 +21,25 @@ $query = "
     FROM evaluations ev
     JOIN employees e ON ev.employee_id = e.employee_id
     LEFT JOIN departments d ON e.department_id = d.department_id
-    WHERE ev.status = 'Approved'
+    WHERE $statusSql AND $finalSql AND ev.evaluation_type = 'Annual'
 ";
 
-if (!empty($branch_id)) {
-    $query .= " AND e.branch_id = " . (int)$branch_id;
+if ($level !== '') {
+    $query .= " AND ev.performance_level = ?";
 }
 
-$query .= " ORDER BY ev.total_score DESC, ev.submitted_date DESC LIMIT 5";
+$query .= " ORDER BY ev.total_score DESC, ev.submitted_date DESC, ev.evaluation_id DESC";
+if ($level === '') $query .= " LIMIT 5";
 
-$result = $conn->query($query);
+$stmt = $conn->prepare($query);
+if ($level !== '') $stmt->bind_param('s', $level);
+$stmt->execute();
+$result = $stmt->get_result();
 
 if ($result->num_rows === 0) {
     echo '<div class="empty-state-card py-5">
             <i class="fas fa-medal text-muted" style="opacity: 0.1; font-size: 3rem;"></i>
-            <p class="mb-0 mt-3 small">No performers found for this filter.</p>
+            <p class="mb-0 mt-3 small">No evaluations found for this rating.</p>
           </div>';
     exit;
 }
@@ -58,7 +71,7 @@ while ($tp = $result->fetch_assoc()) {
                 <small class="text-muted d-block text-truncate" style="font-size: 0.75rem;">' . e($tp['job_title']) . ' &bull; ' . e($tp['department_name'] ?? 'N/A') . '</small>
             </div>
             <div class="text-end ps-2">
-                <div class="badge bg-success rounded-pill px-2 py-1" style="font-size: 0.8rem; box-shadow: 0 2px 4px rgba(25, 135, 84, 0.2);">' . $tp['total_score'] . '%</div>
+                <div class="badge bg-success rounded-pill px-2 py-1" style="font-size: 0.8rem; box-shadow: 0 2px 4px rgba(25, 135, 84, 0.2);">' . number_format((float)$tp['total_score'], 2) . ' / 4</div>
             </div>
         </div>
     </div>';
