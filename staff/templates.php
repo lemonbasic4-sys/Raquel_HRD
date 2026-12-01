@@ -103,6 +103,7 @@ $criteria_total = (int) ($conn->query("SELECT COUNT(*) as c FROM evaluation_crit
                                 <i class="fas fa-file-alt"></i>
                             </div>
                             <div class="staff-template-tags">
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2"><?php echo e($t['evaluation_type'] ?? 'Annual'); ?></span>
                             <?php if (!empty($t['target_department'])): ?>
                                 <span class="badge bg-success-subtle text-success border border-success-subtle px-2"><?php echo e($t['target_department']); ?></span>
                             <?php endif; ?>
@@ -118,13 +119,13 @@ $criteria_total = (int) ($conn->query("SELECT COUNT(*) as c FROM evaluation_crit
                             <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2">
                                 <i class="fas fa-list-ul me-1"></i><?php echo $t['criteria_count']; ?> criteria
                             </span>
-                            <span class="badge <?php echo $wclass; ?> border px-2">
+                            <span class="badge <?php echo $wclass; ?> border px-2 staff-template-weight">
                                 <i class="fas fa-balance-scale me-1"></i><?php echo $tw; ?>%
                             </span>
                         </div>
 
                         <?php if (!empty($t['created_by_name'])): ?>
-                            <div class="text-muted small mb-3">
+                            <div class="text-muted small mb-3 staff-template-creator">
                                 <i class="fas fa-user-edit me-1 opacity-50"></i>Created by <?php echo e($t['created_by_name']); ?>
                             </div>
                         <?php endif; ?>
@@ -169,6 +170,25 @@ $criteria_total = (int) ($conn->query("SELECT COUNT(*) as c FROM evaluation_crit
 .staff-template-page .page-hero .stat-label { font-size:.75rem; white-space:normal; }
 .staff-template-page .page-hero .row { margin-top:8px!important; }
 @media(max-width:575px) { .staff-template-grid { gap:14px; } .staff-template-page .template-card .card-body { padding:18px!important; } .staff-template-page .template-card .card-footer { padding:0 18px 18px!important; } .staff-template-page .page-hero { padding:20px!important; } }
+@media(max-width:767.98px) {
+    .staff-template-page .staff-template-grid { gap:16px; }
+    .staff-template-page .template-card {
+        background:#fff!important;
+        border:1px solid #cbd9c6!important;
+        border-left:4px solid #2c6435!important;
+        border-radius:14px!important;
+        box-shadow:0 4px 14px rgba(8,46,6,.11)!important;
+    }
+    .staff-template-page .staff-template-description,
+    .staff-template-page .staff-template-creator,
+    .staff-template-page .staff-template-weight { display:none; }
+    .staff-template-page .template-card .card-body { padding:16px!important; }
+    .staff-template-page .staff-template-card-header { margin-bottom:10px!important; }
+    .staff-template-page .template-card h6 { margin-bottom:10px!important; }
+    .staff-template-page .template-card .card-body > .d-flex { margin-bottom:0!important; }
+    .staff-template-page .template-card .card-footer { padding:12px!important; border-top:1px solid #e1e8dc!important; }
+    .staff-template-page .template-card .card-footer .btn { min-height:42px; display:inline-flex; align-items:center; justify-content:center; }
+}
 @media(prefers-reduced-motion:reduce) { .staff-template-page .template-card { transition:none; } }
 </style>
 

@@ -141,6 +141,8 @@ require_once '../includes/header.php';
 
     <div class="row g-4">
         <aside class="col-lg-4 order-2">
+            <details class="template-extra-details" id="templateExtraDetails" open>
+                <summary><i class="fas fa-circle-info me-2" aria-hidden="true"></i>Form details and scoring<i class="fas fa-chevron-down ms-auto" aria-hidden="true"></i></summary>
             <section class="content-card template-panel mb-4">
                 <div class="template-panel-header"><h2><i class="fas fa-circle-info"></i>Form overview</h2></div>
                 <div class="card-body">
@@ -181,6 +183,7 @@ require_once '../includes/header.php';
                     <div class="framework-detail"><i class="fas fa-code-branch"></i><div><span>Behavior framework</span><strong><?php echo e($template['behavior_framework_code'] ?: 'Not specified'); ?> · v<?php echo e($template['behavior_framework_version'] ?: '—'); ?></strong></div></div>
                 </div>
             </section>
+            </details>
         </aside>
 
         <section class="col-lg-8 order-1">
@@ -190,7 +193,7 @@ require_once '../includes/header.php';
                     <ul class="nav nav-tabs criteria-tabs" id="templateCriteriaTabs" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link <?php echo $kra_count > 0 || $behavior_count === 0 ? 'active' : ''; ?>" id="kra-tab" data-bs-toggle="tab" data-bs-target="#kra-panel" type="button" role="tab" aria-controls="kra-panel" aria-selected="<?php echo $kra_count > 0 || $behavior_count === 0 ? 'true' : 'false'; ?>">
-                                <i class="fas fa-bullseye me-2"></i>Key Result Areas <span class="criteria-tab-count"><?php echo $kra_count; ?></span>
+                                <i class="fas fa-bullseye me-2"></i><span class="d-none d-sm-inline">Key Result Areas</span><span class="d-sm-none">KRA</span> <span class="criteria-tab-count"><?php echo $kra_count; ?></span>
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
@@ -360,9 +363,54 @@ require_once '../includes/header.php';
 .criteria-content p { color: #596457; font-size: .82rem; line-height: 1.55; margin: 0 0 11px; }
 .criteria-method { align-items: center; color: var(--template-muted); display: flex; flex-wrap: wrap; font-size: .73rem; gap: 6px; }
 .criteria-method i { color: var(--template-green-mid); }.criteria-method strong { color: var(--template-ink); font-weight: 600; }
+.template-extra-details > summary { display: none; }
 @media (max-width: 767.98px) { .template-view-hero { border-radius: 12px; padding: 21px 18px; } .template-hero-actions { align-items: flex-start; flex-direction: row; flex-wrap: wrap; } .template-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .template-panel-header { gap: 10px; padding: 15px 16px; } .criteria-list { padding: 0 16px; } .criteria-tabs-wrap { padding: 0 12px; } .criteria-tabs .nav-link { font-size: .75rem; padding-left: 6px; padding-right: 6px; } .template-meta-row { gap: 12px 18px; } .criteria-table-wrap { padding: 0 10px 10px; } .criteria-table, .criteria-table tbody, .criteria-table tr, .criteria-table td { display: block; width: 100% !important; } .criteria-table thead { display: none; } .criteria-table tr { background: #fff; border: 1px solid #e8ede5; border-radius: 9px; margin: 10px 0; padding: 8px 12px; } .criteria-table tbody td { align-items: baseline; border: 0; display: grid; font-size: .76rem; gap: 8px; grid-template-columns: 92px minmax(0, 1fr); padding: 5px 0; text-align: left !important; } .criteria-table tbody td::before { color: var(--template-muted); content: attr(data-label); font-size: .68rem; font-weight: 700; } .criteria-table tbody td:first-child { display: none; } .criteria-table .criteria-name { font-size: .82rem; } .criteria-table .criteria-description { line-height: 1.4; } .criteria-table .criteria-weight { font-size: .76rem; } }
 @media (max-width: 420px) { .template-stat { gap: 9px; padding: 12px 10px; } .template-stat-icon { flex-basis: 32px; height: 32px; width: 32px; } .template-stat strong { font-size: 1.05rem; } .criteria-item { gap: 10px; } .criteria-index { flex-basis: 32px; height: 32px; } }
+@media (max-width: 767.98px) {
+    .template-view-page .template-description,
+    .template-view-page .template-eyebrow,
+    .template-view-page .template-readonly,
+    .template-view-page .template-stat:first-child,
+    .template-view-page .template-stat:last-child,
+    .template-view-page .criteria-heading p {
+        display: none;
+    }
+    .template-view-page .template-view-hero { margin-bottom: 12px !important; }
+    .template-view-page .template-stat-grid { margin-bottom: 12px !important; }
+    .template-view-page .template-stat { min-width: 0; }
+    .template-view-page .template-extra-details > summary {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        padding: 14px 16px;
+        margin-top: 14px;
+        border: 1px solid var(--template-line);
+        border-radius: 12px;
+        background: #fff;
+        color: var(--template-ink);
+        font-size: .88rem;
+        font-weight: 700;
+        list-style: none;
+    }
+    .template-view-page .template-extra-details > summary::-webkit-details-marker { display: none; }
+    .template-view-page .template-extra-details[open] > summary { margin-bottom: 12px; }
+    .template-view-page .template-extra-details[open] > summary .fa-chevron-down { transform: rotate(180deg); }
+    .template-view-page .criteria-tabs { flex-wrap: nowrap; }
+    .template-view-page .criteria-tabs .nav-item { flex: 1 1 0; min-width: 0; }
+    .template-view-page .criteria-tabs .nav-link { width: 100%; justify-content: center; min-height: 44px; white-space: normal; text-align: center; }
+    .template-view-page .criteria-table tr { padding: 10px 12px; }
+    .template-view-page .criteria-table tbody td { grid-template-columns: 72px minmax(0, 1fr); }
+    .template-view-page .criteria-table tbody .criteria-name { display: block; font-size: .88rem; padding-bottom: 8px; }
+    .template-view-page .criteria-table tbody .criteria-name::before { display: none; }
+}
 @media (min-width: 1600px) { .template-view-page { max-width: none; margin: 0; } }
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const details = document.getElementById('templateExtraDetails');
+    if (details && window.matchMedia('(max-width: 767.98px)').matches) details.open = false;
+});
+</script>
 
 <?php require_once '../includes/footer.php'; ?>

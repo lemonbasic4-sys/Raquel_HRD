@@ -367,7 +367,7 @@ $archived_template_count = (int) $conn->query("SELECT COUNT(*) as cnt FROM evalu
 $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id) as cnt FROM evaluations ev JOIN evaluation_templates et ON et.template_id = ev.template_id WHERE ev.template_id IS NOT NULL AND ev.deleted_at IS NULL AND et.evaluation_type <> 'Quarterly' AND ($template_scope_sql)")->fetch_assoc()['cnt'];
 ?>
 
-<div class="template-library-page">
+<div class="template-library-page<?php echo $template_viewer_role === 'HR Supervisor' ? ' supervisor-template-library' : ''; ?>">
 <div class="page-hero fadeup">
     <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
         <div>
@@ -509,7 +509,7 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
     <form method="POST" action="" id="batchDeleteForm">
         <input type="hidden" name="action" value="batch_delete">
     <?php endif; ?>
-        <div class="row g-4 fadeup-1">
+        <div class="row g-4 fadeup-1 template-card-grid">
             <?php while ($t = $templates->fetch_assoc()):
             $kra_w = (float)($t['kra_total_weight'] ?? 0);
             $wclass = abs($kra_w - 100) < 0.01 ? 'bg-success' : 'bg-warning text-dark';
@@ -553,7 +553,7 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
                                 <?php echo e($t['target_position_name']); ?>
                             </div>
                         <?php endif; ?>
-                        <div class="small text-muted mb-2">
+                        <div class="small text-muted mb-2 template-list-card-creator">
                             <i class="fas fa-user-edit me-1"></i>Created by <?php echo e($t['created_by_name'] ?? 'Unknown'); ?><?php if (!empty($t['created_by_position'])): ?> · <?php echo e($t['created_by_position']); ?><?php endif; ?>
                             <?php if ($is_template_owner): ?>
                                 <span class="badge bg-success-subtle text-success border ms-1">You own this</span>
@@ -584,11 +584,11 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
                         </div>
 
                         <!-- Weight split -->
-                        <div class="d-flex gap-1 mb-3" style="height:6px;">
+                        <div class="d-flex gap-1 mb-3 template-list-card-weight-bar" style="height:6px;">
                             <div style="flex:<?php echo $t['kra_weight'] ?? 80; ?>;background:linear-gradient(90deg,#2e7d32,#4caf50);border-radius:3px;" title="KRA <?php echo $t['kra_weight'] ?? 80; ?>%"></div>
                             <div style="flex:<?php echo $t['behavior_weight'] ?? 20; ?>;background:linear-gradient(90deg,#1565c0,#42a5f5);border-radius:3px;" title="Behavior <?php echo $t['behavior_weight'] ?? 20; ?>%"></div>
                         </div>
-                        <div class="d-flex justify-content-between" style="font-size:0.65rem;color:#888;">
+                        <div class="d-flex justify-content-between template-list-card-weight-labels" style="font-size:0.65rem;color:#888;">
                             <span>KRA <?php echo $t['kra_weight'] ?? 80; ?>%</span>
                             <span>Behavior <?php echo $t['behavior_weight'] ?? 20; ?>%</span>
                         </div>
@@ -609,15 +609,18 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
                             <a href="<?php echo ((!empty($creator_context['is_ceo']) || $is_employee_template_portal) ? BASE_URL . '/employee/edit-evaluation-template.php?id=' : BASE_URL . '/manager/edit-template.php?id=') . (int)$t['template_id']; ?>" class="btn btn-sm btn-outline-primary flex-fill">
                                 <i class="fas fa-edit me-1"></i>Edit
                             </a>
+                            <button type="button" class="btn btn-sm btn-outline-secondary template-mobile-more" aria-expanded="false" aria-label="Show more actions for <?php echo e($t['template_name']); ?>" onclick="toggleTemplateMobileActions(this)">
+                                <i class="fas fa-ellipsis-h me-1" aria-hidden="true"></i>More actions
+                            </button>
                             <?php if ($is_template_owner): ?>
-                            <button type="button" class="btn btn-sm btn-outline-success flex-fill" onclick="setBroadcastTarget(<?php echo $t['template_id']; ?>, '<?php echo e(addslashes($t['template_name'])); ?>', '<?php echo e(addslashes($t['target_department'])); ?>', '<?php echo e(addslashes($t['evaluation_type'] ?? 'Annual')); ?>')" data-bs-toggle="modal" data-bs-target="#broadcastModal" title="Notify Employees">
+                            <button type="button" class="btn btn-sm btn-outline-success flex-fill template-secondary-action" onclick="setBroadcastTarget(<?php echo $t['template_id']; ?>, '<?php echo e(addslashes($t['template_name'])); ?>', '<?php echo e(addslashes($t['target_department'])); ?>', '<?php echo e(addslashes($t['evaluation_type'] ?? 'Annual')); ?>')" data-bs-toggle="modal" data-bs-target="#broadcastModal" title="Notify Employees">
                                 <i class="fas fa-paper-plane me-1"></i>Notify
                             </button>
                             <?php endif; ?>
-                            <button type="button" class="btn btn-sm btn-outline-warning" onclick="setArchiveTarget(<?php echo $t['template_id']; ?>, '<?php echo e(addslashes($t['template_name'])); ?>')" data-bs-toggle="modal" data-bs-target="#archiveModal" title="Archive">
+                            <button type="button" class="btn btn-sm btn-outline-warning template-secondary-action" onclick="setArchiveTarget(<?php echo $t['template_id']; ?>, '<?php echo e(addslashes($t['template_name'])); ?>')" data-bs-toggle="modal" data-bs-target="#archiveModal" title="Archive" aria-label="Archive <?php echo e($t['template_name']); ?>">
                                 <i class="fas fa-archive"></i>
                             </button>
-                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="setDeleteTarget(<?php echo $t['template_id']; ?>, '<?php echo e(addslashes($t['template_name'])); ?>')" data-bs-toggle="modal" data-bs-target="#deleteModal" title="Delete">
+                            <button type="button" class="btn btn-sm btn-outline-danger template-secondary-action" onclick="setDeleteTarget(<?php echo $t['template_id']; ?>, '<?php echo e(addslashes($t['template_name'])); ?>')" data-bs-toggle="modal" data-bs-target="#deleteModal" title="Delete" aria-label="Delete <?php echo e($t['template_name']); ?>">
                                 <i class="fas fa-trash-alt"></i>
                             </button>
                             <?php else: ?>
@@ -725,6 +728,13 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
 </div>
 
 <script>
+function toggleTemplateMobileActions(button) {
+    const actions = button.closest('.template-list-card-actions');
+    const expanded = actions.classList.toggle('is-expanded');
+    button.setAttribute('aria-expanded', String(expanded));
+    button.lastChild.textContent = expanded ? 'Fewer actions' : 'More actions';
+}
+
 function setBroadcastTarget(id, name, targetDept, evalType) {
     document.getElementById('broadcastTemplateId').value = id;
     document.getElementById('broadcastTemplateName').textContent = name;
@@ -873,6 +883,7 @@ function confirmBatchDelete() {
 .template-list-card-description { line-height: 1.55; overflow-wrap: anywhere; }
 .template-list-card-stats { margin-top: auto; }
 .template-list-card-actions .btn { min-height: 34px; }
+.template-mobile-more { display: none; }
 @media (max-width: 575.98px) {
     .template-list-card .card-body { padding: 20px !important; }
     .template-list-card-actions .btn.flex-fill { flex: 1 1 40% !important; }
@@ -908,6 +919,147 @@ function confirmBatchDelete() {
 .template-checkbox:focus-visible {
     outline: 3px solid rgba(189, 148, 20, .4);
     outline-offset: 2px;
+}
+@media (max-width: 767.98px) {
+    .supervisor-template-library .page-hero {
+        padding: 18px 14px 16px;
+    }
+    .supervisor-template-library .page-hero > .d-flex:first-child > div {
+        width: 100%;
+        min-width: 0;
+    }
+    .supervisor-template-library .page-hero > .d-flex:first-child > .d-flex {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px !important;
+    }
+    .supervisor-template-library .page-hero > .d-flex:first-child > .d-flex .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 42px;
+        min-width: 0;
+        white-space: normal;
+        text-align: center;
+    }
+    .supervisor-template-library .template-summary-grid {
+        --bs-gutter-x: 10px;
+        --bs-gutter-y: 10px;
+    }
+    .supervisor-template-library .template-summary-card {
+        min-height: 94px;
+        padding: 12px !important;
+    }
+    .supervisor-template-library .template-summary-card > div > div {
+        min-width: 0;
+    }
+    .supervisor-template-library .template-summary-card .stat-label {
+        white-space: normal !important;
+        overflow-wrap: break-word;
+        line-height: 1.25;
+    }
+    .supervisor-template-library .template-summary-icon {
+        flex: 0 0 30px;
+        width: 30px;
+        height: 30px;
+    }
+    .supervisor-template-library .content-card .card-body {
+        padding: 16px;
+    }
+    .supervisor-template-library .content-card form > .d-flex .btn {
+        min-height: 42px;
+    }
+    .supervisor-template-library .template-list-card .card-body {
+        padding: 16px !important;
+    }
+    .supervisor-template-library .template-list-card .card-footer {
+        padding: 12px !important;
+    }
+    .supervisor-template-library .template-list-card-actions {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .supervisor-template-library .template-list-card-actions .btn {
+        min-width: 0;
+        min-height: 42px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+    }
+    .supervisor-template-library .template-list-card-actions .btn.flex-fill {
+        flex: none !important;
+    }
+}
+@media (max-width: 767.98px) {
+    .template-library-page .template-card-grid {
+        --bs-gutter-y: 16px;
+    }
+    .template-library-page .template-list-card {
+        background: #fff !important;
+        border: 1px solid #cbd9c6 !important;
+        border-left: 4px solid #2c6435 !important;
+        border-radius: 14px !important;
+        box-shadow: 0 4px 14px rgba(8, 46, 6, .11) !important;
+    }
+    .template-library-page .template-list-card.probation-template-card {
+        border-left-color: #7464b0 !important;
+    }
+    .template-library-page .template-list-card .card-footer {
+        border-top: 1px solid #e1e9de !important;
+    }
+    .template-library-page .template-list-card-creator,
+    .template-library-page .template-list-card-description,
+    .template-library-page .template-list-card-weight-bar,
+    .template-library-page .template-list-card-weight-labels,
+    .template-library-page .template-list-card-stats .badge:nth-child(n+3) {
+        display: none !important;
+    }
+    .template-library-page .template-list-card .card-body {
+        padding: 16px !important;
+    }
+    .template-library-page .template-list-card-top {
+        margin-bottom: 12px !important;
+    }
+    .template-library-page .template-list-card-title {
+        font-size: 1rem;
+        margin-bottom: 8px !important;
+    }
+    .template-library-page .template-list-card-positions {
+        margin-bottom: 12px !important;
+        padding: 9px 10px;
+    }
+    .template-library-page .template-list-card-stats {
+        margin-bottom: 0 !important;
+    }
+    .template-library-page .template-list-card .card-footer {
+        padding: 12px !important;
+    }
+    .template-library-page .template-list-card-actions {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px !important;
+    }
+    .template-library-page .template-list-card-actions .btn {
+        min-height: 42px;
+        min-width: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .template-library-page .template-list-card-actions .btn.flex-fill {
+        flex: none !important;
+    }
+    .template-library-page .template-list-card-actions .template-mobile-more {
+        display: inline-flex;
+        grid-column: 1 / -1;
+    }
+    .template-library-page .template-list-card-actions .template-secondary-action {
+        display: none;
+    }
+    .template-library-page .template-list-card-actions.is-expanded .template-secondary-action {
+        display: inline-flex;
+    }
 }
 </style>
 
