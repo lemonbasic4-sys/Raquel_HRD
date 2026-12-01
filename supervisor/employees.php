@@ -654,37 +654,19 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 
             <!-- Mobile Card List (student check-in style, visible only on mobile) -->
             <div class="mobile-list-view d-block d-md-none p-3">
-                <div class="student-list">
+                <div class="student-list" style="overflow:visible;background:transparent;border:0;box-shadow:none;">
                     <?php
                     $employees->data_seek(0);
-                    $mob_count = 0;
                     while ($emp = $employees->fetch_assoc()):
-                        $initials = strtoupper(substr($emp['first_name'] ?? '', 0, 1) . substr($emp['last_name'] ?? '', 0, 1));
-                        $avatar_num = ($mob_count % 6) + 1;
-                        $mob_count++;
                     ?>
-                    <div class="student-item"
+                    <div class="student-item hr-mobile-card mb-3 p-3 bg-white rounded-3 shadow-sm border"
                          data-jobtitle="<?php echo e($emp['job_title']); ?>"
                          data-department="<?php echo e($emp['department_name'] ?? 'N/A'); ?>"
                          data-branch="<?php echo e($emp['branch_name'] ?? 'N/A'); ?>"
                          data-status="<?php echo e($emp['employment_status']); ?>"
-                         data-search="<?php echo e($emp['employee_id'] . ' ' . ($emp['employee_code'] ?? '') . ' ' . getEmployeeDisplayId($emp) . ' ' . $emp['first_name'] . ' ' . $emp['last_name'] . ' ' . $emp['last_name'] . ' ' . $emp['first_name'] . ' ' . ($emp['job_title'] ?? '') . ' ' . ($emp['department_name'] ?? '') . ' ' . ($emp['branch_name'] ?? '') . ' ' . ($emp['employment_status'] ?? '')); ?>">
-                        <div class="student-avatar">
-                            <img src="<?php echo getEmployeeAvatar($emp['profile_picture']); ?>" alt="Profile" class="avatar-img">
-                        </div>
-                        <div class="student-info">
-                            <div class="student-name"><?php echo e($emp['last_name'] . ', ' . $emp['first_name']); ?></div>
-                            <div class="text-muted small">ID: <span class="company-id-value"><?php echo e(getEmployeeDisplayId($emp)); ?></span></div>
-                            <div class="student-meta">
-                                <span><?php echo e($emp['job_title'] ?? 'N/A'); ?></span>
-                                &bull; <span><?php echo e($emp['department_name'] ?? 'N/A'); ?></span>
-                            </div>
-                            <div class="student-meta" style="margin-top:2px;">
-                                <span><?php echo e($emp['branch_name'] ?? 'N/A'); ?></span>
-                                &bull; <small><?php echo formatDate($emp['hire_date']); ?></small>
-                            </div>
-                        </div>
-                        <div class="ms-auto text-end d-flex flex-column align-items-end gap-2">
+                         data-search="<?php echo e($emp['employee_id'] . ' ' . ($emp['employee_code'] ?? '') . ' ' . getEmployeeDisplayId($emp) . ' ' . $emp['first_name'] . ' ' . $emp['last_name'] . ' ' . $emp['last_name'] . ' ' . $emp['first_name'] . ' ' . ($emp['job_title'] ?? '') . ' ' . ($emp['department_name'] ?? '') . ' ' . ($emp['branch_name'] ?? '') . ' ' . ($emp['employment_status'] ?? '')); ?>"
+                         style="flex-direction:column;align-items:stretch;width:100%;box-sizing:border-box;">
+                        <div class="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom">
                             <?php echo renderEmploymentStatusBadge($emp['employment_status']); ?>
                             <div class="dropdown">
                                 <button class="btn employee-row-actions" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for <?php echo e($emp['first_name'] . ' ' . $emp['last_name']); ?>" title="Actions"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>
@@ -693,22 +675,30 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                                 <li><a href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item employee-edit-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $emp['employee_id']; ?>"><i class="fas fa-edit me-2 text-primary" aria-hidden="true"></i>Edit Info</a></li>
                                 <li><hr class="dropdown-divider"></li>
                                 <?php if ($emp['is_active']): ?>
-                                    <li><button type="button" class="dropdown-item text-warning"
-                                        onclick="setDeactivateTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')"
-                                        data-bs-toggle="modal" data-bs-target="#deactivateModal">
-                                        <i class="fas fa-user-slash me-2" aria-hidden="true"></i>Deactivate</button></li>
+                                    <li><button type="button" class="dropdown-item text-warning" onclick="setDeactivateTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')" data-bs-toggle="modal" data-bs-target="#deactivateModal"><i class="fas fa-user-slash me-2" aria-hidden="true"></i>Deactivate</button></li>
                                 <?php else: ?>
-                                    <li><button type="button" class="dropdown-item text-success"
-                                        onclick="setActivateTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')"
-                                        data-bs-toggle="modal" data-bs-target="#activateModal">
-                                        <i class="fas fa-user-check me-2" aria-hidden="true"></i>Activate</button></li>
+                                    <li><button type="button" class="dropdown-item text-success" onclick="setActivateTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')" data-bs-toggle="modal" data-bs-target="#activateModal"><i class="fas fa-user-check me-2" aria-hidden="true"></i>Activate</button></li>
                                 <?php endif; ?>
-                                <li><button type="button" class="dropdown-item text-danger"
-                                    onclick="setDeleteTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')"
-                                    data-bs-toggle="modal" data-bs-target="#deleteModal">
-                                    <i class="fas fa-trash me-2" aria-hidden="true"></i>Delete Permanently</button></li>
+                                <li><button type="button" class="dropdown-item text-danger" onclick="setDeleteTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')" data-bs-toggle="modal" data-bs-target="#deleteModal"><i class="fas fa-trash me-2" aria-hidden="true"></i>Delete Permanently</button></li>
                                 </ul>
                             </div>
+                        </div>
+                        <a href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="text-decoration-none d-flex align-items-center gap-3 mb-2 employee-view-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>">
+                            <img src="<?php echo getEmployeeAvatar($emp['profile_picture']); ?>" alt="Profile" class="rounded-circle flex-shrink-0" style="width:52px;height:52px;object-fit:cover;border:2.5px solid #fff;box-shadow:0 0 0 1.5px rgba(8,46,6,.16);">
+                            <div style="flex:1;min-width:0;">
+                                <div class="d-flex align-items-center justify-content-between gap-1"><h6 class="fw-bold mb-0 text-truncate" style="font-size:.98rem;color:#142236;"><?php echo e($emp['last_name'] . ', ' . $emp['first_name']); ?></h6><i class="fas fa-chevron-right text-muted opacity-50" style="font-size:.72rem;"></i></div>
+                                <div class="text-muted small mb-1">ID: <span class="company-id-value"><?php echo e(getEmployeeDisplayId($emp)); ?></span></div>
+                                <?php $rankIdMob = (int)($emp['rank_category_id'] ?? 0); ?>
+                                <span class="job-badge <?php echo getJobTitleBadgeClass($rankIdMob); ?>"><?php echo e($emp['job_title'] ?? 'N/A'); ?></span>
+                            </div>
+                        </a>
+                        <div class="p-2 rounded-2 bg-light border text-muted small mt-2">
+                            <div class="d-flex align-items-center justify-content-between mb-1 gap-2"><span class="text-truncate"><i class="fas fa-sitemap me-1"></i><strong>Dept:</strong> <?php echo e($emp['department_name'] ?? 'N/A'); ?></span><span class="text-nowrap"><i class="fas fa-calendar-alt me-1"></i><?php echo formatDate($emp['hire_date']); ?></span></div>
+                            <div class="text-truncate"><i class="fas fa-building me-1"></i><strong>Branch:</strong> <?php echo e($emp['branch_name'] ?? 'N/A'); ?></div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 mt-2 pt-2 border-top">
+                            <a href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-primary flex-fill rounded-pill d-flex align-items-center justify-content-center gap-2 employee-view-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>"><i class="fas fa-id-card"></i>View Profile</a>
+                            <a href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-light border rounded-pill px-3 d-flex align-items-center gap-2 employee-edit-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $emp['employee_id']; ?>"><i class="fas fa-pen text-primary"></i>Edit</a>
                         </div>
                     </div>
                     <?php endwhile; ?>

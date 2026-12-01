@@ -821,13 +821,13 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                     <!-- Mobile Action Footer: Touch-Friendly View & Edit -->
                     <div class="d-flex align-items-center gap-2 mt-2 pt-2 border-top">
                         <a href="<?php echo BASE_URL; ?>/manager/view-employee.php?id=<?php echo $emp['employee_id']; ?>" 
-                           class="btn btn-sm btn-primary flex-fill rounded-pill py-1.5 d-flex align-items-center justify-content-center gap-1.5 employee-view-link shadow-none" 
+                           class="btn btn-sm btn-primary flex-fill rounded-pill py-1.5 d-flex align-items-center justify-content-center gap-2 employee-view-link shadow-none"
                            data-base-href="<?php echo BASE_URL; ?>/manager/view-employee.php?id=<?php echo $emp['employee_id']; ?>"
                            style="font-size: 0.82rem; font-weight: 600;">
                             <i class="fas fa-id-card"></i> View Profile
                         </a>
                         <a href="<?php echo BASE_URL; ?>/manager/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" 
-                           class="btn btn-sm btn-light border rounded-pill px-3 py-1.5 d-flex align-items-center gap-1.5 text-secondary employee-edit-link shadow-none" 
+                           class="btn btn-sm btn-light border rounded-pill px-3 py-1.5 d-flex align-items-center gap-2 text-secondary employee-edit-link shadow-none"
                            data-base-href="<?php echo BASE_URL; ?>/manager/edit-employee.php?id=<?php echo $emp['employee_id']; ?>"
                            style="font-size: 0.82rem; font-weight: 600;" title="Edit Employee">
                             <i class="fas fa-pen text-primary"></i> Edit

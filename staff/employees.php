@@ -323,7 +323,7 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
                 $hasPending = isset($pending_eids[$emp['employee_id']]);
                 $mob_count++;
             ?>
-            <div class="d-flex align-items-center gap-3 p-3 mb-2 rounded-3 border bg-white"
+            <div class="hr-mobile-card d-flex flex-column align-items-stretch gap-2 p-3 mb-3 rounded-3 border bg-white shadow-sm"
                  data-jobtitle="<?php echo e($emp['job_title']); ?>"
                  data-department="<?php echo e($emp['department_name'] ?? 'N/A'); ?>"
                  data-branch="<?php echo e($emp['branch_name'] ?? 'N/A'); ?>"
@@ -331,31 +331,35 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
                  data-search="<?php echo e($emp['employee_id'] . ' ' . ($emp['employee_code'] ?? '') . ' ' . getEmployeeDisplayId($emp) . ' ' . $emp['first_name'] . ' ' . $emp['last_name'] . ' ' . $emp['last_name'] . ' ' . $emp['first_name'] . ' ' . ($emp['job_title'] ?? '') . ' ' . ($emp['department_name'] ?? '') . ' ' . ($emp['branch_name'] ?? '') . ' ' . ($emp['employment_status'] ?? '')); ?>"
                  data-active="<?php echo $emp['is_active'] ? '1' : '0'; ?>"
                  style="display:none;">
-                <img src="<?php echo getEmployeeAvatar($emp['profile_picture']); ?>" alt="Profile"
-                    class="rounded-circle flex-shrink-0" style="width:44px;height:44px;object-fit:cover;">
-                <div class="flex-grow-1 min-width-0">
-                    <div class="fw-bold">
-                        <?php echo e($emp['last_name'] . ', ' . $emp['first_name']); ?>
-                        <?php if ($hasPending): ?><span class="pending-badge"><i class="fas fa-clock me-1"></i>Pending</span><?php endif; ?>
-                    </div>
-                    <div class="text-muted small">ID: <span class="company-id-value"><?php echo e(getEmployeeDisplayId($emp)); ?></span></div>
-                    <?php $rankId = (int)($emp['rank_category_id'] ?? 0); ?>
-                    <span class="job-badge <?php echo staffGetJobTitleBadgeClass($rankId); ?>"><?php echo e($emp['job_title'] ?? 'N/A'); ?></span>
-                    <div class="text-muted small mt-1"><?php echo e($emp['branch_name'] ?? 'N/A'); ?> · <?php echo e($emp['department_name'] ?? 'N/A'); ?></div>
-                </div>
-                <div class="d-flex flex-column gap-1 flex-shrink-0">
-                    <span class="badge <?php echo $emp['is_active'] ? 'bg-success' : 'bg-danger'; ?> mb-1"><?php echo $emp['employment_status']; ?></span>
+                <div class="d-flex align-items-center justify-content-between pb-2 border-bottom">
+                    <div><?php echo renderEmploymentStatusBadge($emp['employment_status']); ?><?php if ($hasPending): ?><span class="pending-badge ms-1"><i class="fas fa-clock me-1"></i>Pending</span><?php endif; ?></div>
                     <div class="dropdown">
                         <button class="btn employee-row-actions" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for <?php echo e($emp['first_name'] . ' ' . $emp['last_name']); ?>" title="Actions"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>
                         <ul class="dropdown-menu dropdown-menu-end shadow" aria-label="Employee actions" style="z-index:1095;">
-                        <li><a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item"><i class="fas fa-eye me-2 text-info" aria-hidden="true"></i>View Details</a></li>
-                        <?php if ($hasPending): ?>
-                            <li><span class="dropdown-item-text text-muted"><i class="fas fa-clock me-2" aria-hidden="true"></i>Edit pending manager review</span></li>
-                        <?php else: ?>
-                            <li><a href="<?php echo BASE_URL; ?>/staff/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item"><i class="fas fa-edit me-2 text-primary" aria-hidden="true"></i>Submit Edit Request</a></li>
-                        <?php endif; ?>
+                            <li><a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item"><i class="fas fa-eye me-2 text-info" aria-hidden="true"></i>View Details</a></li>
+                            <?php if ($hasPending): ?><li><span class="dropdown-item-text text-muted"><i class="fas fa-clock me-2" aria-hidden="true"></i>Edit pending manager review</span></li>
+                            <?php else: ?><li><a href="<?php echo BASE_URL; ?>/staff/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item"><i class="fas fa-edit me-2 text-primary" aria-hidden="true"></i>Submit Edit Request</a></li><?php endif; ?>
                         </ul>
                     </div>
+                </div>
+                <a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="text-decoration-none d-flex align-items-center gap-3">
+                <img src="<?php echo getEmployeeAvatar($emp['profile_picture']); ?>" alt="Profile"
+                    class="rounded-circle flex-shrink-0" style="width:52px;height:52px;object-fit:cover;border:2.5px solid #fff;box-shadow:0 0 0 1.5px rgba(8,46,6,.16);">
+                <div class="flex-grow-1 min-width-0">
+                    <div class="d-flex align-items-center justify-content-between gap-1"><h6 class="fw-bold mb-0 text-truncate" style="font-size:.98rem;color:#142236;"><?php echo e($emp['last_name'] . ', ' . $emp['first_name']); ?></h6><i class="fas fa-chevron-right text-muted opacity-50" style="font-size:.72rem;"></i></div>
+                    <div class="text-muted small">ID: <span class="company-id-value"><?php echo e(getEmployeeDisplayId($emp)); ?></span></div>
+                    <?php $rankId = (int)($emp['rank_category_id'] ?? 0); ?>
+                    <span class="job-badge <?php echo staffGetJobTitleBadgeClass($rankId); ?>"><?php echo e($emp['job_title'] ?? 'N/A'); ?></span>
+                </div>
+                </a>
+                <div class="p-2 rounded-2 bg-light border text-muted small">
+                    <div class="d-flex align-items-center justify-content-between mb-1 gap-2"><span class="text-truncate"><i class="fas fa-sitemap me-1"></i><strong>Dept:</strong> <?php echo e($emp['department_name'] ?? 'N/A'); ?></span><span class="text-nowrap"><i class="fas fa-calendar-alt me-1"></i><?php echo formatDate($emp['hire_date']); ?></span></div>
+                    <div class="text-truncate"><i class="fas fa-building me-1"></i><strong>Branch:</strong> <?php echo e($emp['branch_name'] ?? 'N/A'); ?></div>
+                </div>
+                <div class="d-flex align-items-center gap-2 pt-2 border-top">
+                    <a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-primary flex-fill rounded-pill d-flex align-items-center justify-content-center gap-2"><i class="fas fa-id-card"></i>View Profile</a>
+                    <?php if ($hasPending): ?><span class="btn btn-sm btn-light border rounded-pill px-3 disabled" title="Edit pending manager review"><i class="fas fa-clock me-1"></i>Pending</span>
+                    <?php else: ?><a href="<?php echo BASE_URL; ?>/staff/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-light border rounded-pill px-3 d-flex align-items-center gap-2"><i class="fas fa-pen text-primary"></i>Edit</a><?php endif; ?>
                 </div>
             </div>
             <?php endwhile; ?>
@@ -485,28 +489,31 @@ document.addEventListener('DOMContentLoaded', function () {
             const m = (row.dataset.active === '1' || showInactive) && matchesFilters(row, f);
             if (m) matchedRows.push(row);
         });
-        mobileCards.forEach(card => {
-            card.style.display = (card.dataset.active === '1' || showInactive) && matchesFilters(card, f) ? '' : 'none';
-        });
-        renderPage(matchedRows, currentPage);
+        const matchedCards = Array.from(mobileCards).filter(card =>
+            (card.dataset.active === '1' || showInactive) && matchesFilters(card, f)
+        );
+        renderPage(matchedRows, matchedCards, currentPage);
         renderFilterChips(f);
     }
 
-    function renderPage(matchedRows, page) {
+    function renderPage(matchedRows, matchedCards, page) {
         tableRows.forEach(r => r.style.display = 'none');
-        const total = matchedRows.length;
+        mobileCards.forEach(card => card.style.display = 'none');
+        const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
+        const total = isMobile ? matchedCards.length : matchedRows.length;
         const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
         page = Math.min(page, pages);
         currentPage = page;
         const start = (page - 1) * PAGE_SIZE;
         matchedRows.slice(start, start + PAGE_SIZE).forEach(r => r.style.display = '');
+        matchedCards.slice(start, start + PAGE_SIZE).forEach(card => card.style.display = 'flex');
         pageInfo.textContent = total > 0
             ? `Showing ${start + 1}–${Math.min(start + PAGE_SIZE, total)} of ${total} employee(s)`
             : 'No employees match the current filters.';
-        renderPaginationControls(pages, page, matchedRows);
+        renderPaginationControls(pages, page, matchedRows, matchedCards);
     }
 
-    function renderPaginationControls(pages, page, matchedRows) {
+    function renderPaginationControls(pages, page, matchedRows, matchedCards) {
         pageControls.innerHTML = '';
         if (pages <= 1) return;
         const mkBtn = (label, p, disabled = false, active = false) => {
@@ -514,7 +521,7 @@ document.addEventListener('DOMContentLoaded', function () {
             b.className = 'btn btn-sm ' + (active ? 'btn-primary' : 'btn-outline-secondary');
             b.textContent = label;
             b.disabled = disabled;
-            b.addEventListener('click', () => { currentPage = p; renderPage(matchedRows, p); });
+            b.addEventListener('click', () => { currentPage = p; renderPage(matchedRows, matchedCards, p); });
             return b;
         };
         pageControls.appendChild(mkBtn('«', 1, page === 1));
