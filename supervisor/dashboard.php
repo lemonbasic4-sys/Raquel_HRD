@@ -932,6 +932,110 @@ $resolveQueueAvatarUrl = static function (?string $profilePicture): ?string {
         .wl-row-footer .wl-days      { font-size: 0.72rem; padding: 4px 10px; }
         .wl-row-footer .wl-actions   { flex-shrink: 0; }
     }
+    @media (max-width: 767.98px) {
+        .supervisor-dashboard .page-hero {
+            padding: 18px 14px 16px;
+        }
+        .supervisor-dashboard .page-hero > .d-flex:first-child {
+            gap: 12px !important;
+            margin-bottom: 16px !important;
+        }
+        .supervisor-dashboard .page-hero > .d-flex:first-child > div,
+        .supervisor-dashboard .page-hero > .d-flex:first-child > .d-flex {
+            width: 100%;
+            min-width: 0;
+        }
+        .supervisor-dashboard .page-hero .justify-content-end {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px !important;
+        }
+        .supervisor-dashboard .page-hero .justify-content-end .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            min-height: 38px;
+            padding: 7px 8px !important;
+            white-space: normal;
+            text-align: center;
+        }
+        .supervisor-dashboard .page-hero .row {
+            --bs-gutter-x: 10px;
+            --bs-gutter-y: 10px;
+        }
+        .supervisor-dashboard .page-hero .stat-card {
+            height: 100%;
+            min-height: 126px;
+            padding: 12px !important;
+        }
+        .supervisor-dashboard .page-hero .stat-card .d-flex > div {
+            min-width: 0;
+        }
+        .supervisor-dashboard .page-hero .stat-card .stat-label {
+            white-space: normal !important;
+            overflow-wrap: break-word;
+            line-height: 1.25;
+            letter-spacing: .03em;
+        }
+        .supervisor-dashboard .page-hero .stat-card .stat-icon {
+            width: auto !important;
+            height: auto !important;
+            flex-shrink: 0;
+            margin-left: 4px;
+        }
+        .supervisor-dashboard .dashboard-stat-detail {
+            overflow-wrap: break-word;
+        }
+        .supervisor-dashboard .annual-progress-card {
+            padding: 16px;
+        }
+        .supervisor-dashboard .annual-progress-item {
+            min-width: 0;
+            padding: 11px;
+        }
+        .supervisor-dashboard .annual-progress-item span,
+        .supervisor-dashboard .org-cycle-chip-meta {
+            overflow-wrap: break-word;
+        }
+        .supervisor-dashboard .org-cycle-strip {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .supervisor-dashboard .cc-header {
+            align-items: stretch !important;
+            flex-direction: column;
+        }
+        .supervisor-dashboard .cc-header > .d-flex {
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+        .supervisor-dashboard .cc-header > .d-flex .badge {
+            white-space: normal;
+            text-align: left;
+        }
+        .supervisor-dashboard .dashboard-package-card {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .supervisor-dashboard .dashboard-package-title {
+            white-space: normal;
+            overflow-wrap: break-word;
+        }
+        .supervisor-dashboard .dashboard-package-status {
+            grid-column: 1;
+            grid-row: auto;
+            margin-left: 0;
+            padding-left: 0;
+        }
+        .supervisor-dashboard .dashboard-package-status-badge {
+            white-space: normal;
+            text-align: center;
+        }
+        .supervisor-dashboard .dashboard-package-action {
+            grid-column: 1;
+            width: 100%;
+            text-align: center;
+        }
+    }
 </style>
 
 <script>
