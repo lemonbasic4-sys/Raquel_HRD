@@ -1,4 +1,36 @@
 <div class="row g-3 mb-3">
+    <div class="col-12">
+        <div class="chart-card">
+            <div class="cc-header">
+                <h6><i class="fas fa-chart-bar me-2" style="color:#294306;"></i>Latest Rating Snapshot</h6>
+                <span class="badge bg-light text-muted"><?php echo number_format(array_sum($latest_rating_snapshot)); ?> employees</span>
+            </div>
+            <div class="cc-body">
+                <p class="small text-muted mb-3">One latest finalized evaluation per employee in the selected evaluation group.</p>
+                <?php $snapshot_total = array_sum($latest_rating_snapshot); ?>
+                <?php foreach ([
+                    ['Outstanding', '#28a745'],
+                    ['Exceeds Expectations', '#17a2b8'],
+                    ['Meets Expectations', '#d5a600'],
+                    ['Needs Improvement', '#dc3545']
+                ] as [$level, $color]):
+                    $count = $latest_rating_snapshot[$level];
+                    $percentage = $snapshot_total ? $count / $snapshot_total * 100 : 0;
+                ?>
+                <div class="d-flex justify-content-between gap-2 small mb-1">
+                    <span class="fw-semibold"><?php echo e($level); ?></span>
+                    <span><?php echo number_format($count); ?> employees · <?php echo number_format($percentage, 1); ?>%</span>
+                </div>
+                <div class="progress mb-3" style="height:10px;" role="progressbar" aria-label="<?php echo e($level); ?>" aria-valuenow="<?php echo number_format($percentage, 1, '.', ''); ?>" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" style="width:<?php echo number_format($percentage, 1, '.', ''); ?>%;background:<?php echo $color; ?>;"></div>
+                </div>
+                <?php endforeach; ?>
+                <?php if ($snapshot_total === 0): ?>
+                <p class="small text-muted mb-0">No finalized evaluations yet.</p>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
     <div class="col-lg-6">
         <div class="chart-card h-100">
             <div class="cc-header">
