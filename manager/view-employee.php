@@ -1871,6 +1871,44 @@ $hero_name = trim($emp['first_name'] . ' ' . ($emp['middle_name'] ? $emp['middle
         grid-template-columns: 1fr !important;
     }
 }
+@media (max-width: 767.98px) {
+    .employee-profile-page .ep-section-header {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        align-items: start;
+        gap: 10px 12px !important;
+        padding: 14px !important;
+    }
+    .employee-profile-page .ep-section-icon { grid-column: 1; grid-row: 1; }
+    .employee-profile-page .ep-section-title-wrap { grid-column: 2; grid-row: 1; min-width: 0; }
+    .employee-profile-page .ep-section-title { font-size: .95rem !important; line-height: 1.3; overflow-wrap: break-word; }
+    .employee-profile-page .ep-section-desc {
+        display: block;
+        font-size: .77rem !important;
+        line-height: 1.4;
+        margin-top: 4px;
+        overflow: visible;
+        -webkit-line-clamp: unset;
+        overflow-wrap: break-word;
+    }
+    .employee-profile-page .ep-section-actions {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-width: 0;
+        padding-top: 10px;
+        border-top: 1px solid #edf2ef;
+    }
+    .employee-profile-page .ep-section-actions .badge { margin-right: auto; white-space: normal; text-align: center; }
+    .employee-profile-page .ep-section-actions .btn { display: inline-flex !important; align-items: center; min-height: 36px; }
+    .employee-profile-page .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+    .employee-profile-page .detail-grid > .detail-item:only-child,
+    .employee-profile-page .contact-channels-grid > .detail-item:last-child { grid-column: 1 / -1; }
+    .employee-profile-page .detail-item { padding: 10px !important; }
+    .employee-profile-page .detail-value { overflow-wrap: anywhere; }
+}
 #imageModal {
     background: rgba(0, 0, 0, 0.88);
     backdrop-filter: blur(8px);
@@ -1926,6 +1964,14 @@ $hero_name = trim($emp['first_name'] . ' ' . ($emp['middle_name'] ? $emp['middle
     background: #ffffff !important;
     display: block !important;
     margin: 0 auto !important;
+}
+.image-modal-toolbar { display:flex; justify-content:flex-end; padding:0 6px 4px; }
+#imageModal .image-modal-close-btn { position:static; width:44px; height:44px; flex:0 0 44px; margin:0; }
+@media (max-width: 767.98px) {
+    #imageModal.show { display:flex !important; align-items:center; justify-content:center; padding:16px; }
+    #imageModal .modal-dialog { width:min(100%, 420px); max-width:420px; min-height:0; margin:0 !important; }
+    #imageModal .modal-content { max-height:calc(100dvh - 32px); }
+    #imageModal #fullImage { max-width:min(78vw, 340px) !important; max-height:min(48dvh, 340px) !important; }
 }
 </style>
 
@@ -3366,12 +3412,9 @@ foreach ($completionSections as $k => $done) {
 
 <!-- Full Image View Modal -->
 <div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
-    <!-- Floating Top-Right Close Button fixed to viewport with safe area -->
-    <button type="button" class="image-modal-close-btn" data-bs-dismiss="modal" aria-label="Close" title="Close photo viewer">
-        <i class="fas fa-times"></i>
-    </button>
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content bg-transparent border-0 shadow-none position-relative">
+            <div class="image-modal-toolbar"><button type="button" class="image-modal-close-btn" data-bs-dismiss="modal" aria-label="Close photo viewer" title="Close photo viewer"><i class="fas fa-times" aria-hidden="true"></i></button></div>
             <div class="modal-body p-2 text-center d-flex flex-column align-items-center justify-content-center">
                 <div class="image-frame-container mb-2">
                     <img id="fullImage" src="" alt="Employee Profile Photo">
@@ -3389,7 +3432,9 @@ foreach ($completionSections as $k => $done) {
 
 <script>
     function viewFullImage(src, name) {
-        const modal = new bootstrap.Modal(document.getElementById('imageModal'));
+        const modalElement = document.getElementById('imageModal');
+        if (modalElement.parentElement !== document.body) document.body.appendChild(modalElement);
+        const modal = new bootstrap.Modal(modalElement);
         document.getElementById('fullImage').src = src;
         document.getElementById('fullImageName').textContent = name;
         modal.show();

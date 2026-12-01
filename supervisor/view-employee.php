@@ -1455,6 +1455,194 @@ $hero_name = trim($emp['first_name'] . ' ' . ($emp['middle_name'] ? $emp['middle
     line-height: 1.1;
     margin-top: 2px;
 }
+@media (max-width: 767.98px) {
+    .employee-profile-page .ep-hero-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 18px;
+        padding: 22px 16px;
+    }
+    .employee-profile-page .ep-hero-left {
+        flex-direction: column;
+        align-items: center;
+        flex: none;
+        width: 100%;
+        min-width: 0;
+        gap: 14px;
+        text-align: center;
+    }
+    .employee-profile-page .ep-avatar {
+        width: 96px;
+        height: 96px;
+    }
+    .employee-profile-page .ep-hero-info {
+        flex: none;
+        width: 100%;
+        min-width: 0;
+    }
+    .employee-profile-page .ep-hero-info > .d-flex {
+        flex-direction: column;
+        justify-content: center;
+        gap: 8px !important;
+    }
+    .employee-profile-page .ep-name {
+        font-size: 1.35rem;
+        overflow-wrap: anywhere;
+    }
+    .employee-profile-page .ep-hero-role,
+    .employee-profile-page .ep-hero-sub {
+        overflow-wrap: anywhere;
+    }
+    .employee-profile-page .ep-status-pills {
+        justify-content: center;
+    }
+    .employee-profile-page .ep-pill {
+        max-width: 100%;
+        white-space: normal;
+        text-align: center;
+    }
+    .employee-profile-page .ep-hero-right {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        gap: 10px;
+    }
+    .employee-profile-page .ep-meta-box {
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+        padding: 12px 8px;
+        text-align: center;
+    }
+    .employee-profile-page .ep-meta-box strong {
+        display: block;
+        font-size: .82rem;
+        overflow-wrap: anywhere;
+    }
+    .employee-profile-page .ep-service-years {
+        display: none;
+    }
+    .employee-profile-page .ep-section-header {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr);
+        align-items: start;
+        gap: 10px 12px;
+        padding: 14px;
+    }
+    .employee-profile-page .ep-section-icon {
+        grid-column: 1;
+        grid-row: 1;
+    }
+    .employee-profile-page .ep-section-title-wrap {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+    }
+    .employee-profile-page .ep-section-title {
+        font-size: .95rem;
+        line-height: 1.3;
+        overflow-wrap: break-word;
+    }
+    .employee-profile-page .ep-section-desc {
+        font-size: .77rem;
+        line-height: 1.4;
+        margin-top: 4px;
+        overflow-wrap: break-word;
+    }
+    .employee-profile-page .ep-section-actions {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-width: 0;
+        padding-top: 10px;
+        border-top: 1px solid #edf2ef;
+    }
+    .employee-profile-page .ep-section-actions .badge {
+        margin-right: auto;
+        white-space: normal;
+        text-align: center;
+    }
+    .employee-profile-page .ep-section-actions .btn {
+        min-height: 36px;
+    }
+    .employee-profile-page .ep-section-content {
+        padding: 12px;
+    }
+    .employee-profile-page .employee-section-card .card-body {
+        padding: 12px;
+    }
+    .employee-profile-page .detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .employee-profile-page .detail-grid > .detail-item:only-child,
+    .employee-profile-page .contact-channels-grid > .detail-item:last-child {
+        grid-column: 1 / -1;
+    }
+    .employee-profile-page .detail-item {
+        padding: 10px;
+        border-radius: 10px;
+    }
+    .employee-profile-page .detail-label {
+        font-size: .66rem;
+        line-height: 1.25;
+        letter-spacing: .02em;
+    }
+    .employee-profile-page .detail-value {
+        font-size: .82rem;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+}
+@media (max-width: 767.98px) {
+    #imageModal .modal-dialog {
+        max-width: min(92vw, 420px);
+        margin: auto;
+    }
+    #imageModal .modal-body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 12px !important;
+    }
+    #imageModal #fullImage {
+        display: block;
+        width: auto !important;
+        height: auto !important;
+        max-width: min(82vw, 360px) !important;
+        max-height: min(55dvh, 360px) !important;
+        object-fit: contain;
+        margin: 0 auto;
+    }
+    #imageModal .image-modal-close-btn {
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 16px);
+        right: 16px;
+        z-index: 2150;
+        width: 44px;
+        height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid rgba(255,255,255,.8);
+        border-radius: 50%;
+        background: rgba(0,0,0,.75);
+        color: #fff;
+        font-size: 1.1rem;
+        box-shadow: 0 4px 16px rgba(0,0,0,.4);
+    }
+}
+.image-modal-toolbar { display:flex; justify-content:flex-end; padding:0 6px 4px; }
+#imageModal .image-modal-close-btn { position:static; width:44px; height:44px; flex:0 0 44px; margin:0; }
+@media (max-width: 767.98px) {
+    #imageModal.show { display:flex !important; align-items:center; justify-content:center; padding:16px; }
+    #imageModal .modal-dialog { width:min(100%, 420px); max-width:420px; min-height:0; margin:0 !important; }
+    #imageModal .modal-content { max-height:calc(100dvh - 32px); }
+    #imageModal #fullImage { max-width:min(78vw, 340px) !important; max-height:min(48dvh, 340px) !important; }
+}
 </style>
 
 
@@ -2853,9 +3041,7 @@ foreach ($completionSections as $k => $done) {
 <div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content bg-transparent border-0 shadow-lg position-relative">
-            <button type="button" class="btn-close btn-close-white p-2 rounded-circle shadow position-absolute" 
-                style="top: 15px; right: 15px; z-index: 1100; background-color: rgba(0,0,0,0.6); border: none;"
-                data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="image-modal-toolbar"><button type="button" class="image-modal-close-btn" data-bs-dismiss="modal" aria-label="Close photo viewer" title="Close photo viewer"><i class="fas fa-times" aria-hidden="true"></i></button></div>
             <div class="modal-body p-0 text-center">
                 <img id="fullImage" src="" class="img-fluid rounded shadow" style="max-height: 85vh; background-color: #ffffff;">
                 <h6 id="fullImageName" class="text-white mt-3 fw-bold"></h6>
@@ -2866,7 +3052,9 @@ foreach ($completionSections as $k => $done) {
 
 <script>
     function viewFullImage(src, name) {
-        const modal = new bootstrap.Modal(document.getElementById('imageModal'));
+        const modalElement = document.getElementById('imageModal');
+        if (modalElement.parentElement !== document.body) document.body.appendChild(modalElement);
+        const modal = new bootstrap.Modal(modalElement);
         document.getElementById('fullImage').src = src;
         document.getElementById('fullImageName').textContent = name;
         modal.show();

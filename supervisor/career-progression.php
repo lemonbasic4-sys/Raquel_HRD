@@ -184,20 +184,44 @@ require_once '../includes/header.php';
     .career-progression-page .cp-table { font-size:.72rem; }
 }
 @media (max-width:767.98px) {
-    .career-progression-page .cp-filter-bar { grid-template-columns:1fr 1fr; }
+    .career-progression-page .page-hero { padding:18px 14px!important; }
+    .career-progression-page .page-hero > .d-flex > a { min-height:42px; display:inline-flex; align-items:center; justify-content:center; }
+    .career-progression-page .page-hero .row { --bs-gutter-x:10px; --bs-gutter-y:10px; }
+    .career-progression-page .page-hero .stat-card { height:100%; min-height:86px; padding:12px!important; }
+    .career-progression-page .page-hero .stat-label { white-space:normal!important; line-height:1.25; overflow-wrap:break-word; }
+    .career-progression-page .cp-breakdown .cc-body { padding:12px; }
+    .career-progression-page .cp-breakdown-item { min-width:0; gap:8px; padding:10px; }
+    .career-progression-page .cp-breakdown-item .badge { white-space:normal; text-align:left; }
+    .career-progression-page .cp-breakdown-item .cp-breakdown-count { flex-shrink:0; text-align:right; }
+    .career-progression-page .chart-card > .cc-header { align-items:flex-start!important; }
+    .career-progression-page .chart-card > .cc-body { padding:12px; }
+    .career-progression-page .cp-filter-bar { grid-template-columns:1fr 1fr; gap:8px; }
     .career-progression-page .cp-filter-bar .input-group { grid-column:1 / -1; }
+    .career-progression-page .cp-filter-bar > * { min-height:42px; }
+    .career-progression-page .cp-filter-bar select[name="ready"] { grid-column:1 / -1; }
+    .career-progression-page .cp-table-wrap { border:0; border-radius:0; }
     .career-progression-page .cp-table { min-width:0; }
     .career-progression-page .cp-table thead { display:none; }
     .career-progression-page .cp-table, .career-progression-page .cp-table tbody, .career-progression-page .cp-table tr, .career-progression-page .cp-table td { display:block; width:100%; }
-    .career-progression-page .cp-table tr.cp-employee-row { padding:.75rem; border-bottom:1px solid #dce6d8; }
-    .career-progression-page .cp-table tr.cp-employee-row td { display:flex; justify-content:space-between; gap:1rem; padding:.45rem .25rem; border:0; text-align:right; }
+    .career-progression-page .cp-table tr.cp-employee-row { padding:12px; margin-bottom:12px; background:#fff; border:1px solid #cbdac7; border-left:4px solid #2c6435; border-radius:12px; box-shadow:0 3px 12px rgba(8,46,6,.08); }
+    .career-progression-page .cp-table tr.cp-employee-row td { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:7px 0; border:0; text-align:right; overflow-wrap:anywhere; }
     .career-progression-page .cp-table tr.cp-employee-row td::before { content:attr(data-label); color:#647464; font-size:.7rem; font-weight:700; text-align:left; }
-    .career-progression-page .cp-table tr.cp-employee-row td:first-child { display:block; text-align:left; }
+    .career-progression-page .cp-table tr.cp-employee-row td::before { flex:0 0 35%; }
+    .career-progression-page .cp-table tr.cp-employee-row td:first-child { display:block; text-align:left; padding-bottom:10px; margin-bottom:3px; border-bottom:1px solid #edf1ea; }
     .career-progression-page .cp-table tr.cp-employee-row td:first-child::before { display:none; }
-    .career-progression-page .cp-table tr.cp-employee-row td:last-child { display:block; text-align:left; }
+    .career-progression-page .cp-table tr.cp-employee-row td:last-child { display:block; text-align:left; padding-top:10px; border-top:1px solid #edf1ea; }
     .career-progression-page .cp-table tr.cp-employee-row td:last-child::before { display:none; }
     .career-progression-page .cp-actions { justify-content:flex-start; }
+    .career-progression-page .cp-actions .btn { width:44px; height:44px; }
+    .career-progression-page .cp-detail-row { background:transparent; }
+    .career-progression-page .cp-detail-content { margin:-6px 0 12px; padding:12px; background:#f7faf5; border:1px solid #dce6d8; border-radius:10px; overflow-wrap:anywhere; }
     .career-progression-page .cp-detail-grid { grid-template-columns:1fr; }
+}
+@media (max-width:420px) {
+    .career-progression-page .cp-breakdown .row > .col-6 { width:100%; }
+    .career-progression-page .cp-filter-bar { grid-template-columns:1fr; }
+    .career-progression-page .cp-filter-bar .input-group,
+    .career-progression-page .cp-filter-bar select[name="ready"] { grid-column:1; }
 }
 </style>
 
