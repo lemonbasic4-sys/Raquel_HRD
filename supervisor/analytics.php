@@ -60,36 +60,6 @@ while ($row = $pr->fetch_assoc())
     if (isset($perf_dist[$row['performance_level']])) $perf_dist[$row['performance_level']] = (int)$row['cnt'];
 $perf_q->close();
 
-/* ── Score Trend — per-year 12-month data (built-in year filter) ────────── */
-// Discover all years with reportable evaluation scores
-$yr_q = $conn->query("SELECT DISTINCT YEAR($reportDate) AS yr FROM evaluations ev WHERE $reportStatus AND $finalized_eval_filter AND $evaluation_type_filter ORDER BY yr DESC");
-$available_years = [];
-while ($row = $yr_q->fetch_assoc()) $available_years[] = (int)$row['yr'];
-if (empty($available_years)) $available_years = [(int)date('Y')];
-$default_trend_year = (int)date('Y');
-// If the current year has no data yet, use the most recent year that does
-if (!in_array($default_trend_year, $available_years)) $default_trend_year = $available_years[0];
-
-// Build 12-month arrays for every available year.
-$all_years_trend = [];
-foreach ($available_years as $yr) {
-    $all_years_trend[$yr] = array_fill(0, 12, ['value'=>0.0, 'count'=>0]);
-}
-$trendWhere = "WHERE $reportStatus AND $finalized_eval_filter AND $evaluation_type_filter
-    AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role='Admin' AND employee_id IS NOT NULL)";
-$trendStmt = $conn->prepare("SELECT YEAR($reportDate) AS yr,MONTH($reportDate) AS mo,
-    ROUND(AVG(ev.total_score),2) AS score,COUNT(*) AS total
-    FROM evaluations ev JOIN employees e ON e.employee_id=ev.employee_id
-    $trendWhere GROUP BY YEAR($reportDate),MONTH($reportDate)");
-$trendStmt->execute();
-foreach ($trendStmt->get_result() as $row) {
-    if (isset($all_years_trend[(int)$row['yr']]) && (int)$row['mo'] > 0) {
-        $all_years_trend[(int)$row['yr']][(int)$row['mo']-1] = ['value'=>(float)$row['score'], 'count'=>(int)$row['total']];
-    }
-}
-$trendStmt->close();
-$trend_label = 'By Year';
-
 /* ── Top Branch summary ─────────────────────────────────────────────────── */
 $branch_data = [];
 $bq = $conn->prepare(
@@ -118,24 +88,7 @@ $bq->close();
 $top_branch     = count($branch_data) ? $branch_data[0]['label'] : 'N/A';
 $top_branch_avg = count($branch_data) ? $branch_data[0]['value'] : 0;
 
-/* ── Top Performers (latest finalized evaluation per employee) ───────────── */
-$tq = $conn->prepare(
-    "SELECT CONCAT(e.first_name,' ',e.last_name) AS name, e.job_title,
-            b.branch_name, recent.total_score, recent.performance_level
-     FROM (
-         SELECT ev.employee_id, ev.total_score, ev.performance_level,
-                ROW_NUMBER() OVER (PARTITION BY ev.employee_id
-                    ORDER BY COALESCE($reportDate, ev.evaluation_period_end) DESC, ev.evaluation_id DESC) AS latest_row
-         FROM evaluations ev
-         $where AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
-     ) recent
-     JOIN employees e ON recent.employee_id = e.employee_id
-     LEFT JOIN branches b ON e.branch_id = b.branch_id
-     WHERE recent.latest_row = 1 AND e.deleted_at IS NULL
-     ORDER BY recent.total_score DESC LIMIT 10");
-$tq->execute();
-$top_performers = $tq->get_result()->fetch_all(MYSQLI_ASSOC);
-$tq->close();
+require __DIR__ . '/../includes/analytics-performance-overview-data.php';
 
 /* ── [NEW] Department KRA vs. Behavior Breakdown ───────────────────────── */
 $kra_beh_data = [];
@@ -379,14 +332,6 @@ $demo_tenure_counts = array_map(fn($t) => $demo_tenure_raw[$t] ?? 0, $demo_tenur
 
 /* ── Highest recorded education level per active employee ──────────────── */
 require __DIR__ . '/../includes/demographics-education-data.php';
-
-/* ── Badge helpers ──────────────────────────────────────────────────────── */
-$level_meta = [
-    'Outstanding'          => ['icon' => 'fa-star',           'color' => '#28a745', 'bg' => 'rgba(40,167,69,.12)'],
-    'Exceeds Expectations' => ['icon' => 'fa-thumbs-up',      'color' => '#17a2b8', 'bg' => 'rgba(23,162,184,.12)'],
-    'Meets Expectations'   => ['icon' => 'fa-check-circle',   'color' => '#ffc107', 'bg' => 'rgba(255,193,7,.12)'],
-    'Needs Improvement'    => ['icon' => 'fa-exclamation-circle','color'=>'#dc3545', 'bg' => 'rgba(220,53,69,.12)'],
-];
 
 /* ── [NEW] YoY Progression Data ────────────────────────────────────────── */
 $yoy_date_expr = "COALESCE($reportDate, ev.evaluation_period_end, ev.submitted_date, ev.updated_at, ev.created_at)";
@@ -848,7 +793,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
     <div class="tab-pane fade<?php echo $analyticsTab === 'overview' ? ' show active' : ''; ?>" id="overview" role="tabpanel">
         <div class="row g-3 mb-3">
             <!-- Performance Distribution -->
-            <div class="col-lg-5">
+            <div class="col-12">
                 <div class="chart-card">
                     <div class="cc-header">
                         <h6><i class="fas fa-chart-pie me-2" style="color:#294306;"></i>Performance Distribution</h6>
@@ -876,81 +821,9 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 </div>
             </div>
 
-            <!-- Score Trend (Monthly Bar Chart) -->
-            <div class="col-lg-7">
-                <div class="chart-card">
-                    <div class="cc-header d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6><i class="fas fa-chart-line me-2" style="color:#294306;"></i>Score Trend</h6>
-                            <span style="font-size:.7rem;color:#aaa;" id="trendSubtitle"><?php echo $default_trend_year; ?> Monthly Averages</span>
-                        </div>
-                        <!-- Year Pill Buttons -->
-                        <div class="btn-group btn-group-sm" role="group">
-                            <button type="button" class="btn btn-outline-secondary trend-year-btn" data-year="all">
-                                All Years
-                            </button>
-                            <?php foreach ($available_years as $yr): ?>
-                            <button type="button" class="btn btn-outline-secondary trend-year-btn <?php echo $yr === $default_trend_year ? 'active btn-secondary text-white' : ''; ?>" data-year="<?php echo $yr; ?>">
-                                <?php echo $yr; ?>
-                            </button>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                    <div class="cc-body">
-                        <div class="chart-wrap" style="height:245px;">
-                            <canvas id="trendLineChart"></canvas>
-                        </div>
-                        <p class="small text-muted mb-0 mt-2">Gaps indicate months without finalized evaluations.</p>
-                    </div>
-                </div>
-            </div>
         </div>
 
-        <div class="row g-3 mb-3">
-            <!-- Top Performers -->
-            <div class="col-12">
-                <div class="chart-card">
-                    <div class="cc-header">
-                        <h6><i class="fas fa-trophy me-2" style="color:#BD9414;"></i>Top Performers</h6>
-                        <small class="text-muted">Ranked by each employee's latest finalized evaluation</small>
-                    </div>
-                    <div class="cc-body p-0">
-                        <?php if (empty($top_performers)): ?>
-                        <div class="empty-state"><i class="fas fa-users"></i><div>No performer data yet.</div></div>
-                        <?php else: ?>
-                        <?php foreach ($top_performers as $idx => $tp):
-                            $rkClass = $idx === 0 ? 'gold' : ($idx === 1 ? 'silver' : ($idx === 2 ? 'bronze' : 'plain'));
-                            $lvl = $tp['performance_level'] ?? getPerformanceLevel($tp['total_score']);
-                            $meta = $level_meta[$lvl] ?? ['icon'=>'fa-circle','color'=>'#888','bg'=>'#f0f0f0'];
-                        ?>
-                        <div class="performer-row <?php echo $rkClass; ?>-row">
-                            <div class="performer-rank <?php echo $rkClass; ?>"><?php echo $idx+1; ?></div>
-                            <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width: 0; overflow: hidden;">
-                                <div style="width:36px;height:36px;border-radius:50%;background:<?php echo $meta['bg']; ?>;
-                                            display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                                    <i class="fas <?php echo $meta['icon']; ?>" style="color:<?php echo $meta['color']; ?>;font-size:.85rem;"></i>
-                                </div>
-                                <div style="min-width: 0; flex: 1; overflow: hidden;">
-                                    <div class="performer-name text-truncate"><?php echo e($tp['name']); ?></div>
-                                    <div class="performer-meta text-truncate">
-                                        <?php echo e($tp['job_title'] ?? ''); ?>
-                                        <?php if (!empty($tp['branch_name'])): ?> · <span style="color:#294306;"><?php echo e($tp['branch_name']); ?></span><?php endif; ?>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="performer-score">
-                                <div class="ps-val"><?php echo number_format($tp['total_score'],2); ?></div>
-                                <div class="lvl-pill ps-level" style="background:<?php echo $meta['bg']; ?>;color:<?php echo $meta['color']; ?>;">
-                                    <?php echo e($lvl); ?>
-                                </div>
-                            </div>
-                        </div>
-                        <?php endforeach; ?>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <?php require __DIR__ . '/../includes/analytics-performance-overview-cards.php'; ?>
     </div>
 
     <!-- ═══════════════════════ TAB 2: ORGANIZATIONAL BREAKDOWN ═══════════════════════ -->
@@ -1497,140 +1370,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 easing: 'easeInOutQuart'
             }
         }
-    });
-
-    /* ── 2. Score Trend (Bar) — built-in year filter ── */
-    const allYearsTrend = <?php echo json_encode($all_years_trend); ?>;
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-    let currentTrendYear = <?php echo $default_trend_year; ?>;
-
-    function getTrendDataForYear(yr) {
-        if (yr === 'all') {
-            const labels = [];
-            const vals = [];
-            Object.keys(allYearsTrend)
-                .map(year => parseInt(year))
-                .sort((a, b) => a - b)
-                .forEach(year => {
-                    (allYearsTrend[year] || []).forEach((d, monthIndex) => {
-                        labels.push(monthNames[monthIndex] + ' ' + year);
-                        vals.push(d.count ? d.value : null);
-                    });
-                });
-            return { labels: labels, vals: vals };
-        }
-
-        const data = allYearsTrend[yr] || [];
-        const vals = data.map(d => d.count ? d.value : null);
-        return {
-            labels: monthNames.map(m => m + ' ' + yr),
-            vals: vals
-        };
-    }
-
-    let initialTrend = getTrendDataForYear(currentTrendYear);
-
-    // Color each bar by the performance level of its avg score
-    function scoreLevelColor(v) {
-        if (v <= 0)   return 'rgba(200,200,200,0.35)';  // no data — grey
-        if (v >= 3.60) return 'rgba(40,167,69,0.82)';   // Outstanding
-        if (v >= 2.60) return 'rgba(23,162,184,0.82)';  // Exceeds Expectations
-        if (v >= 2.00) return 'rgba(255,193,7,0.82)';   // Meets Expectations
-        return 'rgba(220,53,69,0.82)';                   // Needs Improvement
-    }
-    function scoreLevelBorder(v) {
-        if (v <= 0)   return 'rgba(180,180,180,0.5)';
-        if (v >= 3.60) return '#28a745';
-        if (v >= 2.60) return '#17a2b8';
-        if (v >= 2.00) return '#e0a800';
-        return '#dc3545';
-    }
-
-    const trendChart = new Chart(document.getElementById('trendLineChart'), {
-        type: 'bar',
-        data: {
-            labels: initialTrend.labels,
-            datasets: [{
-                label: 'Avg Score',
-                data: initialTrend.vals,
-                backgroundColor: initialTrend.vals.map(v => scoreLevelColor(v)),
-                borderColor:     initialTrend.vals.map(v => scoreLevelBorder(v)),
-                borderWidth: 1.5,
-                borderRadius: 6,
-                borderSkipped: false
-            }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            scales: {
-                x: {
-                    grid: { display: false },
-                    ticks: { color: '#888' }
-                },
-                y: {
-                    min: 0, max: 4,
-                    ticks: {
-                        color: '#888', stepSize: 1,
-                        callback: v => v === 0 ? '0' : v.toFixed(0)
-                    },
-                    grid: { color: gridColor }
-                }
-            },
-            plugins: {
-                legend: { display: false },
-                tooltip: {
-                    callbacks: {
-                        label: ctx => {
-                            const v = ctx.parsed.y;
-                            if (!v) return ' No data this month';
-                            let lvl = v >= 3.60 ? 'Outstanding'
-                                    : v >= 2.60 ? 'Exceeds Expectations'
-                                    : v >= 2.00 ? 'Meets Expectations'
-                                    : 'Needs Improvement';
-                            return ` Avg: ${v.toFixed(2)}  (${lvl})`;
-                        }
-                    }
-                }
-            },
-            animation: {
-                duration: 2000,
-                easing: 'easeInOutQuart',
-                delay: (context) => {
-                    // Stagger animation for each bar
-                    return context.dataIndex * 100;
-                }
-            }
-        }
-    });
-
-    // Year filter click logic
-    document.querySelectorAll('.trend-year-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            // Un-style all buttons
-            document.querySelectorAll('.trend-year-btn').forEach(b => {
-                b.classList.remove('active', 'btn-secondary', 'text-white');
-                if (!b.classList.contains('btn-outline-secondary')) {
-                    b.classList.add('btn-outline-secondary');
-                }
-            });
-            // Style active button
-            this.classList.remove('btn-outline-secondary');
-            this.classList.add('active', 'btn-secondary', 'text-white');
-
-            const yr = this.dataset.year === 'all' ? 'all' : parseInt(this.dataset.year);
-            const newData = getTrendDataForYear(yr);
-
-            // Update chart data
-            trendChart.data.labels = newData.labels;
-            trendChart.data.datasets[0].data = newData.vals;
-            trendChart.data.datasets[0].backgroundColor = newData.vals.map(v => scoreLevelColor(v));
-            trendChart.data.datasets[0].borderColor = newData.vals.map(v => scoreLevelBorder(v));
-            trendChart.update();
-
-            document.getElementById('trendSubtitle').textContent =
-                yr === 'all' ? 'All Years Monthly Averages' : yr + ' Monthly Averages';
-        });
     });
 
     /* ── [NEW] 3. Department KRA vs. Behavior Breakdown Chart ── */
