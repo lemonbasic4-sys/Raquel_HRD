@@ -236,6 +236,26 @@ $portalDir = $isSuccessionSupervisor ? 'supervisor' : 'manager';
             </div>
 
             <div class="col-md-2">
+                <label class="form-label fw-bold text-dark small mb-1"><i class="fas fa-certificate me-1 text-success"></i> Credentials</label>
+                <select class="form-select form-select-sm rounded-3" id="filterCredential">
+                    <option value="all" selected>Any (Optional)</option>
+                    <option value="license">With License / Eligibility</option>
+                    <option value="awards">With Awards / Honors</option>
+                    <option value="grad">With Graduate Studies</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label fw-bold text-dark small mb-1"><i class="fas fa-arrow-down-wide-short me-1 text-primary"></i> Sort By</label>
+                <select class="form-select form-select-sm rounded-3" id="filterSort">
+                    <option value="eval_avg" selected>Approved Eval Avg</option>
+                    <option value="readiness">Readiness (Eval + Extra)</option>
+                    <option value="extra_points">Extra Credential Pts</option>
+                    <option value="tenure">Years of Service</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
                 <label class="form-label fw-bold text-dark small mb-1"><i class="fas fa-list-ol me-1 text-info"></i> Show</label>
                 <select class="form-select form-select-sm rounded-3" id="filterLimit">
                     <option value="10" selected>Top 10</option>
@@ -245,9 +265,9 @@ $portalDir = $isSuccessionSupervisor ? 'supervisor' : 'manager';
                 </select>
             </div>
 
-            <div class="col-md-3 text-end">
+            <div class="col-md-2 text-end">
                 <button type="button" id="btnSearchCandidates" class="btn btn-primary btn-sm rounded-3 w-100 fw-bold succession-analyze-btn">
-                    <i class="fas fa-search me-1"></i> Analyze Candidates
+                    <i class="fas fa-search me-1"></i> Analyze
                 </button>
             </div>
         </form>
@@ -330,10 +350,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const deptSelect     = document.getElementById('filterDept');
     const rankSelect     = document.getElementById('filterRankLevel');
     const positionSelect = document.getElementById('filterPosition');
-    const basisSelect    = document.getElementById('filterBasis');
-    const minYearsSelect = document.getElementById('filterMinYears');
-    const minScoreSelect = document.getElementById('filterMinScore');
-    const limitSelect    = document.getElementById('filterLimit');
+    const basisSelect      = document.getElementById('filterBasis');
+    const credentialSelect = document.getElementById('filterCredential');
+    const sortSelect       = document.getElementById('filterSort');
+    const minYearsSelect   = document.getElementById('filterMinYears');
+    const minScoreSelect   = document.getElementById('filterMinScore');
+    const limitSelect      = document.getElementById('filterLimit');
     const searchInput    = document.getElementById('filterSearch');
     const branchContainer = document.getElementById('branchFilterContainer');
     const deptContainer   = document.getElementById('deptFilterContainer');
@@ -391,6 +413,8 @@ document.addEventListener('DOMContentLoaded', function() {
             position: positionSelect.value,
             eligibility: eligibility,
             eval_scope: evalScope,
+            credential_filter: credentialSelect.value,
+            sort: sortSelect.value,
             min_years: minYearsSelect.value,
             min_score: minScoreSelect.value,
             limit: limitSelect.value,
@@ -437,6 +461,18 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     const candidateUrl = `${portalBase}/succession-candidate.php?employee_id=${c.employee_id}`;
                     const avatarHtml = getAvatarHtml(c, 34);
+                    const cred = c.credentials || {};
+                    const extraPts = Number(c.extra_points || 0);
+                    const credChips = [];
+                    if (Number(cred.license_count || 0) > 0) credChips.push(`${cred.license_count} License${cred.license_count > 1 ? 's' : ''}`);
+                    if (Number(cred.award_count || 0) > 0) credChips.push(`${cred.award_count} Award${cred.award_count > 1 ? 's' : ''}`);
+                    if (Number(cred.training_hours || 0) > 0) credChips.push(`${cred.training_hours}h Train`);
+                    if (cred.has_grad) credChips.push(`Grad Studies`);
+                    else if (cred.has_college) credChips.push(`College`);
+                    const credHint = credChips.length ? credChips.join(' · ') : 'No extra credentials recorded';
+                    const extraBadge = extraPts > 0
+                        ? `<span class="badge bg-success-subtle text-success border border-success-subtle ms-1" style="font-size:.66rem;" title="${escapeHtml(credHint)}">+${extraPts} extra</span>`
+                        : `<span class="badge bg-light text-muted border ms-1" style="font-size:.66rem;" title="Optional — does not affect evaluation">+0 extra</span>`;
 
                     html += `
                         <tr class="candidate-row" data-href="${candidateUrl}" style="cursor:pointer;">
@@ -453,11 +489,13 @@ document.addEventListener('DOMContentLoaded', function() {
                             <td>
                                 <div class="small fw-bold text-dark">${escapeHtml(c.job_title || 'N/A')} <span class="text-muted fw-normal">(${escapeHtml(c.rank_name || 'R&F')})</span></div>
                                 <div class="succession-subtext">${escapeHtml(c.department_name || 'N/A')} &middot; <span class="text-success fw-semibold">Next: ${escapeHtml(c.next_role_hint || 'Next Role')}</span></div>
+                                ${credChips.length ? `<div class="text-muted mt-1" style="font-size:.68rem;"><i class="fas fa-award text-warning me-1"></i>${escapeHtml(credChips.join(' · '))}</div>` : ''}
                             </td>
                             <td class="text-center small">${c.years_of_service} yrs</td>
                             <td class="text-center">
                                 <span class="succession-score-pill">${Number(c.avg_score).toFixed(2)}</span>
-                                <div class="text-muted" style="font-size:0.68rem;">(${c.eval_count} eval${c.eval_count > 1 ? 's' : ''})</div>
+                                <div class="mt-1">${extraBadge}</div>
+                                <div class="text-muted" style="font-size:0.66rem;">(${c.eval_count} eval${c.eval_count > 1 ? 's' : ''})</div>
                             </td>
                             <td class="text-center">${trendIcon}</td>
                             <td>
@@ -543,22 +581,67 @@ document.addEventListener('DOMContentLoaded', function() {
                     ? ev.trainings.slice(0, 4).map(t => `<div class="small mb-1">&bull; ${escapeHtml(t.training_title || '')} <span class="text-muted">(${t.no_of_hours ? t.no_of_hours + ' hrs' : 'N/A'})</span></div>`).join('')
                     : '<div class="text-muted small">No trainings recorded.</div>';
 
+                const licHtml = (ev.eligibilities || []).length
+                    ? ev.eligibilities.map(el => `<div class="small mb-1">&bull; <strong>${escapeHtml(el.license_title || '')}</strong>${el.license_number ? ` <span class="text-muted">(${escapeHtml(el.license_number)})</span>` : ''}</div>`).join('')
+                    : '<div class="text-muted small">No licenses or eligibilities recorded.</div>';
+
+                const recItems = [
+                    ...(ev.recognitions || []).map(r => r.recognition_title),
+                    ...(ev.education || []).filter(ed => ed.honors_received && ed.honors_received.trim()).map(ed => `${ed.honors_received} (${ed.school_name || ed.education_level || ''})`)
+                ];
+                const recHtml = recItems.length
+                    ? recItems.slice(0, 5).map(title => `<div class="small mb-1">&bull; ${escapeHtml(title)}</div>`).join('')
+                    : '<div class="text-muted small">No awards or recognitions recorded.</div>';
+
+                const skillsHtml = (ev.skills || []).length
+                    ? ev.skills.map(s => `<span class="badge bg-light text-dark border me-1 mb-1">${escapeHtml(s.skill_name)}</span>`).join('')
+                    : '<span class="text-muted small">No skills recorded.</span>';
+
+                const membersHtml = (ev.memberships || []).length
+                    ? ev.memberships.map(m => `<span class="badge bg-success-subtle text-success border border-success-subtle me-1 mb-1">${escapeHtml(m.organization_name)}</span>`).join('')
+                    : '<span class="text-muted small">No memberships recorded.</span>';
+
+                const bonus = ev.credential_bonus || {};
+                const bd = bonus.breakdown || {};
+                const extraPts = Number(bonus.extra_points || 0);
                 const roleMonths = ev.current_position && ev.current_position.months !== null ? `${ev.current_position.months} mos in current role` : 'Tenure recorded';
 
                 body.innerHTML = `
-                    <div class="mb-3 p-3 rounded-3 bg-light border d-flex justify-content-between flex-wrap gap-2">
+                    <div class="mb-3 p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <div>
                             <div class="small text-muted">Current Position</div>
                             <div class="fw-bold">${escapeHtml(ev.current_position ? ev.current_position.title : '')}</div>
+                            <div class="small text-muted">${escapeHtml(roleMonths)}</div>
                         </div>
                         <div class="text-end">
-                            <div class="small text-muted">Role Tenure</div>
-                            <div class="fw-semibold">${escapeHtml(roleMonths)}</div>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                                Extra Credential Points: +${extraPts} / ${bonus.max_extra_points || 20}
+                            </span>
+                            <div class="text-muted mt-1" style="font-size:.68rem;">Optional bonus only &mdash; does not affect official evaluation score.</div>
                         </div>
+                    </div>
+                    <div class="mb-3 p-2 px-3 rounded-3 border bg-white d-flex flex-wrap gap-3 small">
+                        <span><strong>Licenses:</strong> +${bd.licenses || 0}</span>
+                        <span><strong>Education:</strong> +${bd.education || 0}</span>
+                        <span><strong>Awards/Honors:</strong> +${bd.achievements || 0}</span>
+                        <span><strong>Trainings:</strong> +${bd.trainings || 0}</span>
+                        <span><strong>Skills/Civic:</strong> +${bd.involvement || 0}</span>
                     </div>
                     <h6 class="fw-bold small text-uppercase text-muted mb-2">Recent Approved Evaluations</h6>
                     <div class="mb-3">${evalHtml}</div>
                     <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 border h-100">
+                                <h6 class="fw-bold small text-uppercase text-muted mb-2">Licenses &amp; Eligibilities</h6>
+                                ${licHtml}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 border h-100">
+                                <h6 class="fw-bold small text-uppercase text-muted mb-2">Awards &amp; Recognitions</h6>
+                                ${recHtml}
+                            </div>
+                        </div>
                         <div class="col-md-6">
                             <div class="p-3 rounded-3 border h-100">
                                 <h6 class="fw-bold small text-uppercase text-muted mb-2">Education</h6>
@@ -569,6 +652,18 @@ document.addEventListener('DOMContentLoaded', function() {
                             <div class="p-3 rounded-3 border h-100">
                                 <h6 class="fw-bold small text-uppercase text-muted mb-2">Recent Trainings</h6>
                                 ${trnHtml}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 border h-100">
+                                <h6 class="fw-bold small text-uppercase text-muted mb-2">Skills</h6>
+                                ${skillsHtml}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 border h-100">
+                                <h6 class="fw-bold small text-uppercase text-muted mb-2">Memberships</h6>
+                                ${membersHtml}
                             </div>
                         </div>
                     </div>`;
@@ -596,7 +691,7 @@ document.addEventListener('DOMContentLoaded', function() {
         updateScopeVisibility();
         loadCandidates();
     });
-    [branchSelect, deptSelect, rankSelect, positionSelect, basisSelect, minYearsSelect, minScoreSelect, limitSelect].forEach(el => {
+    [branchSelect, deptSelect, rankSelect, positionSelect, basisSelect, credentialSelect, sortSelect, minYearsSelect, minScoreSelect, limitSelect].forEach(el => {
         if (el) el.addEventListener('change', loadCandidates);
     });
 

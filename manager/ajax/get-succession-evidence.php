@@ -2,6 +2,7 @@
 require_once '../../includes/session-check.php';
 checkRole(['HR Manager', 'HR Supervisor', 'Employee', 'President and CEO']);
 require_once '../../includes/succession-endorsements.php';
+require_once '../../includes/succession-scoring.php';
 
 header('Content-Type: application/json; charset=utf-8');
 $employeeId = (int)($_GET['employee_id'] ?? 0);
@@ -52,6 +53,23 @@ $evaluations = successionEvidenceRows($conn, "SELECT evaluation_type,evaluation_
 $education = successionEvidenceRows($conn, 'SELECT education_level,school_name,degree_course,year_graduated,honors_received FROM employee_education WHERE employee_id=? ORDER BY education_id DESC', $employeeId);
 $trainings = successionEvidenceRows($conn, 'SELECT training_title,training_type,date_from,date_to,no_of_hours,conducted_by FROM employee_trainings WHERE employee_id=? ORDER BY date_from DESC,training_id DESC', $employeeId);
 $voluntary = successionEvidenceRows($conn, 'SELECT organization_name,position_nature,date_from,date_to,no_of_hours FROM employee_voluntary_work WHERE employee_id=? ORDER BY date_from DESC,voluntary_id DESC', $employeeId);
+$eligibilities = successionEvidenceRows($conn, 'SELECT license_title,license_number,date_of_exam,place_of_exam,date_from,date_to FROM employee_eligibility WHERE employee_id=? ORDER BY eligibility_id DESC', $employeeId);
+$recognitions = successionEvidenceRows($conn, 'SELECT recognition_title FROM employee_recognitions WHERE employee_id=? ORDER BY recognition_id DESC', $employeeId);
+$skills = successionEvidenceRows($conn, 'SELECT skill_name FROM employee_skills WHERE employee_id=? ORDER BY skill_id DESC', $employeeId);
+$memberships = successionEvidenceRows($conn, 'SELECT organization_name FROM employee_memberships WHERE employee_id=? ORDER BY membership_id DESC', $employeeId);
+$disclosures = successionEvidenceRows($conn, 'SELECT has_admin_offense,has_criminal_charge,has_criminal_conviction,has_been_separated FROM employee_disclosures WHERE employee_id=? LIMIT 1', $employeeId);
+$cleanRecord = null;
+if (!empty($disclosures[0])) {
+    $d0 = $disclosures[0];
+    $cleanRecord = !(
+        !empty($d0['has_admin_offense']) ||
+        !empty($d0['has_criminal_charge']) ||
+        !empty($d0['has_criminal_conviction']) ||
+        !empty($d0['has_been_separated'])
+    );
+}
+$bonusMap = successionComputeCredentialBonus($conn, [$employeeId]);
+$credentialBonus = $bonusMap[$employeeId] ?? null;
 $work = successionEvidenceRows($conn, 'SELECT job_title,company_name,date_from,date_to,appointment_status FROM employee_work_experience WHERE employee_id=? ORDER BY date_from DESC,work_id DESC', $employeeId);
 foreach ($work as &$job) $job['months'] = successionEvidenceMonths($job['date_from'], $job['date_to'] ?: date('Y-m-d'));
 unset($job);
@@ -92,5 +110,11 @@ echo json_encode([
     'education' => $education,
     'trainings' => $trainings,
     'voluntary_work' => $voluntary,
+    'eligibilities' => $eligibilities,
+    'recognitions' => $recognitions,
+    'skills' => $skills,
+    'memberships' => $memberships,
+    'clean_record' => $cleanRecord,
+    'credential_bonus' => $credentialBonus,
     'work_experience' => $work,
 ]);

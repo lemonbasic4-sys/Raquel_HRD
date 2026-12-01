@@ -4,6 +4,7 @@ checkRole(['HR Manager', 'HR Supervisor', 'Employee', 'President and CEO']);
 require_once '../../config/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/succession-endorsements.php';
+require_once '../../includes/succession-scoring.php';
 
 header('Content-Type: application/json');
 
@@ -15,6 +16,8 @@ $scope        = trim($_GET['scope'] ?? 'company'); // company | branch | departm
 $rank_level   = trim($_GET['rank_level'] ?? 'all'); // all | 5 | 4 | 3 | 2
 $eligibility  = trim($_GET['eligibility'] ?? 'regular'); // regular | all
 $eval_scope   = trim($_GET['eval_scope'] ?? 'annual'); // annual | all
+$credential_filter = trim($_GET['credential_filter'] ?? 'all'); // all | license | awards | grad
+$sort_by      = trim($_GET['sort'] ?? 'eval_avg'); // eval_avg | readiness | extra_points | tenure
 $search_q     = trim($_GET['q'] ?? '');
 $min_years    = max(0, (int) ($_GET['min_years'] ?? 0));
 $min_score    = max(0.0, min(4.0, (float) ($_GET['min_score'] ?? 0)));
@@ -84,6 +87,13 @@ if ($isSingleLookup) {
         $params[]     = $like;
         $types       .= 'ssss';
     }
+    if ($credential_filter === 'license') {
+        $scope_where .= " AND EXISTS (SELECT 1 FROM employee_eligibility el WHERE el.employee_id = e.employee_id)";
+    } elseif ($credential_filter === 'awards') {
+        $scope_where .= " AND (EXISTS (SELECT 1 FROM employee_recognitions er WHERE er.employee_id = e.employee_id) OR EXISTS (SELECT 1 FROM employee_education ed WHERE ed.employee_id = e.employee_id AND TRIM(COALESCE(ed.honors_received, '')) <> ''))";
+    } elseif ($credential_filter === 'grad') {
+        $scope_where .= " AND EXISTS (SELECT 1 FROM employee_education ed WHERE ed.employee_id = e.employee_id AND LOWER(ed.education_level) LIKE '%graduate%')";
+    }
 }
 
 $eval_type_sql = (!$isSingleLookup && $eval_scope === 'annual')
@@ -136,6 +146,9 @@ $base_from = "
       {$exclude_admins}
 ";
 
+$usePhpSort = !$isSingleLookup && in_array($sort_by, ['readiness', 'extra_points', 'tenure'], true);
+$sqlLimit   = $usePhpSort ? '' : $limit_sql;
+
 $sql = "
     SELECT SQL_CALC_FOUND_ROWS
         e.employee_id,
@@ -185,7 +198,7 @@ $sql = "
     GROUP BY e.employee_id
     {$having_sql}
     ORDER BY avg_score DESC, years_of_service DESC, e.last_name ASC
-    {$limit_sql}
+    {$sqlLimit}
 ";
 
 $stmt = $conn->prepare($sql);
@@ -198,29 +211,29 @@ $totalMatched = (int) ($conn->query('SELECT FOUND_ROWS() AS total')->fetch_assoc
 $rows         = $result->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
 
+$empIds = array_values(array_unique(array_map(static fn($r) => (int) $r['employee_id'], $rows)));
+$credentialBonusMap = successionComputeCredentialBonus($conn, $empIds);
+
 // Lookup latest endorsement status per candidate
 $endorsementByEmp = [];
-if (!empty($rows) && successionEndorsementTableReady($conn)) {
-    $empIds = array_values(array_unique(array_map(static fn($r) => (int) $r['employee_id'], $rows)));
-    if (!empty($empIds)) {
-        $idList = implode(',', $empIds);
-        $eRes = $conn->query("SELECT se.employee_id, se.endorsement_id, se.status, j.job_title AS target_title
-            FROM succession_endorsements se
-            JOIN job_titles j ON j.job_title_id = se.target_job_title_id
-            WHERE se.employee_id IN ({$idList})
-              AND se.endorsement_id = (
-                  SELECT MAX(se2.endorsement_id)
-                  FROM succession_endorsements se2
-                  WHERE se2.employee_id = se.employee_id
-              )");
-        if ($eRes) {
-            while ($er = $eRes->fetch_assoc()) {
-                $endorsementByEmp[(int) $er['employee_id']] = [
-                    'endorsement_id' => (int) $er['endorsement_id'],
-                    'status'         => $er['status'],
-                    'target_title'   => $er['target_title'],
-                ];
-            }
+if (!empty($empIds) && successionEndorsementTableReady($conn)) {
+    $idList = implode(',', $empIds);
+    $eRes = $conn->query("SELECT se.employee_id, se.endorsement_id, se.status, j.job_title AS target_title
+        FROM succession_endorsements se
+        JOIN job_titles j ON j.job_title_id = se.target_job_title_id
+        WHERE se.employee_id IN ({$idList})
+          AND se.endorsement_id = (
+              SELECT MAX(se2.endorsement_id)
+              FROM succession_endorsements se2
+              WHERE se2.employee_id = se.employee_id
+          )");
+    if ($eRes) {
+        while ($er = $eRes->fetch_assoc()) {
+            $endorsementByEmp[(int) $er['employee_id']] = [
+                'endorsement_id' => (int) $er['endorsement_id'],
+                'status'         => $er['status'],
+                'target_title'   => $er['target_title'],
+            ];
         }
     }
 }
@@ -267,6 +280,16 @@ foreach ($rows as $row) {
         $nextPath = $nextLevelLabelMap[$levelOrder] ?? 'Next Leadership Role';
     }
 
+    $bonus = $credentialBonusMap[$eid] ?? [
+        'extra_points' => 0, 'max_extra_points' => 20, 'license_count' => 0,
+        'award_count' => 0, 'training_count' => 0, 'training_hours' => 0.0,
+        'has_college' => false, 'has_grad' => false, 'skill_count' => 0,
+        'membership_count' => 0, 'voluntary_count' => 0,
+        'breakdown' => ['licenses' => 0, 'education' => 0, 'achievements' => 0, 'trainings' => 0, 'involvement' => 0],
+    ];
+    $basePerfPts    = round(($avg / 4.0) * 80.0, 1);
+    $readinessScore = round($basePerfPts + (float) $bonus['extra_points'], 1);
+
     $candidates[] = [
         'employee_id'       => $eid,
         'employee_code'     => $row['employee_code'],
@@ -285,6 +308,10 @@ foreach ($rows as $row) {
         'years_of_service'  => (int) $row['years_of_service'],
         'eval_count'        => (int) $row['eval_count'],
         'avg_score'         => $avg,
+        'base_perf_points'  => $basePerfPts,
+        'extra_points'      => (int) $bonus['extra_points'],
+        'readiness_score'   => $readinessScore,
+        'credentials'       => $bonus,
         'score_stddev'      => (float) ($row['score_stddev'] ?? 0),
         'performance_level' => $level,
         'badge'             => $badge,
@@ -292,6 +319,28 @@ foreach ($rows as $row) {
         'latest_score'      => $latest,
         'endorsement'       => $endorsementByEmp[$eid] ?? null,
     ];
+}
+
+if ($usePhpSort && count($candidates) > 1) {
+    usort($candidates, static function (array $a, array $b) use ($sort_by): int {
+        if ($sort_by === 'readiness') {
+            return ($b['readiness_score'] <=> $a['readiness_score']) ?: ($b['avg_score'] <=> $a['avg_score']) ?: ($b['years_of_service'] <=> $a['years_of_service']);
+        }
+        if ($sort_by === 'extra_points') {
+            return ($b['extra_points'] <=> $a['extra_points']) ?: ($b['avg_score'] <=> $a['avg_score']);
+        }
+        if ($sort_by === 'tenure') {
+            return ($b['years_of_service'] <=> $a['years_of_service']) ?: ($b['avg_score'] <=> $a['avg_score']);
+        }
+        return ($b['avg_score'] <=> $a['avg_score']);
+    });
+    if ($limit_param !== 'all') {
+        $limit_num = (int) $limit_param;
+        if (!in_array($limit_num, [10, 25, 50], true)) {
+            $limit_num = 10;
+        }
+        $candidates = array_slice($candidates, 0, $limit_num);
+    }
 }
 
 echo json_encode([

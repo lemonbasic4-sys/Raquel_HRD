@@ -211,7 +211,26 @@ document.addEventListener('DOMContentLoaded', function() {
                 const education = data.education.length
                     ? data.education.map(row => evidenceItem(row.degree_course || row.education_level, `${row.school_name || 'School not recorded'}${row.year_graduated ? ' · ' + row.year_graduated : ''}`)).join('')
                     : '<div class="small text-muted">No educational background recorded.</div>';
-                const honors = data.education.filter(row => row.honors_received && row.honors_received.trim()).map(row => evidenceItem(row.honors_received, row.school_name || row.education_level)).join('') || '<div class="small text-muted">No honors or distinctions recorded.</div>';
+                const honors = [
+                    ...(data.recognitions || []).map(row => evidenceItem(row.recognition_title, 'Recognition / Award')),
+                    ...data.education.filter(row => row.honors_received && row.honors_received.trim()).map(row => evidenceItem(row.honors_received, row.school_name || row.education_level))
+                ].join('') || '<div class="small text-muted">No honors, awards, or distinctions recorded.</div>';
+                const eligibilities = (data.eligibilities || []).length
+                    ? data.eligibilities.map(row => evidenceItem(row.license_title || 'Eligibility / License', `${row.license_number ? 'No. ' + row.license_number : 'No license number'}${row.date_of_exam ? ' · Exam ' + row.date_of_exam : ''}${row.place_of_exam ? ' · ' + row.place_of_exam : ''}`)).join('')
+                    : '<div class="small text-muted">No licenses or eligibilities recorded.</div>';
+                const skillsHtml = (data.skills || []).length
+                    ? data.skills.map(row => `<span class="badge bg-light text-dark border me-1 mb-1">${escapeHtml(row.skill_name)}</span>`).join('')
+                    : '<div class="small text-muted">No special skills recorded.</div>';
+                const membershipsHtml = (data.memberships || []).length
+                    ? data.memberships.map(row => evidenceItem(row.organization_name, 'Professional / Association Membership')).join('')
+                    : '<div class="small text-muted">No professional memberships recorded.</div>';
+                const bonus = data.credential_bonus || {};
+                const bd = bonus.breakdown || {};
+                const extraPts = Number(bonus.extra_points || 0);
+                const maxExtra = Number(bonus.max_extra_points || 20);
+                const cleanBadge = data.clean_record === true
+                    ? '<span class="badge bg-success-subtle text-success border border-success-subtle ms-1"><i class="fas fa-shield-check me-1"></i>Clean Compliance Record</span>'
+                    : (data.clean_record === false ? '<span class="badge bg-warning-subtle text-dark border border-warning-subtle ms-1"><i class="fas fa-info-circle me-1"></i>Disclosure Recorded</span>' : '');
                 const trainings = data.trainings.length
                     ? data.trainings.map(row => evidenceItem(row.training_title, `${row.date_from || 'Date not recorded'}${row.conducted_by ? ' · ' + row.conducted_by : ''}${row.no_of_hours ? ' · ' + row.no_of_hours + ' hours' : ''}`)).join('')
                     : '<div class="small text-muted">No training programs recorded.</div>';
@@ -238,9 +257,17 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <strong class="small">Average approved score</strong><div class="small text-muted">out of 4.00 · ${data.evaluations.length} recent shown</div>
                             </div>
                             <div class="succession-evidence-card">
-                                <h6 class="small mb-2"><i class="fas fa-clipboard-check me-2"></i>Performance Interpretation</h6>
-                                <div class="small mb-2"><strong>${escapeHtml(candidate.performance_level || 'Not classified')}</strong> <span class="badge bg-light text-success border ms-1">${trendLabel} trend</span></div>
-                                <p class="small text-muted mb-0">This score reflects approved evaluations. Review the employee's position history and credentials before making an endorsement.</p>
+                                <h6 class="small mb-2"><i class="fas fa-clipboard-check me-2"></i>Performance &amp; Optional Credential Extra Points</h6>
+                                <div class="small mb-2">
+                                    <strong>${escapeHtml(candidate.performance_level || 'Not classified')}</strong>
+                                    <span class="badge bg-light text-success border ms-1">${trendLabel} trend</span>
+                                    ${cleanBadge}
+                                </div>
+                                <p class="small text-muted mb-2">Official evaluation average (${candidate.avg_score.toFixed(2)} / 4.00) remains unaffected. Recorded licenses, education, trainings, and achievements contribute optional extra succession points only.</p>
+                                <div class="p-2 px-3 rounded-3 bg-light border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <span class="small fw-bold text-success">Extra Credential Points: +${extraPts} / ${maxExtra}</span>
+                                    <span class="small text-muted">Licenses +${bd.licenses || 0} &middot; Education +${bd.education || 0} &middot; Awards +${bd.achievements || 0} &middot; Trainings +${bd.trainings || 0} &middot; Skills/Civic +${bd.involvement || 0}</span>
+                                </div>
                             </div>
                         </div>
                     </section>
@@ -255,9 +282,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     </section>
                     <section class="succession-tab-panel" role="tabpanel" id="succession-panel-credentials" data-succession-panel="credentials" aria-labelledby="succession-tab-credentials" hidden>
                         <div class="succession-evidence-grid">
+                            ${evidenceCard('fa-id-card', 'Licenses &amp; Eligibilities', eligibilities)}
+                            ${evidenceCard('fa-award', 'Recognitions, Honors &amp; Awards', honors)}
                             ${evidenceCard('fa-graduation-cap', 'Educational Background', education)}
-                            ${evidenceCard('fa-award', 'Honors / Awards / Distinctions', honors)}
                             ${evidenceCard('fa-chalkboard-teacher', 'Training Programs Attended', trainings)}
+                            ${evidenceCard('fa-tools', 'Special Skills &amp; Competencies', skillsHtml)}
+                            ${evidenceCard('fa-users', 'Professional Memberships', membershipsHtml)}
                             ${evidenceCard('fa-hands-helping', 'Voluntary Work / Civic Involvement', voluntary)}
                         </div>
                     </section>
