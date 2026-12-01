@@ -161,6 +161,8 @@ $kb_q = $conn->prepare("
 $kb_q->execute();
 $kra_beh_data = $kb_q->get_result()->fetch_all(MYSQLI_ASSOC);
 $kb_q->close();
+$department_filter_options = array_column($kra_beh_data, 'department_name');
+natcasesort($department_filter_options);
 
 /* ── [NEW] Evaluation Lifecycle Status ──────────────────────────────────── */
 $status_dist = [];
@@ -1101,6 +1103,26 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                         <?php if (empty($kra_beh_data)): ?>
                         <div class="empty-state"><i class="fas fa-sitemap" style="color:#ddd;"></i><div>No department data yet.</div></div>
                         <?php else: ?>
+                        <div class="row g-2 mb-3" aria-label="Compare departments">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small fw-semibold mb-1" for="compareDepartmentA">Department 1</label>
+                                <select class="form-select form-select-sm" id="compareDepartmentA">
+                                    <option value="">All departments</option>
+                                    <?php foreach ($department_filter_options as $department_name): ?>
+                                        <option value="<?php echo e($department_name); ?>"><?php echo e($department_name); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small fw-semibold mb-1" for="compareDepartmentB">Department 2</label>
+                                <select class="form-select form-select-sm" id="compareDepartmentB">
+                                    <option value="">All departments</option>
+                                    <?php foreach ($department_filter_options as $department_name): ?>
+                                        <option value="<?php echo e($department_name); ?>"><?php echo e($department_name); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
                         <div class="chart-wrap" style="height:350px;">
                             <canvas id="kraBehChart"></canvas>
                         </div>
@@ -1841,14 +1863,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     /* ── [NEW] 3. Department KRA vs. Behavior Breakdown Chart ── */
     <?php if (!empty($kra_beh_data)): ?>
-    new Chart(document.getElementById('kraBehChart'), {
+    const departmentScores = <?php echo json_encode($kra_beh_data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+    const departmentChart = new Chart(document.getElementById('kraBehChart'), {
         type: 'bar',
         data: {
-            labels: <?php echo json_encode(array_column($kra_beh_data, 'department_name')); ?>,
+            labels: departmentScores.map(row => row.department_name),
             datasets: [
                 {
                     label: 'KRA (Technical)',
-                    data: <?php echo json_encode(array_map('floatval', array_column($kra_beh_data, 'avg_kra'))); ?>,
+                    data: departmentScores.map(row => Number(row.avg_kra)),
                     backgroundColor: 'rgba(41, 67, 6, 0.85)',
                     borderColor: '#294306',
                     borderWidth: 1,
@@ -1856,7 +1879,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 },
                 {
                     label: 'Behavior (Competencies)',
-                    data: <?php echo json_encode(array_map('floatval', array_column($kra_beh_data, 'avg_behavior'))); ?>,
+                    data: departmentScores.map(row => Number(row.avg_behavior)),
                     backgroundColor: 'rgba(189, 148, 20, 0.85)',
                     borderColor: '#BD9414',
                     borderWidth: 1,
@@ -1877,6 +1900,20 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
     });
+    const departmentA = document.getElementById('compareDepartmentA');
+    const departmentB = document.getElementById('compareDepartmentB');
+    function updateDepartmentComparison() {
+        const selected = [departmentA.value, departmentB.value].filter(Boolean);
+        const rows = selected.length
+            ? departmentScores.filter(row => selected.includes(row.department_name))
+            : departmentScores;
+        departmentChart.data.labels = rows.map(row => row.department_name);
+        departmentChart.data.datasets[0].data = rows.map(row => Number(row.avg_kra));
+        departmentChart.data.datasets[1].data = rows.map(row => Number(row.avg_behavior));
+        departmentChart.update();
+    }
+    departmentA.addEventListener('change', updateDepartmentComparison);
+    departmentB.addEventListener('change', updateDepartmentComparison);
     <?php endif; ?>
 
     /* ── [NEW] 4. Evaluation Lifecycle Progress Doughnut Chart ── */
