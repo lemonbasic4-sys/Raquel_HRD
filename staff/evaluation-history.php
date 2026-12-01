@@ -12,7 +12,8 @@ $show_progressive_notice = hasOpenProgressiveEvaluationCohort($conn);
 require_once '../includes/header.php';
 
 // Fetch evaluation history
-$history = $conn->query("
+$selectedEmployeeId = ctype_digit((string)($_GET['employee_id'] ?? '')) ? (int)$_GET['employee_id'] : 0;
+$historyStatement = $conn->prepare("
     SELECT ev.*, CONCAT(e.first_name, ' ', e.last_name) as employee_name, e.job_title, e.rank_category_id, e.profile_picture, d.department_name,
            u.full_name as submitted_by_name, u2.full_name as endorsed_by_name, u3.full_name as approved_by_name, et.template_name, et.form_code,
            ep.package_id, ep.status AS package_status,
@@ -28,8 +29,12 @@ $history = $conn->query("
     LEFT JOIN evaluation_packages ep ON ep.package_id = pm.package_id
     WHERE ev.status IN ('Approved', 'Rejected', 'Returned')
       AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
+      AND (? = 0 OR ev.employee_id = ?)
     ORDER BY ev.updated_at DESC
 ");
+$historyStatement->bind_param('ii', $selectedEmployeeId, $selectedEmployeeId);
+$historyStatement->execute();
+$history = $historyStatement->get_result();
 
 $total_c = 0;
 $approved_c = 0;

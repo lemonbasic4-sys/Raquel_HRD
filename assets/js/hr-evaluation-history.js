@@ -9,7 +9,7 @@
     function navigate(changes, reset = false) {
         const url = new URL(location.href);
         url.search = '';
-        const filters = reset ? {category: state.filters.category} : {...state.filters};
+        const filters = reset ? {category: state.filters.category, employee_id: state.filters.employee_id} : {...state.filters};
         Object.assign(filters, changes);
         for (const [key, value] of Object.entries(filters)) {
             if (value && value !== 'All') url.searchParams.set(key, value);

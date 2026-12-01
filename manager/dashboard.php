@@ -6,7 +6,6 @@ require_once '../includes/employee-performance-analysis.php';
 ensureAnnualEvaluationSchema($conn);
 $dashboardStatus = performanceReportStatusSql();
 $dashboardFinal = finalizedPerformanceSql('ev');
-$dashboardDate = performanceReportDateSql();
 require_once '../includes/header.php';
 
 // Keep dashboard performance analytics separate from the probationary Initial/Final pathway.
@@ -80,17 +79,6 @@ $top_performers = $conn->query("
     ORDER BY ev.total_score DESC, ev.submitted_date DESC
     LIMIT 5
 ");
-
-// 4. Monthly Trends (last 6 months)
-$monthly_data = [];
-for ($i = 5; $i >= 0; $i--) {
-    $month_label = date('M Y', strtotime("-$i months"));
-    $month_num = date('n', strtotime("-$i months"));
-    $year_num = date('Y', strtotime("-$i months"));
-    $avg_q = $conn->query("SELECT AVG(total_score) as avg_score FROM evaluations ev WHERE $dashboardStatus AND $dashboardFinal AND $dashboard_regular_eval_filter AND MONTH($dashboardDate) = $month_num AND YEAR($dashboardDate) = $year_num");
-    $avg_val = round($avg_q->fetch_assoc()['avg_score'] ?? 0, 1);
-    $monthly_data[] = ['label' => $month_label, 'value' => $avg_val];
-}
 
 // 5. Branch Comparison
 $branch_comp_data = [];
@@ -608,20 +596,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
 
 <!-- COMPREHENSIVE GRAPHS ROW -->
 <div class="row g-4 mb-4">
-    <div class="col-12 col-xxl-7">
-        <div class="chart-card h-100">
-            <div class="cc-header d-flex justify-content-between align-items-center">
-                <h5><i class="fas fa-chart-line me-2 text-primary"></i>Performance Trends <small class="text-muted fw-normal">· Regular evaluations</small></h5>
-                <span class="badge bg-light text-dark fw-normal" style="font-size: 0.7rem;">Average Score (Last 6 Months)</span>
-            </div>
-            <div class="cc-body">
-                <div class="dashboard-chart-wrap" style="height: 300px;">
-                    <canvas id="trendLineChart"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-12 col-xxl-5">
+    <div class="col-12">
         <div class="chart-card h-100">
             <div class="cc-header">
                 <h5><i class="fas fa-chart-bar me-2 text-info"></i>Branch Comparison <small class="text-muted fw-normal">· Regular evaluations</small></h5>
@@ -824,54 +799,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
                     animateScale: true,
                     duration: 1500,
                     easing: 'easeInOutQuart'
-                }
-            }
-        });
-
-        // 3. Performance Trends (Line Chart)
-        new Chart(document.getElementById('trendLineChart'), {
-            type: 'line',
-            data: {
-                labels: <?php echo json_encode(array_column($monthly_data, 'label')); ?>,
-                datasets: [{
-                    label: 'Average Performance Score',
-                    data: <?php echo json_encode(array_column($monthly_data, 'value')); ?>,
-                    borderColor: '#294306',
-                    backgroundColor: 'rgba(41, 67, 6, 0.1)',
-                    borderWidth: 3,
-                    tension: 0.4,
-                    fill: true,
-                    pointBackgroundColor: '#fff',
-                    pointBorderColor: '#294306',
-                    pointBorderWidth: 2,
-                    pointRadius: 5,
-                    pointHoverRadius: 7
-                }]
-            },
-            options: {
-                ...commonOptions,
-                plugins: {
-                    ...commonOptions.plugins,
-                    legend: { display: false }
-                },
-                scales: {
-                    y: { 
-                        beginAtZero: false, 
-                        min: 1.0, max: 4.0, 
-                        grid: { display: true, drawBorder: false, color: '#f0f0f0' },
-                        ticks: { 
-                            stepSize: 1.0,
-                            callback: value => value.toFixed(1)
-                        }
-                    },
-                    x: { grid: { display: false } }
-                },
-                animation: {
-                    duration: 2000,
-                    easing: 'easeInOutQuart',
-                    onComplete: function() {
-                        // Optional callback when animation completes
-                    }
                 }
             }
         });

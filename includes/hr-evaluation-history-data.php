@@ -21,7 +21,8 @@ function hrHistorySql(string $role): array
             OR (ep.package_id IS NULL AND ev.status IN ('Approved','Imported','Rejected','Returned')))
             AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role='Admin' AND employee_id IS NOT NULL)"
         : "ev.status IN ('Approved','Imported','Rejected','Returned')";
-    $where .= ' AND COALESCE(ev.is_historical,0)=0';
+    // Presentation evaluations use the full approval workflow, even when dated in the past.
+    $where .= " AND (COALESCE(ev.is_historical,0)=0 OR ev.record_source='Presentation Seed')";
     $type = 'COALESCE(ep.evaluation_type,et.evaluation_type,ev.evaluation_type)';
     $category = "CASE WHEN $type IN ('Initial','Final') THEN 'probationary' ELSE 'regular' END";
     $status = $role === 'HR Manager'
@@ -73,13 +74,17 @@ function hrHistoryPage($conn, string $role, array $input): array
     $statuses = ['All', 'Approved', 'Imported', 'Rejected', 'Returned'];
     $status = in_array($input['status'] ?? '', $statuses, true) ? $input['status'] : 'All';
     $filters = ['category'=>$category, 'status'=>$status];
+    $filters['employee_id'] = ctype_digit((string)($input['employee_id'] ?? '')) && (int)$input['employee_id'] > 0
+        ? (int)$input['employee_id'] : 0;
     foreach (['branch', 'department', 'template', 'evaluation_type', 'q'] as $key) {
         $filters[$key] = is_string($input[$key] ?? null) ? mb_substr(trim($input[$key]), 0, 200) : ($key === 'q' ? '' : 'All');
     }
     $counts = ['probationary'=>0, 'regular'=>0];
     $totals = array_fill_keys($statuses, 0);
     $statusCounts = array_fill_keys($statuses, 0);
-    foreach (hrHistoryRows($conn, "SELECT {$s['category']} AS category,{$s['status']} AS status,COUNT(*) AS n" . $s['from'] . " WHERE {$s['where']} GROUP BY category,status") as $row) {
+    $employeeWhere = $filters['employee_id'] ? ' AND ev.employee_id=?' : '';
+    $employeeParams = $filters['employee_id'] ? [$filters['employee_id']] : [];
+    foreach (hrHistoryRows($conn, "SELECT {$s['category']} AS category,{$s['status']} AS status,COUNT(*) AS n" . $s['from'] . " WHERE {$s['where']}{$employeeWhere} GROUP BY category,status", $employeeParams) as $row) {
         $n = (int)$row['n'];
         $counts[$row['category']] += $n;
         $totals['All'] += $n;
@@ -93,7 +98,7 @@ function hrHistoryPage($conn, string $role, array $input): array
     $options = ['branch'=>[], 'department'=>[], 'template'=>[], 'evaluation_type'=>[]];
     $metadata = hrHistoryRows($conn, "SELECT DISTINCT COALESCE(b.branch_name,'Unassigned') AS branch,
         COALESCE(d.department_name,'Unassigned') AS department,COALESCE(et.template_name,'Unassigned') AS template,
-        {$s['type']} AS evaluation_type" . $s['from'] . " WHERE ({$s['where']}) AND ({$s['category']})=?", [$category]);
+        {$s['type']} AS evaluation_type" . $s['from'] . " WHERE ({$s['where']}) AND ({$s['category']})=?{$employeeWhere}", [$category, ...$employeeParams]);
     foreach ($metadata as $row) foreach ($options as $key=>$_) {
         if ($row[$key] !== null && $row[$key] !== '') $options[$key][$row[$key]] = $row[$key];
     }
@@ -105,6 +110,7 @@ function hrHistoryPage($conn, string $role, array $input): array
     unset($values);
     $where = "({$s['where']}) AND ({$s['category']})=?";
     $params = [$category];
+    if ($filters['employee_id']) { $where .= ' AND ev.employee_id=?'; $params[] = $filters['employee_id']; }
     $columns = ['branch'=>"COALESCE(b.branch_name,'Unassigned')", 'department'=>"COALESCE(d.department_name,'Unassigned')", 'template'=>"COALESCE(et.template_name,'Unassigned')", 'evaluation_type'=>$s['type']];
     foreach ($columns as $key=>$column) if ($filters[$key] !== 'All') {
         $where .= " AND ($column)=?";
