@@ -98,7 +98,7 @@ $hiringLink = static function (int $page) use ($hiringYear, $hiringMonth): strin
             <h2 id="hiring-title">Hiring Analytics</h2>
             <p>Track new hires and explore how your workforce has grown.</p>
         </div>
-        <span class="hiring-updated"><span aria-hidden="true"></span>Updated <?php echo e(date('M d, Y')); ?></span>
+        <span class="hiring-updated"><span aria-hidden="true"></span>Employee list: <?php echo e($hiringPeriod); ?></span>
     </header>
 
     <div class="hiring-kpis">
@@ -173,7 +173,7 @@ $hiringLink = static function (int $page) use ($hiringYear, $hiringMonth): strin
         </article>
 
         <article class="hiring-surface hiring-departments">
-            <header class="hiring-card-heading"><div><h3>Department breakdown</h3><p><?php echo $hiringDepartmentView === 'all' ? 'All years' : e($hiringPeriod); ?> &middot; Share of new hires</p></div>
+            <header class="hiring-card-heading"><div><h3>Department breakdown</h3><p><?php echo $hiringDepartmentView === 'all' ? 'All years' : e($hiringPeriod); ?> &middot; Current department of employees hired</p></div>
                 <div class="hiring-trend-controls" aria-label="Department breakdown period">
                     <a href="<?php echo e($hiringDepartmentLink('selected')); ?>"<?php echo $hiringDepartmentView === 'selected' ? ' aria-current="page"' : ''; ?>>Selected period</a>
                     <a href="<?php echo e($hiringDepartmentLink('all')); ?>"<?php echo $hiringDepartmentView === 'all' ? ' aria-current="page"' : ''; ?>>All years</a>
@@ -203,7 +203,7 @@ $hiringLink = static function (int $page) use ($hiringYear, $hiringMonth): strin
         <div class="table-responsive">
             <table class="table hiring-table">
                 <caption class="visually-hidden">Employees hired in <?php echo e($hiringPeriod); ?></caption>
-                <thead><tr><th scope="col">Employee</th><th scope="col">Department / Branch</th><th scope="col">Date hired</th><th scope="col">Current status</th></tr></thead>
+                <thead><tr><th scope="col">Employee</th><th scope="col">Current department / branch</th><th scope="col">Date hired</th><th scope="col">Current status</th></tr></thead>
                 <tbody>
                 <?php foreach ($hiringEmployees as $hiringEmployee): ?>
                 <tr><td><div class="hiring-person"><span class="hiring-avatar" aria-hidden="true"><?php echo e(mb_substr($hiringEmployee['first_name'],0,1).mb_substr($hiringEmployee['last_name'],0,1)); ?></span><div><strong><?php echo e($hiringEmployee['first_name'].' '.$hiringEmployee['last_name']); ?></strong><small><?php echo e($hiringEmployee['employee_code'].' · '.$hiringEmployee['job_title']); ?></small></div></div></td>

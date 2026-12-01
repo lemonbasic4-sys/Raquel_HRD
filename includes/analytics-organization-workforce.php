@@ -80,6 +80,7 @@ $orgGradient = $orgGradientParts ? 'conic-gradient(' . implode(',', $orgGradient
         <div class="chart-card h-100">
             <div class="cc-header"><h6><i class="fas fa-building me-2" style="color:#294306;"></i>Workforce Distribution</h6></div>
             <div class="cc-body">
+                <p class="small text-muted mb-3">Current active employees as of <?php echo e(date('M d, Y')); ?>. Select a branch to inspect its departments.</p>
                 <div class="org-summary-grid">
                     <div class="org-summary-tile"><strong><?php echo count($orgWorkforce); ?></strong><span>Active employees</span></div>
                     <div class="org-summary-tile"><strong><?php echo count($orgBranchCounts); ?></strong><span>Branches shown</span></div>

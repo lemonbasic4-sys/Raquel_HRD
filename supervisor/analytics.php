@@ -27,7 +27,7 @@ $where  = "WHERE $reportStatus AND $finalized_eval_filter AND $evaluation_type_f
 
 /* ── Summary Stats ──────────────────────────────────────────────────────── */
 $stats_q = $conn->prepare(
-    "SELECT COUNT(*) AS total,
+    "SELECT COUNT(*) AS total, COUNT(DISTINCT ev.employee_id) AS unique_employees,
             ROUND(AVG(ev.total_score), 2) AS avg_score,
             SUM(ev.performance_level = 'Outstanding')        AS outstanding,
             SUM(ev.performance_level = 'Needs Improvement')  AS needs_imp
@@ -39,6 +39,7 @@ $stats = $stats_q->get_result()->fetch_assoc();
 $stats_q->close();
 
 $total_evals = (int)($stats['total']       ?? 0);
+$unique_evaluated_employees = (int)($stats['unique_employees'] ?? 0);
 $avg_score   = (float)($stats['avg_score'] ?? 0);
 $outstanding = (int)($stats['outstanding'] ?? 0);
 $needs_imp   = (int)($stats['needs_imp']   ?? 0);
@@ -117,18 +118,21 @@ $bq->close();
 $top_branch     = count($branch_data) ? $branch_data[0]['label'] : 'N/A';
 $top_branch_avg = count($branch_data) ? $branch_data[0]['value'] : 0;
 
-/* ── Top Performers (Ranked by Average Score across all evaluations) ──────── */
+/* ── Top Performers (latest finalized evaluation per employee) ───────────── */
 $tq = $conn->prepare(
     "SELECT CONCAT(e.first_name,' ',e.last_name) AS name, e.job_title,
-            b.branch_name, ROUND(AVG(ev.total_score), 2) AS total_score,
-            COUNT(ev.evaluation_id) AS eval_count
-     FROM evaluations ev
-     LEFT JOIN employees e ON ev.employee_id = e.employee_id
-     LEFT JOIN branches  b ON e.branch_id    = b.branch_id
-     $where
-     AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
-     GROUP BY e.employee_id, name, e.job_title, b.branch_name
-     ORDER BY total_score DESC LIMIT 10");
+            b.branch_name, recent.total_score, recent.performance_level
+     FROM (
+         SELECT ev.employee_id, ev.total_score, ev.performance_level,
+                ROW_NUMBER() OVER (PARTITION BY ev.employee_id
+                    ORDER BY COALESCE($reportDate, ev.evaluation_period_end) DESC, ev.evaluation_id DESC) AS latest_row
+         FROM evaluations ev
+         $where AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
+     ) recent
+     JOIN employees e ON recent.employee_id = e.employee_id
+     LEFT JOIN branches b ON e.branch_id = b.branch_id
+     WHERE recent.latest_row = 1 AND e.deleted_at IS NULL
+     ORDER BY recent.total_score DESC LIMIT 10");
 $tq->execute();
 $top_performers = $tq->get_result()->fetch_all(MYSQLI_ASSOC);
 $tq->close();
@@ -138,7 +142,11 @@ $kra_beh_data = [];
 $kb_q = $conn->prepare("
     SELECT d.department_name,
            ROUND(AVG(ev.kra_subtotal), 2) as avg_kra,
-           ROUND(AVG(ev.behavior_average), 2) as avg_behavior
+           ROUND(AVG(ev.behavior_average), 2) as avg_behavior,
+           COUNT(DISTINCT ev.employee_id) AS employee_count,
+           COUNT(*) AS evaluation_count,
+           MIN($reportDate) AS first_evaluation_date,
+           MAX($reportDate) AS last_evaluation_date
     FROM evaluations ev
     INNER JOIN employees e ON ev.employee_id = e.employee_id
     INNER JOIN departments d ON e.department_id = d.department_id
@@ -153,7 +161,9 @@ $kb_q->close();
 
 /* ── [NEW] Evaluation Lifecycle Status ──────────────────────────────────── */
 $status_dist = [];
-$status_where = "WHERE $evaluation_type_filter AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)";
+$status_where = "WHERE $evaluation_type_filter AND ev.deleted_at IS NULL
+    AND YEAR(COALESCE(ev.evaluation_period_end, ev.created_at)) = YEAR(CURDATE())
+    AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)";
 
 $status_q = $conn->prepare("
     SELECT ev.status, COUNT(*) as cnt
@@ -171,33 +181,41 @@ $status_q->close();
 
 /* ── [NEW] Career Movements Monthly Volume ────────────────────────────── */
 $movement_months = [];
-$movement_types = ['Promotion' => [], 'Transfer' => [], 'Demotion' => [], 'Role Change' => []];
+$movement_types = ['Transfer' => [], 'Demotion' => [], 'Role Change' => []];
+for ($monthOffset = 5; $monthOffset >= 0; $monthOffset--) {
+    $monthDate = strtotime(date('Y-m-01') . " -$monthOffset months");
+    $monthKey = date('Y-m', $monthDate);
+    $movement_months[$monthKey] = date('M Y', $monthDate);
+    foreach ($movement_types as &$series) $series[$monthKey] = 0;
+    unset($series);
+}
 
-$cm_where = "WHERE cm.approval_status = 'Approved'";
+$cm_where = "WHERE cm.approval_status = 'Approved'
+    AND cm.effective_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 5 MONTH), '%Y-%m-01')
+    AND cm.effective_date < DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01')";
 
 $cm_q = $conn->prepare("
-    SELECT DATE_FORMAT(cm.effective_date, '%b %Y') as yr_mo,
-           SUM(cm.movement_type = 'Promotion') as promotions,
+    SELECT DATE_FORMAT(cm.effective_date, '%Y-%m') as yr_mo,
            SUM(cm.movement_type = 'Transfer') as transfers,
            SUM(cm.movement_type = 'Demotion') as demotions,
            SUM(cm.movement_type = 'Role Change') as role_changes
     FROM career_movements cm
     LEFT JOIN employees e ON cm.employee_id = e.employee_id
     $cm_where
-    GROUP BY DATE_FORMAT(cm.effective_date, '%Y-%m'), yr_mo
-    ORDER BY DATE_FORMAT(cm.effective_date, '%Y-%m') ASC
-    LIMIT 6
+    GROUP BY yr_mo ORDER BY yr_mo ASC
 ");
 $cm_q->execute();
 $cm_res = $cm_q->get_result();
 while ($row = $cm_res->fetch_assoc()) {
-    $movement_months[] = $row['yr_mo'];
-    $movement_types['Promotion'][]   = (int)$row['promotions'];
-    $movement_types['Transfer'][]    = (int)$row['transfers'];
-    $movement_types['Demotion'][]    = (int)$row['demotions'];
-    $movement_types['Role Change'][] = (int)$row['role_changes'];
+    $key = $row['yr_mo'];
+    $movement_types['Transfer'][$key] = (int)$row['transfers'];
+    $movement_types['Demotion'][$key] = (int)$row['demotions'];
+    $movement_types['Role Change'][$key] = (int)$row['role_changes'];
 }
 $cm_q->close();
+$movement_months = array_values($movement_months);
+foreach ($movement_types as &$series) $series = array_values($series);
+unset($series);
 
 /* ── [NEW] Tenure Cohort Performance ───────────────────────────────────── */
 $tenure_data = [];
@@ -301,11 +319,12 @@ foreach ($demo_civil_order as $cs) {
 }
 
 /* ── Age Distribution ───────────────────────────────────────────────────── */
-$demo_age_brackets = ['20-25','26-30','31-40','41-50','51-60','61+'];
+$demo_age_brackets = ['Under 20','20-25','26-30','31-40','41-50','51-60','61+'];
 $demo_age_raw      = [];
 $demo_age_q = $conn->query("
     SELECT
         CASE
+            WHEN TIMESTAMPDIFF(YEAR, date_of_birth, CURDATE()) < 20 THEN 'Under 20'
             WHEN TIMESTAMPDIFF(YEAR, date_of_birth, CURDATE()) BETWEEN 20 AND 25 THEN '20-25'
             WHEN TIMESTAMPDIFF(YEAR, date_of_birth, CURDATE()) BETWEEN 26 AND 30 THEN '26-30'
             WHEN TIMESTAMPDIFF(YEAR, date_of_birth, CURDATE()) BETWEEN 31 AND 40 THEN '31-40'
@@ -361,58 +380,6 @@ $demo_tenure_counts = array_map(fn($t) => $demo_tenure_raw[$t] ?? 0, $demo_tenur
 /* ── Highest recorded education level per active employee ──────────────── */
 require __DIR__ . '/../includes/demographics-education-data.php';
 
-/* ── Workforce by Organizational Group ─────────────────────────────────── */
-// Support = Head Office employees (no branch or branch_id IS NULL or department-based)
-// Operations = Branch employees (has a branch)
-// We'll split by whether employee has a branch or not
-$demo_support_count = 0;
-$demo_ops_count     = 0;
-
-$demo_org_q = $conn->query("
-    SELECT
-        SUM(CASE WHEN branch_id IS NULL OR branch_id = 0 THEN 1 ELSE 0 END) AS support_cnt,
-        SUM(CASE WHEN branch_id IS NOT NULL AND branch_id > 0 THEN 1 ELSE 0 END) AS ops_cnt
-    FROM employees
-    WHERE is_active = 1 AND deleted_at IS NULL
-");
-if ($demo_org_q) {
-    $org_row = $demo_org_q->fetch_assoc();
-    $demo_support_count = (int)($org_row['support_cnt'] ?? 0);
-    $demo_ops_count     = (int)($org_row['ops_cnt']     ?? 0);
-}
-
-/* ── Support Department Distribution ────────────────────────────────────── */
-$demo_support_depts = [];
-$demo_support_dept_q = $conn->query("
-    SELECT d.department_name, COUNT(e.employee_id) AS cnt
-    FROM employees e
-    INNER JOIN departments d ON e.department_id = d.department_id
-    WHERE e.is_active = 1 AND e.deleted_at IS NULL
-      AND (e.branch_id IS NULL OR e.branch_id = 0)
-    GROUP BY d.department_id, d.department_name
-    ORDER BY cnt DESC
-    LIMIT 8
-");
-if ($demo_support_dept_q) {
-    while ($r = $demo_support_dept_q->fetch_assoc()) $demo_support_depts[] = $r;
-}
-
-/* ── Operations Branch Distribution ─────────────────────────────────────── */
-$demo_ops_branches = [];
-$demo_ops_branch_q = $conn->query("
-    SELECT b.branch_name, COUNT(e.employee_id) AS cnt
-    FROM employees e
-    INNER JOIN branches b ON e.branch_id = b.branch_id
-    WHERE e.is_active = 1 AND e.deleted_at IS NULL
-      AND e.branch_id IS NOT NULL AND e.branch_id > 0
-    GROUP BY b.branch_id, b.branch_name
-    ORDER BY cnt DESC
-    LIMIT 8
-");
-if ($demo_ops_branch_q) {
-    while ($r = $demo_ops_branch_q->fetch_assoc()) $demo_ops_branches[] = $r;
-}
-
 /* ── Badge helpers ──────────────────────────────────────────────────────── */
 $level_meta = [
     'Outstanding'          => ['icon' => 'fa-star',           'color' => '#28a745', 'bg' => 'rgba(40,167,69,.12)'],
@@ -427,7 +394,8 @@ $yoy_date_expr = "COALESCE($reportDate, ev.evaluation_period_end, ev.submitted_d
 // Fetch raw branch YoY data
 $yoy_branch_raw = [];
 $yoy_branch_q = $conn->query("
-    SELECT YEAR($yoy_date_expr) as yr, b.branch_name as name, ROUND(AVG(ev.total_score), 2) as avg_score
+    SELECT YEAR($yoy_date_expr) as yr, b.branch_name as name,
+           ROUND(AVG(ev.total_score), 2) as avg_score, COUNT(*) AS eval_count
     FROM evaluations ev
     INNER JOIN employees e ON ev.employee_id = e.employee_id
     INNER JOIN branches b ON e.branch_id = b.branch_id
@@ -446,7 +414,8 @@ if ($yoy_branch_q) {
 // Fetch raw department YoY data
 $yoy_dept_raw = [];
 $yoy_dept_q = $conn->query("
-    SELECT YEAR($yoy_date_expr) as yr, d.department_name as name, ROUND(AVG(ev.total_score), 2) as avg_score
+    SELECT YEAR($yoy_date_expr) as yr, d.department_name as name,
+           ROUND(AVG(ev.total_score), 2) as avg_score, COUNT(*) AS eval_count
     FROM evaluations ev
     INNER JOIN employees e ON ev.employee_id = e.employee_id
     INNER JOIN departments d ON e.department_id = d.department_id
@@ -467,7 +436,7 @@ $yoy_emp_raw = [];
 $yoy_emp_q = $conn->query("
     SELECT YEAR($yoy_date_expr) as yr,
            CONCAT(e.first_name, ' ', e.last_name) as name,
-           ROUND(AVG(ev.total_score), 2) as avg_score
+           ROUND(AVG(ev.total_score), 2) as avg_score, COUNT(*) AS eval_count
     FROM evaluations ev
     INNER JOIN employees e ON ev.employee_id = e.employee_id
     WHERE $reportStatus AND $finalized_eval_filter
@@ -497,6 +466,7 @@ if (empty($yoy_years)) {
 if (!function_exists('formatYoYData')) {
     function formatYoYData(array $raw_data, array $all_years) {
         $grouped = [];
+        $counts = [];
         foreach ($raw_data as $r) {
             $name = $r['name'];
             $yr = (int)$r['yr'];
@@ -505,6 +475,7 @@ if (!function_exists('formatYoYData')) {
                 $grouped[$name] = array_fill_keys($all_years, 0.0);
             }
             $grouped[$name][$yr] = $score;
+            $counts[$name][$yr] = (int)$r['eval_count'];
         }
 
         $result = [];
@@ -526,21 +497,21 @@ if (!function_exists('formatYoYData')) {
             }
 
             $n = count($valid_scores);
-            if ($n >= 2) {
+            if ($n >= 1) $curr_val = $valid_scores[$n-1]['score'];
+            if ($n >= 2 && $valid_scores[$n-1]['year'] - $valid_scores[$n-2]['year'] === 1) {
                 $prev_val = $valid_scores[$n-2]['score'];
                 $curr_val = $valid_scores[$n-1]['score'];
                 $growth = round((($curr_val - $prev_val) / $prev_val) * 100, 1);
-            } elseif ($n === 1) {
-                $curr_val = $valid_scores[0]['score'];
             }
 
             $result[] = [
                 'name' => $name,
                 'scores' => $scores_array,
+                'counts' => array_map(static fn($yr) => $counts[$name][$yr] ?? 0, $all_years),
                 'current' => $curr_val,
                 'previous' => $prev_val,
                 'growth' => $growth,
-                'has_growth' => $n >= 2
+                'has_growth' => $n >= 2 && $valid_scores[$n-1]['year'] - $valid_scores[$n-2]['year'] === 1
             ];
         }
 
@@ -881,7 +852,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="chart-card">
                     <div class="cc-header">
                         <h6><i class="fas fa-chart-pie me-2" style="color:#294306;"></i>Performance Distribution</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format($total_evals); ?> evals</span>
+                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format($total_evals); ?> evaluations · <?php echo number_format($unique_evaluated_employees); ?> employees</span>
                     </div>
                     <div class="cc-body">
                         <div class="chart-wrap" style="height:240px;">
@@ -929,6 +900,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                         <div class="chart-wrap" style="height:245px;">
                             <canvas id="trendLineChart"></canvas>
                         </div>
+                        <p class="small text-muted mb-0 mt-2">Gaps indicate months without finalized evaluations.</p>
                     </div>
                 </div>
             </div>
@@ -940,6 +912,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="chart-card">
                     <div class="cc-header">
                         <h6><i class="fas fa-trophy me-2" style="color:#BD9414;"></i>Top Performers</h6>
+                        <small class="text-muted">Ranked by each employee's latest finalized evaluation</small>
                     </div>
                     <div class="cc-body p-0">
                         <?php if (empty($top_performers)): ?>
@@ -995,6 +968,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                         <?php if (empty($kra_beh_data)): ?>
                         <div class="empty-state"><i class="fas fa-sitemap" style="color:#ddd;"></i><div>No department data yet.</div></div>
                         <?php else: ?>
+                        <p class="small text-muted mb-2">Finalized <?php echo $cohort === 'regular' ? 'Annual' : 'Initial and Final'; ?> evaluations; hover for employee count and date range.</p>
                         <div class="chart-wrap" style="height:350px;">
                             <canvas id="kraBehChart"></canvas>
                         </div>
@@ -1014,7 +988,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="chart-card">
                     <div class="cc-header">
                         <h6><i class="fas fa-tasks me-2" style="color:#294306;"></i>Evaluation Cycle Lifecycle Progress</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;">Active Workflow Statuses</span>
+                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo date('Y'); ?> evaluation period</span>
                     </div>
                     <div class="cc-body">
                         <?php if (empty($status_dist)): ?>
@@ -1056,11 +1030,11 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="chart-card">
                     <div class="cc-header">
                         <h6><i class="fas fa-exchange-alt me-2" style="color:#294306;"></i>Career Movements Monthly Volume</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;">Talent Mobility Dynamics</span>
+                        <span class="badge bg-light text-muted" style="font-size:.7rem;">Last 6 calendar months · Career movements</span>
                     </div>
                     <div class="cc-body">
-                        <?php if (empty($movement_months)): ?>
-                        <div class="empty-state"><i class="fas fa-route" style="color:#ddd;"></i><div>No approved movements recorded yet.</div></div>
+                        <?php if (array_sum($movement_types['Transfer']) + array_sum($movement_types['Demotion']) + array_sum($movement_types['Role Change']) === 0): ?>
+                        <div class="empty-state"><i class="fas fa-route" style="color:#ddd;"></i><div>No approved career movements in the last 6 months.</div></div>
                         <?php else: ?>
                         <div class="chart-wrap" style="height:350px;">
                             <canvas id="movementsChart"></canvas>
@@ -1105,12 +1079,12 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                             <input type="search" class="form-control border-start-0 ps-0" id="yoySearchInput" placeholder="Type to search..." oninput="filterYoYItems()">
                         </div>
                         <div class="d-flex justify-content-between align-items-center">
-                            <button class="btn btn-xs btn-link text-decoration-none p-0 fw-semibold text-primary" style="font-size: 0.72rem;" onclick="selectAllYoY(true)">Select All</button>
+                            <button class="btn btn-xs btn-link text-decoration-none p-0 fw-semibold text-primary" style="font-size: 0.72rem;" onclick="selectAllYoY(true)">Select Up to 5</button>
                             <button class="btn btn-xs btn-link text-decoration-none p-0 fw-semibold text-muted" style="font-size: 0.72rem;" onclick="selectAllYoY(false)">Clear All</button>
                         </div>
                     </div>
                     <div class="flex-grow-1 overflow-auto p-3" id="yoyItemsList" style="max-height: 310px;">
-                        <!-- Items rendered dynamically by JS -->
+                        <!-- Items rendered dynamically by JS; up to five can be compared -->
                     </div>
                 </div>
             </div>
@@ -1239,7 +1213,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="chart-card h-100">
                     <div class="cc-header">
                         <h6><i class="fas fa-venus-mars me-2" style="color:#294306;"></i>Gender Distribution</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format($demo_active_total); ?> employees</span>
+                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format(array_sum(array_column($demo_gender, 'cnt'))); ?> recorded · <?php echo number_format($demo_active_total - array_sum(array_column($demo_gender, 'cnt'))); ?> missing</span>
                     </div>
                     <div class="cc-body">
                         <div class="demo-gender-wrap">
@@ -1275,7 +1249,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="chart-card h-100">
                     <div class="cc-header">
                         <h6><i class="fas fa-heart me-2" style="color:#E94F37;"></i>Civil Status</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format($demo_active_total); ?> employees</span>
+                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format(array_sum(array_column($demo_civil, 'cnt'))); ?> recorded · <?php echo number_format($demo_active_total - array_sum(array_column($demo_civil, 'cnt'))); ?> missing</span>
                     </div>
                     <div class="cc-body">
                         <?php
@@ -1308,7 +1282,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="chart-card h-100">
                     <div class="cc-header">
                         <h6><i class="fas fa-birthday-cake me-2" style="color:#BD9414;"></i>Age Distribution</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format($demo_active_total); ?> employees</span>
+                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format(array_sum($demo_age_counts)); ?> recorded · <?php echo number_format($demo_active_total - array_sum($demo_age_counts)); ?> missing</span>
                     </div>
                     <div class="cc-body" style="padding-bottom:0;">
                         <div class="chart-wrap" style="height:220px;">
@@ -1396,7 +1370,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="chart-card h-100">
                     <div class="cc-header">
                         <h6><i class="fas fa-graduation-cap me-2" style="color:#294306;"></i>Educational Attainment</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format($demo_active_total); ?> employees</span>
+                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format(array_sum($demo_edu_counts)); ?> recorded · <?php echo number_format($demo_active_total - array_sum($demo_edu_counts)); ?> missing</span>
                     </div>
                     <div class="cc-body">
                         <?php
@@ -1405,7 +1379,6 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                         $edu_max    = $nonzero_e ? max($nonzero_e) : 1;
                         $eduColors  = ['#BD9414','#9B2226','#294306','#2E86AB','#E94F37','#7B2D8B'];
                         ?>
-                        <div class="text-muted small mb-2">Highest recorded level per employee. Select a bar to view names.</div>
                         <?php
                         foreach ($demo_edu_levels as $ei => $el):
                             $ecnt = $demo_edu_counts[$ei];
@@ -1435,80 +1408,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 
         <?php require __DIR__ . '/../includes/demographics-education-directory.php'; ?>
 
-        <!-- ── Row 3: Workforce by Organizational Group ── -->
-        <div class="chart-card mb-2">
-            <div class="cc-header d-flex flex-wrap gap-2 align-items-center">
-                <h6 class="mb-0"><i class="fas fa-building me-2" style="color:#294306;"></i>Workforce by Organizational Group</h6>
-                <span style="font-size:.7rem;color:#aaa;">Distribution of employees across Support (Head Office) and Operations (Branch)</span>
-                <span class="badge bg-light text-muted ms-auto" style="font-size:.7rem;"><?php echo number_format($demo_active_total); ?> employees</span>
-            </div>
-            <div class="cc-body">
-                <div class="row g-3">
-                    <!-- Support KPI block -->
-                    <div class="col-md-3">
-                        <div class="demo-org-kpi demo-org-support">
-                            <div class="demo-org-icon"><i class="fas fa-building"></i></div>
-                            <div>
-                                <div class="demo-org-title">Support <small style="font-weight:400;">(Head Office)</small></div>
-                                <div class="demo-org-count"><?php echo number_format($demo_support_count); ?></div>
-                                <div class="demo-org-pct"><?php echo $demo_active_total > 0 ? number_format($demo_support_count/$demo_active_total*100,1) : 0; ?>% of total</div>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- Operations KPI block -->
-                    <div class="col-md-3">
-                        <div class="demo-org-kpi demo-org-ops">
-                            <div class="demo-org-icon"><i class="fas fa-store"></i></div>
-                            <div>
-                                <div class="demo-org-title">Operations <small style="font-weight:400;">(Branches and Sales)</small></div>
-                                <div class="demo-org-count"><?php echo number_format($demo_ops_count); ?></div>
-                                <div class="demo-org-pct"><?php echo $demo_active_total > 0 ? number_format($demo_ops_count/$demo_active_total*100,1) : 0; ?>% of total</div>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- Support dept bars -->
-                    <div class="col-md-3">
-                        <div style="font-size:.72rem;font-weight:700;color:#294306;margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px;">
-                            Support Department Distribution
-                            <?php if (!empty($demo_support_depts)): ?><span class="text-muted fw-normal">&nbsp;<?php echo number_format($demo_support_count); ?></span><?php endif; ?>
-                        </div>
-                        <?php if (empty($demo_support_depts)): ?>
-                        <div style="color:#aaa;font-size:.78rem;">No head office employees found.</div>
-                        <?php else: $sd_max = max(array_column($demo_support_depts,'cnt'));
-                        foreach ($demo_support_depts as $sd):
-                            $sd_pct = $sd_max > 0 ? round($sd['cnt']/$sd_max*100) : 0; ?>
-                        <div class="demo-mini-hbar-row">
-                            <div class="demo-mini-hbar-label"><?php echo e($sd['department_name']); ?></div>
-                            <div class="demo-mini-hbar-track"><div class="demo-mini-hbar-fill" style="width:<?php echo $sd_pct; ?>%;background:#294306;"></div></div>
-                            <div class="demo-mini-hbar-cnt"><?php echo number_format($sd['cnt']); ?></div>
-                        </div>
-                        <?php endforeach; endif; ?>
-                    </div>
-                    <!-- Operations branch bars -->
-                    <div class="col-md-3">
-                        <div style="font-size:.72rem;font-weight:700;color:#294306;margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px;">
-                            Operations Distribution
-                            <?php if (!empty($demo_ops_branches)): ?><span class="text-muted fw-normal">&nbsp;<?php echo number_format($demo_ops_count); ?></span><?php endif; ?>
-                        </div>
-                        <?php if (empty($demo_ops_branches)): ?>
-                        <div style="color:#aaa;font-size:.78rem;">No branch employees found.</div>
-                        <?php else: $ob_max = max(array_column($demo_ops_branches,'cnt'));
-                        foreach ($demo_ops_branches as $ob):
-                            $ob_pct = $ob_max > 0 ? round($ob['cnt']/$ob_max*100) : 0; ?>
-                        <div class="demo-mini-hbar-row">
-                            <div class="demo-mini-hbar-label"><?php echo e($ob['branch_name']); ?></div>
-                            <div class="demo-mini-hbar-track"><div class="demo-mini-hbar-fill" style="width:<?php echo $ob_pct; ?>%;background:#BD9414;"></div></div>
-                            <div class="demo-mini-hbar-cnt"><?php echo number_format($ob['cnt']); ?></div>
-                        </div>
-                        <?php endforeach; endif; ?>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <?php require __DIR__ . '/../includes/demographics-workforce-insights.php'; ?>
-
-        <div class="row g-3 mb-3">
+                <div class="row g-3 mb-3">
             <!-- Tenure Performance Cohorts -->
             <div class="col-lg-6">
                 <div class="chart-card">
@@ -1615,14 +1515,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 .forEach(year => {
                     (allYearsTrend[year] || []).forEach((d, monthIndex) => {
                         labels.push(monthNames[monthIndex] + ' ' + year);
-                        vals.push(d.value || 0);
+                        vals.push(d.count ? d.value : null);
                     });
                 });
             return { labels: labels, vals: vals };
         }
 
         const data = allYearsTrend[yr] || [];
-        const vals = data.map(d => d.value || 0);
+        const vals = data.map(d => d.count ? d.value : null);
         return {
             labels: monthNames.map(m => m + ' ' + yr),
             vals: vals
@@ -1735,6 +1635,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     /* ── [NEW] 3. Department KRA vs. Behavior Breakdown Chart ── */
     <?php if (!empty($kra_beh_data)): ?>
+    const departmentScores = <?php echo json_encode($kra_beh_data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     new Chart(document.getElementById('kraBehChart'), {
         type: 'bar',
         data: {
@@ -1767,7 +1668,14 @@ document.addEventListener('DOMContentLoaded', function () {
             },
             plugins: {
                 legend: { position: 'top', labels: { boxWidth: 12, font: { weight: 600 } } },
-                tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)}` } }
+                tooltip: { callbacks: {
+                    label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} / 4`,
+                    afterLabel: ctx => {
+                        const row = departmentScores[ctx.dataIndex];
+                        return [`${row.employee_count} employees · ${row.evaluation_count} evaluations`,
+                            `${row.first_evaluation_date || 'Unknown'} to ${row.last_evaluation_date || 'Unknown'}`];
+                    }
+                } }
             }
         }
     });
@@ -1816,18 +1724,12 @@ document.addEventListener('DOMContentLoaded', function () {
     <?php endif; ?>
 
     /* ── [NEW] 5. Career Movements Monthly Volume Stacked Bar Chart ── */
-    <?php if (!empty($movement_months)): ?>
+    <?php if (array_sum($movement_types['Transfer']) + array_sum($movement_types['Demotion']) + array_sum($movement_types['Role Change']) > 0): ?>
     new Chart(document.getElementById('movementsChart'), {
         type: 'bar',
         data: {
             labels: <?php echo json_encode($movement_months); ?>,
             datasets: [
-                {
-                    label: 'Promotions',
-                    data: <?php echo json_encode($movement_types['Promotion']); ?>,
-                    backgroundColor: '#28a745',
-                    borderRadius: 4
-                },
                 {
                     label: 'Transfers',
                     data: <?php echo json_encode($movement_types['Transfer']); ?>,
@@ -2047,6 +1949,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // Checkbox toggling
     window.toggleYoYSelection = function(chk) {
         if (chk.checked) {
+            if (selectedYoYItems.size >= 5) {
+                chk.checked = false;
+                return;
+            }
             selectedYoYItems.add(chk.value);
         } else {
             selectedYoYItems.delete(chk.value);
@@ -2060,6 +1966,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (row.style.display !== 'none') {
                 const chk = row.querySelector('.yoy-chk');
                 if (chk) {
+                    if (checked && selectedYoYItems.size >= 5 && !selectedYoYItems.has(chk.value)) return;
                     chk.checked = checked;
                     if (checked) selectedYoYItems.add(chk.value);
                     else selectedYoYItems.delete(chk.value);
@@ -2094,8 +2001,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 // Table Rows
                 bodyContainer.innerHTML = selectedData.map(item => {
                     let colsHTML = `<td class="ps-3 fw-bold text-dark">${item.name}</td>`;
-                    item.scores.forEach(s => {
-                        colsHTML += `<td class="text-center fw-semibold text-muted">${s > 0 ? s.toFixed(2) : '—'}</td>`;
+                    item.scores.forEach((s, yearIndex) => {
+                        colsHTML += `<td class="text-center fw-semibold text-muted">${s > 0 ? s.toFixed(2) : '—'}${s > 0 ? `<div class="small fw-normal">${item.counts[yearIndex]} evaluations</div>` : ''}</td>`;
                     });
 
                     let badgeHTML = '';

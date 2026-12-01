@@ -8,7 +8,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.demo-hbar-row[data-bs-toggle="tooltip"]').forEach(row => {
-        bootstrap.Tooltip.getOrCreateInstance(row, { container: 'body', delay: { show: 100, hide: 0 } });
+        bootstrap.Tooltip.getOrCreateInstance(row, { container: 'body', trigger: 'hover focus click', delay: { show: 100, hide: 0 } });
     });
 });
 </script>
