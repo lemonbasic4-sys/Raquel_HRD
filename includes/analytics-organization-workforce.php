@@ -4,104 +4,133 @@ $orgWorkforce = $conn->query("SELECT e.employee_id, e.employee_code,
         CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
         COALESCE(b.branch_name, 'Unassigned branch') AS branch_name,
         COALESCE(d.department_name, 'Unassigned department') AS department_name,
-        COALESCE(NULLIF(e.job_title, ''), jt.job_title, 'Unassigned position') AS position_name
+        COALESCE(NULLIF(e.job_title, ''), jt.job_title, 'Unassigned position') AS position_name,
+        COALESCE(rc.rank_name, 'Unassigned level') AS rank_name,
+        COALESCE(rc.level_order, 999) AS rank_order
     FROM employees e
     LEFT JOIN branches b ON b.branch_id = e.branch_id
     LEFT JOIN departments d ON d.department_id = e.department_id
     LEFT JOIN job_titles jt ON jt.job_title_id = e.job_title_id
+    LEFT JOIN rank_categories rc ON rc.rank_category_id = e.rank_category_id
     WHERE e.is_active = 1 AND e.deleted_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM users u WHERE u.employee_id = e.employee_id AND u.role = 'Admin')
     ORDER BY branch_name, department_name, e.last_name, e.first_name")->fetch_all(MYSQLI_ASSOC);
 
-$orgBranches = [];
+$orgBranchCounts = [];
 $orgDepartments = [];
-$orgCounts = [];
+$orgRanks = [];
 foreach ($orgWorkforce as $person) {
     $branch = $person['branch_name'];
     $department = $person['department_name'];
-    $orgBranches[$branch] = true;
+    $rank = $person['rank_name'];
+    $orgBranchCounts[$branch] = ($orgBranchCounts[$branch] ?? 0) + 1;
     $orgDepartments[$department] = true;
-    $orgCounts[$branch][$department] = ($orgCounts[$branch][$department] ?? 0) + 1;
+    if (!isset($orgRanks[$rank])) $orgRanks[$rank] = ['count' => 0, 'order' => (int)$person['rank_order']];
+    $orgRanks[$rank]['count']++;
 }
-$orgBranches = array_keys($orgBranches);
-$orgDepartments = array_keys($orgDepartments);
-natcasesort($orgBranches);
-natcasesort($orgDepartments);
-$orgBranches = array_values($orgBranches);
-$orgDepartments = array_values($orgDepartments);
+arsort($orgBranchCounts);
+uasort($orgRanks, static fn($a, $b) => $a['order'] <=> $b['order']);
+$orgRankColors = ['#294306', '#527733', '#91aa74', '#d4ac38', '#a8b4aa', '#6c757d'];
+$orgGradientParts = [];
+$orgOffset = 0;
+$orgRankIndex = 0;
+foreach ($orgRanks as $rank => $data) {
+    $next = $orgOffset + $data['count'] / max(1, count($orgWorkforce)) * 100;
+    $color = $orgRankColors[$orgRankIndex++ % count($orgRankColors)];
+    $orgGradientParts[] = "$color {$orgOffset}% {$next}%";
+    $orgOffset = $next;
+}
+$orgGradient = $orgGradientParts ? 'conic-gradient(' . implode(',', $orgGradientParts) . ')' : '#e8eee4';
 ?>
+<style>
+.org-summary-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-bottom:18px; }
+.org-summary-tile { padding:12px 14px; border:1px solid #e2eadb; border-radius:12px; background:#f7faf4; }
+.org-summary-tile strong { display:block; color:#294306; font-size:1.35rem; line-height:1.1; }
+.org-summary-tile span { color:#667560; font-size:.73rem; font-weight:600; }
+.org-section-label { color:#273b20; font-size:.8rem; font-weight:800; }
+.org-branch-row, .org-dept-row { display:block; width:100%; padding:7px 0; border:0; background:none; text-align:left; color:#283a27; }
+.org-branch-row:hover, .org-branch-row:focus-visible, .org-dept-row:hover, .org-dept-row:focus-visible { color:#294306; }
+.org-row-heading { display:flex; justify-content:space-between; gap:12px; font-size:.78rem; font-weight:700; }
+.org-track { display:block; height:9px; margin-top:6px; border-radius:20px; background:#e9efe5; overflow:hidden; }
+.org-fill { display:block; height:100%; border-radius:20px; background:#608544; }
+.org-dept-row .org-fill { background:#c6a234; }
+.org-dept-list { max-height:205px; overflow-y:auto; padding-right:4px; }
+.org-rank-layout { display:flex; align-items:center; gap:22px; padding:8px 0 18px; }
+.org-rank-ring { display:grid; place-items:center; flex:0 0 165px; width:165px; height:165px; border-radius:50%; }
+.org-rank-center { display:grid; place-content:center; width:104px; height:104px; border-radius:50%; background:#fff; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+.org-rank-center strong { color:#294306; font-size:1.75rem; line-height:1.1; }
+.org-rank-center small { color:#6d7967; font-size:.69rem; }
+.org-rank-legend { flex:1; min-width:0; }
+.org-rank-option { display:flex; align-items:center; gap:8px; width:100%; padding:7px 9px; border:1px solid transparent; border-radius:9px; background:none; color:#283a27; text-align:left; font-size:.78rem; }
+.org-rank-option:hover, .org-rank-option.is-active { background:#f0f6eb; border-color:#dce9d2; }
+.org-rank-dot { flex:0 0 10px; width:10px; height:10px; border-radius:50%; }
+.org-rank-label { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.org-rank-details { border-top:1px solid #e7ece3; padding-top:12px; max-height:170px; overflow-y:auto; }
+.org-rank-position { display:flex; justify-content:space-between; gap:12px; padding:4px 0; color:#596856; font-size:.75rem; }
+.org-person-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:9px; }
+.org-person-link { display:block; padding:11px 13px; border:1px solid #e0e9db; border-radius:10px; color:#263a20; text-decoration:none; }
+.org-person-link:hover { color:#294306; border-color:#93af83; background:#f7faf5; }
+.org-person-link strong, .org-person-link small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.org-person-link small { color:#71806c; }
+@media(max-width:575px) { .org-summary-grid { gap:5px; } .org-summary-tile { padding:9px; } .org-rank-layout { flex-direction:column; align-items:stretch; } .org-rank-ring { align-self:center; } }
+</style>
+
 <div class="row g-3 mb-3">
-    <div class="col-12">
-        <div class="chart-card">
-            <div class="cc-header">
-                <h6><i class="fas fa-map-marked-alt me-2" style="color:#294306;"></i>Workforce Map</h6>
-                <span class="small text-muted"><?php echo count($orgWorkforce); ?> active employees</span>
-            </div>
+    <div class="col-12 col-xl-7">
+        <div class="chart-card h-100">
+            <div class="cc-header"><h6><i class="fas fa-building me-2" style="color:#294306;"></i>Workforce Distribution</h6></div>
             <div class="cc-body">
-                <p class="small text-muted mb-3">Current employee headcount by branch and department. Select a count to view the employees.</p>
-                <?php if (!$orgWorkforce): ?>
-                    <div class="empty-state">No active employees found.</div>
-                <?php else: ?>
-                    <div class="table-responsive">
-                        <table class="table table-sm table-bordered align-middle text-center mb-0">
-                            <thead class="table-light"><tr><th scope="col" class="text-start">Branch</th>
-                                <?php foreach ($orgDepartments as $department): ?><th scope="col"><?php echo e($department); ?></th><?php endforeach; ?>
-                                <th scope="col">Total</th>
-                            </tr></thead>
-                            <tbody>
-                                <?php foreach ($orgBranches as $branch): $branchTotal = array_sum($orgCounts[$branch]); ?>
-                                    <tr><th scope="row" class="text-start text-nowrap"><?php echo e($branch); ?></th>
-                                        <?php foreach ($orgDepartments as $department): $count = $orgCounts[$branch][$department] ?? 0; ?>
-                                            <td>
-                                                <?php if ($count): ?>
-                                                    <button type="button" class="btn btn-sm btn-outline-success org-workforce-cell" data-branch="<?php echo e($branch); ?>" data-department="<?php echo e($department); ?>" aria-label="View <?php echo $count; ?> employees in <?php echo e($department); ?> at <?php echo e($branch); ?>"><?php echo $count; ?></button>
-                                                <?php else: ?>—<?php endif; ?>
-                                            </td>
-                                        <?php endforeach; ?>
-                                        <td class="fw-bold"><?php echo $branchTotal; ?></td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
+                <div class="org-summary-grid">
+                    <div class="org-summary-tile"><strong><?php echo count($orgWorkforce); ?></strong><span>Active employees</span></div>
+                    <div class="org-summary-tile"><strong><?php echo count($orgBranchCounts); ?></strong><span>Branches shown</span></div>
+                    <div class="org-summary-tile"><strong><?php echo count($orgDepartments); ?></strong><span>Departments shown</span></div>
+                </div>
+                <div class="d-flex justify-content-between gap-2 mb-1"><span class="org-section-label">Branch distribution</span><span class="small text-muted">Employee headcount</span></div>
+                <?php if (!$orgBranchCounts): ?><p class="small text-muted mb-0">No active employees found.</p><?php endif; ?>
+                <?php $orgMaxBranch = max($orgBranchCounts ?: [1]); foreach ($orgBranchCounts as $branch => $count): ?>
+                    <button type="button" class="org-branch-row" data-org-branch="<?php echo e($branch); ?>" aria-label="Show departments at <?php echo e($branch); ?>">
+                        <span class="org-row-heading"><span><?php echo e($branch); ?></span><span><?php echo $count; ?></span></span>
+                        <span class="org-track"><span class="org-fill" style="width:<?php echo round($count / $orgMaxBranch * 100); ?>%"></span></span>
+                    </button>
+                <?php endforeach; ?>
+                <div class="border-top mt-3 pt-3">
+                    <label class="org-section-label d-block mb-2" for="orgBranchSelect">Departments in branch</label>
+                    <select class="form-select form-select-sm mb-2" id="orgBranchSelect">
+                        <option value="">Select a branch</option>
+                        <?php foreach ($orgBranchCounts as $branch => $count): ?><option value="<?php echo e($branch); ?>"><?php echo e($branch); ?></option><?php endforeach; ?>
+                    </select>
+                    <div id="orgDepartmentList" class="org-dept-list small text-muted">Choose a branch to see its departments.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-xl-5">
+        <div class="chart-card h-100">
+            <div class="cc-header"><h6><i class="fas fa-layer-group me-2" style="color:#294306;"></i>Position Levels</h6></div>
+            <div class="cc-body">
+                <p class="small text-muted mb-2">Current employees by assigned rank. Select a level to view its positions.</p>
+                <div class="org-rank-layout">
+                    <div class="org-rank-ring" style="background:<?php echo e($orgGradient); ?>"><div class="org-rank-center"><strong><?php echo count($orgWorkforce); ?></strong><small>employees</small></div></div>
+                    <div class="org-rank-legend">
+                        <?php $orgRankIndex = 0; foreach ($orgRanks as $rank => $data): $color = $orgRankColors[$orgRankIndex++ % count($orgRankColors)]; ?>
+                            <button type="button" class="org-rank-option" data-org-rank="<?php echo e($rank); ?>">
+                                <span class="org-rank-dot" style="background:<?php echo e($color); ?>"></span><span class="org-rank-label"><?php echo e($rank); ?></span>
+                                <strong><?php echo $data['count']; ?></strong><small class="text-muted"><?php echo round($data['count'] / max(1, count($orgWorkforce)) * 100); ?>%</small>
+                            </button>
+                        <?php endforeach; ?>
                     </div>
-                    <div id="orgWorkforceDetails" class="org-map-details d-none" aria-live="polite"></div>
-                <?php endif; ?>
+                </div>
+                <div id="orgRankDetails" class="org-rank-details small text-muted">Select a position level to see its positions.</div>
             </div>
         </div>
     </div>
 </div>
 
-<style>
-.org-map-details { margin-top: 18px; padding: 20px; border: 1px solid #dce8d5; border-radius: 16px; background: linear-gradient(135deg,#f8fbf6,#fff); box-shadow: 0 8px 22px rgba(23,52,16,.06); }
-.org-map-details-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
-.org-map-details-kicker { color: #667b60; font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.org-map-details-title { margin: 4px 0 6px; color: #1b3010; font-size: 1.05rem; font-weight: 800; }
-.org-map-details-meta { display: flex; flex-wrap: wrap; gap: 6px; }
-.org-map-details-meta span { padding: 4px 9px; border-radius: 999px; background: #eaf3e5; color: #315524; font-size: .73rem; font-weight: 700; }
-.org-map-people { display: grid; grid-template-columns: repeat(auto-fill,minmax(230px,1fr)); gap: 10px; }
-.org-map-person { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 11px 12px; border: 1px solid #e3e9e0; border-radius: 12px; background: #fff; color: #21311f; text-decoration: none; transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
-.org-map-person:hover, .org-map-person:focus-visible { color: #183b0f; border-color: #a9c99a; box-shadow: 0 5px 12px rgba(23,52,16,.09); transform: translateY(-2px); }
-.org-map-person-avatar { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; border-radius: 50%; background: #eaf3e5; color: #294306; font-size: .78rem; font-weight: 800; }
-.org-map-person-copy { min-width: 0; flex: 1; }
-.org-map-person-name, .org-map-person-role { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.org-map-person-name { font-size: .82rem; font-weight: 800; }
-.org-map-person-role { color: #69776a; font-size: .72rem; }
-.org-map-person-arrow { color: #789271; font-size: .75rem; }
-@media (prefers-reduced-motion: reduce) { .org-map-person { transition: none; } }
-</style>
-
-<div class="row g-3 mb-3">
-    <div class="col-12">
-        <div class="chart-card">
-            <div class="cc-header"><h6><i class="fas fa-id-badge me-2" style="color:#294306;"></i>Position Distribution</h6></div>
-            <div class="cc-body">
-                <label class="form-label small fw-semibold" for="orgPositionDepartment">Department</label>
-                <select class="form-select form-select-sm mb-3" id="orgPositionDepartment" style="max-width:360px;">
-                    <option value="">All departments</option>
-                    <?php foreach ($orgDepartments as $department): ?><option value="<?php echo e($department); ?>"><?php echo e($department); ?></option><?php endforeach; ?>
-                </select>
-                <div id="orgPositionList" style="max-height:360px;overflow-y:auto;" aria-live="polite"></div>
-            </div>
+<div class="modal fade" id="orgEmployeesModal" tabindex="-1" aria-labelledby="orgEmployeesModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header"><div><small id="orgEmployeesModalBranch" class="text-muted"></small><h5 class="modal-title" id="orgEmployeesModalTitle">Employees</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body"><div id="orgEmployeesModalList" class="org-person-grid"></div></div>
         </div>
     </div>
 </div>
@@ -109,103 +138,83 @@ $orgDepartments = array_values($orgDepartments);
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const people = <?php echo json_encode($orgWorkforce, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE); ?>;
-    const details = document.getElementById('orgWorkforceDetails');
-    document.querySelectorAll('.org-workforce-cell').forEach(button => button.addEventListener('click', () => {
-        const matches = people.filter(person => person.branch_name === button.dataset.branch && person.department_name === button.dataset.department);
-        details.replaceChildren();
-        const header = document.createElement('div');
-        header.className = 'org-map-details-header';
-        const heading = document.createElement('div');
-        const kicker = document.createElement('div');
-        kicker.className = 'org-map-details-kicker';
-        kicker.textContent = 'Workforce Map · Employee List';
-        const title = document.createElement('h6');
-        title.className = 'org-map-details-title';
-        title.textContent = button.dataset.department;
-        const meta = document.createElement('div');
-        meta.className = 'org-map-details-meta';
-        for (const text of [button.dataset.branch, `${matches.length} employee${matches.length === 1 ? '' : 's'}`]) {
-            const badge = document.createElement('span');
-            badge.textContent = text;
-            meta.append(badge);
-        }
-        heading.append(kicker, title, meta);
-        const close = document.createElement('button');
-        close.type = 'button';
-        close.className = 'btn btn-sm btn-outline-secondary';
-        close.setAttribute('aria-label', 'Close employee list');
-        close.textContent = 'Close';
-        close.addEventListener('click', () => details.classList.add('d-none'));
-        header.append(heading, close);
-        details.append(header);
-        const list = document.createElement('div');
-        list.className = 'org-map-people';
+    const branchSelect = document.getElementById('orgBranchSelect');
+    const departmentList = document.getElementById('orgDepartmentList');
+    function showEmployees(branch, department) {
+        const matches = people.filter(person => person.branch_name === branch && person.department_name === department);
+        document.getElementById('orgEmployeesModalBranch').textContent = branch;
+        document.getElementById('orgEmployeesModalTitle').textContent = `${department} · ${matches.length} employee${matches.length === 1 ? '' : 's'}`;
+        const list = document.getElementById('orgEmployeesModalList');
+        list.replaceChildren();
         matches.forEach(person => {
             const link = document.createElement('a');
-            link.className = 'org-map-person';
+            link.className = 'org-person-link';
             link.href = `view-employee.php?id=${encodeURIComponent(person.employee_id)}`;
-            const avatar = document.createElement('span');
-            avatar.className = 'org-map-person-avatar';
-            avatar.textContent = person.employee_name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-            const copy = document.createElement('span');
-            copy.className = 'org-map-person-copy';
-            const name = document.createElement('span');
-            name.className = 'org-map-person-name';
+            const name = document.createElement('strong');
             name.textContent = person.employee_name;
-            const role = document.createElement('span');
-            role.className = 'org-map-person-role';
+            const role = document.createElement('small');
             role.textContent = `${person.position_name} · ${person.employee_code || 'No ID'}`;
-            copy.append(name, role);
-            const arrow = document.createElement('i');
-            arrow.className = 'fas fa-chevron-right org-map-person-arrow';
-            arrow.setAttribute('aria-hidden', 'true');
-            link.append(avatar, copy, arrow);
+            link.append(name, role);
             list.append(link);
         });
-        details.append(list);
-        details.classList.remove('d-none');
-    }));
-
-    const departmentSelect = document.getElementById('orgPositionDepartment');
-    const positionList = document.getElementById('orgPositionList');
-    function renderPositions() {
-        const matches = people.filter(person => !departmentSelect.value || person.department_name === departmentSelect.value);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('orgEmployeesModal')).show();
+    }
+    function renderDepartments() {
+        const branch = branchSelect.value;
+        departmentList.replaceChildren();
+        if (!branch) { departmentList.textContent = 'Choose a branch to see its departments.'; return; }
         const counts = new Map();
-        matches.forEach(person => counts.set(person.position_name, (counts.get(person.position_name) || 0) + 1));
-        const positions = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-        positionList.replaceChildren();
-        if (!positions.length) {
-            positionList.textContent = 'No active employees found.';
-            return;
-        }
-        const max = positions[0][1];
-        positions.forEach(([name, count]) => {
-            const row = document.createElement('div');
-            row.className = 'd-flex align-items-center gap-2 mb-2';
-            const label = document.createElement('div');
-            label.className = 'small fw-semibold text-truncate';
-            label.style.width = 'min(38%, 230px)';
-            label.title = name;
-            label.textContent = name;
-            const track = document.createElement('div');
-            track.className = 'progress flex-grow-1';
-            track.style.height = '12px';
-            const bar = document.createElement('div');
-            bar.className = 'progress-bar bg-success';
-            bar.style.width = `${count / max * 100}%`;
-            bar.setAttribute('role', 'progressbar');
-            bar.setAttribute('aria-valuenow', String(count));
-            bar.setAttribute('aria-valuemin', '0');
-            bar.setAttribute('aria-valuemax', String(max));
-            track.append(bar);
+        people.filter(person => person.branch_name === branch).forEach(person => counts.set(person.department_name, (counts.get(person.department_name) || 0) + 1));
+        const rows = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+        const max = rows[0]?.[1] || 1;
+        rows.forEach(([department, count]) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'org-dept-row';
+            const heading = document.createElement('span');
+            heading.className = 'org-row-heading';
+            const name = document.createElement('span');
+            name.textContent = department;
             const total = document.createElement('span');
-            total.className = 'small fw-bold text-nowrap';
             total.textContent = `${count} employee${count === 1 ? '' : 's'}`;
-            row.append(label, track, total);
-            positionList.append(row);
+            heading.append(name, total);
+            const track = document.createElement('span');
+            track.className = 'org-track';
+            const fill = document.createElement('span');
+            fill.className = 'org-fill';
+            fill.style.width = `${count / max * 100}%`;
+            track.append(fill);
+            button.append(heading, track);
+            button.addEventListener('click', () => showEmployees(branch, department));
+            departmentList.append(button);
         });
     }
-    departmentSelect.addEventListener('change', renderPositions);
-    renderPositions();
+    branchSelect.addEventListener('change', renderDepartments);
+    document.querySelectorAll('[data-org-branch]').forEach(button => button.addEventListener('click', () => {
+        branchSelect.value = button.dataset.orgBranch;
+        renderDepartments();
+    }));
+    const rankDetails = document.getElementById('orgRankDetails');
+    document.querySelectorAll('[data-org-rank]').forEach(button => button.addEventListener('click', () => {
+        document.querySelectorAll('[data-org-rank]').forEach(option => option.classList.toggle('is-active', option === button));
+        const members = people.filter(person => person.rank_name === button.dataset.orgRank);
+        const positions = new Map();
+        members.forEach(person => positions.set(person.position_name, (positions.get(person.position_name) || 0) + 1));
+        rankDetails.replaceChildren();
+        const heading = document.createElement('strong');
+        heading.className = 'd-block mb-1';
+        heading.textContent = `${button.dataset.orgRank} positions · ${members.length} employees`;
+        rankDetails.append(heading);
+        [...positions].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).forEach(([position, count]) => {
+            const row = document.createElement('div');
+            row.className = 'org-rank-position';
+            const label = document.createElement('span');
+            label.textContent = position;
+            const total = document.createElement('strong');
+            total.textContent = String(count);
+            row.append(label, total);
+            rankDetails.append(row);
+        });
+    }));
 });
 </script>
