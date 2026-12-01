@@ -1534,7 +1534,7 @@ foreach ($completionSections as $k => $done) {
                 <span class="ep-pill ep-pill-purple"><i class="fas fa-user-check me-1"></i><?php echo e($emp['employment_status']); ?></span>
                 <span class="ep-pill ep-pill-blue"><?php echo e($emp['employment_type'] ?: 'Full-Time'); ?></span>
                 <span class="ep-pill ep-pill-gray"><i class="fas fa-building me-1"></i><?php echo e($emp['branch_name'] ?: 'Head Office'); ?></span>
-                <?php if ($isHrEmployee && !$hasHrisAccount): ?><span class="ep-pill ep-pill-account-missing"><i class="fas fa-user-lock me-1" aria-hidden="true"></i>No HRIS account</span><?php endif; ?>
+                <?php if ($isHrEmployee && !$hasHrisAccount): ?><span class="ep-pill ep-pill-account-missing"><i class="fas fa-user-lock me-1" aria-hidden="true"></i>No HRMS account</span><?php endif; ?>
                 <?php if (!$hasPortalAccount): ?><span class="ep-pill ep-pill-account-missing"><i class="fas fa-user-lock me-1" aria-hidden="true"></i>No Employee Portal account</span><?php endif; ?>
             </div>
         </div>
