@@ -15,9 +15,13 @@ if (!is_string($level) || ($level !== '' && !in_array($level, $levels, true))) {
 $statusSql = performanceReportStatusSql();
 $finalSql = finalizedPerformanceSql('ev');
 
-$query = "
-    SELECT ev.total_score, ev.performance_level, e.employee_id,
-           CONCAT(e.first_name, ' ', e.last_name) as employee_name, e.job_title, d.department_name
+$page = max(1, (int)($_GET['page'] ?? 1));
+$pageSize = 10;
+$rankedQuery = "SELECT ev.total_score, ev.performance_level, e.employee_id,
+        CONCAT(e.first_name, ' ', e.last_name) AS employee_name, e.job_title, d.department_name,
+        ev.submitted_date, ev.evaluation_id,
+        ROW_NUMBER() OVER (PARTITION BY e.employee_id
+            ORDER BY COALESCE(ev.approved_date, ev.evaluation_period_end) DESC, ev.evaluation_id DESC) AS employee_row
     FROM evaluations ev
     JOIN employees e ON ev.employee_id = e.employee_id
     LEFT JOIN departments d ON e.department_id = d.department_id
@@ -25,14 +29,24 @@ $query = "
 ";
 
 if ($level !== '') {
-    $query .= " AND ev.performance_level = ?";
+    $rankedQuery .= " AND ev.performance_level = ?";
 }
+$fromWhere = ' FROM (' . $rankedQuery . ') ranked WHERE employee_row = 1';
 
-$query .= " ORDER BY ev.total_score DESC, ev.submitted_date DESC, ev.evaluation_id DESC";
-if ($level === '') $query .= " LIMIT 5";
+$countStmt = $conn->prepare('SELECT COUNT(*) AS total' . $fromWhere);
+if ($level !== '') $countStmt->bind_param('s', $level);
+$countStmt->execute();
+$total = (int)$countStmt->get_result()->fetch_assoc()['total'];
+$countStmt->close();
+$pages = max(1, (int)ceil($total / $pageSize));
+$page = min($page, $pages);
+$offset = ($page - 1) * $pageSize;
 
+$query = 'SELECT total_score, performance_level, employee_id, employee_name, job_title, department_name'
+    . $fromWhere . ' ORDER BY total_score DESC, submitted_date DESC, evaluation_id DESC LIMIT ? OFFSET ?';
 $stmt = $conn->prepare($query);
-if ($level !== '') $stmt->bind_param('s', $level);
+if ($level !== '') $stmt->bind_param('sii', $level, $pageSize, $offset);
+else $stmt->bind_param('ii', $pageSize, $offset);
 $stmt->execute();
 $result = $stmt->get_result();
 
@@ -44,8 +58,9 @@ if ($result->num_rows === 0) {
     exit;
 }
 
+echo '<div class="small text-muted px-3 pt-2">' . $total . ' unique employee' . ($total === 1 ? '' : 's') . '</div>';
 echo '<div class="list-group list-group-flush pt-2">';
-$rank = 1;
+$rank = $offset + 1;
 while ($tp = $result->fetch_assoc()) {
     $medal_color = ($rank == 1) ? '#ffd700' : (($rank == 2) ? '#c0c0c0' : (($rank == 3) ? '#cd7f32' : '#adb5bd'));
     
@@ -78,4 +93,17 @@ while ($tp = $result->fetch_assoc()) {
     $rank++;
 }
 echo '</div>';
+if ($pages > 1) {
+    echo '<nav class="d-flex align-items-center justify-content-between gap-2 p-3" aria-label="Top performers pages">';
+    echo '<button type="button" class="btn btn-sm btn-outline-secondary" data-performer-page="' . ($page - 1) . '"' . ($page === 1 ? ' disabled' : '') . '>Previous</button>';
+    echo '<div class="d-flex align-items-center gap-1">';
+    for ($number = max(1, $page - 1); $number <= min($pages, $page + 1); $number++) {
+        echo '<button type="button" class="btn btn-sm ' . ($number === $page ? 'btn-success' : 'btn-outline-secondary')
+            . '" data-performer-page="' . $number . '" aria-label="Page ' . $number . '"'
+            . ($number === $page ? ' aria-current="page" disabled' : '') . '>' . $number . '</button>';
+    }
+    echo '</div>';
+    echo '<button type="button" class="btn btn-sm btn-outline-secondary" data-performer-page="' . ($page + 1) . '"' . ($page === $pages ? ' disabled' : '') . '>Next</button>';
+    echo '</nav>';
+}
 ?>
