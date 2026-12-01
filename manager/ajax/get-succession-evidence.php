@@ -20,7 +20,7 @@ if ($employeeId < 1) {
     exit;
 }
 
-$employeeStmt = $conn->prepare("SELECT employee_id, job_title, hire_date FROM employees WHERE employee_id=? AND is_active=1 AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM evaluations WHERE employee_id=employees.employee_id AND status='Approved')");
+$employeeStmt = $conn->prepare("SELECT employee_id, employee_code, CONCAT(first_name, ' ', last_name) AS full_name, job_title, hire_date, employment_status FROM employees WHERE employee_id=? AND is_active=1 AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM evaluations WHERE employee_id=employees.employee_id AND deleted_at IS NULL AND (status='Approved' OR (status='Imported' AND is_historical=1)))");
 $employeeStmt->bind_param('i', $employeeId);
 $employeeStmt->execute();
 $employee = $employeeStmt->get_result()->fetch_assoc();
@@ -48,7 +48,7 @@ function successionEvidenceMonths(?string $from, ?string $to): ?int
     return $interval->y * 12 + $interval->m;
 }
 
-$evaluations = successionEvidenceRows($conn, "SELECT evaluation_type,evaluation_period_start,evaluation_period_end,total_score,approved_date FROM evaluations WHERE employee_id=? AND status='Approved' AND total_score IS NOT NULL ORDER BY approved_date DESC,evaluation_id DESC LIMIT 6", $employeeId);
+$evaluations = successionEvidenceRows($conn, "SELECT evaluation_type,evaluation_period_start,evaluation_period_end,total_score,kra_subtotal,behavior_average,performance_level,approved_date FROM evaluations WHERE employee_id=? AND deleted_at IS NULL AND (status='Approved' OR (status='Imported' AND is_historical=1)) AND total_score IS NOT NULL ORDER BY COALESCE(approved_date, evaluation_period_end) DESC,evaluation_id DESC LIMIT 6", $employeeId);
 $education = successionEvidenceRows($conn, 'SELECT education_level,school_name,degree_course,year_graduated,honors_received FROM employee_education WHERE employee_id=? ORDER BY education_id DESC', $employeeId);
 $trainings = successionEvidenceRows($conn, 'SELECT training_title,training_type,date_from,date_to,no_of_hours,conducted_by FROM employee_trainings WHERE employee_id=? ORDER BY date_from DESC,training_id DESC', $employeeId);
 $voluntary = successionEvidenceRows($conn, 'SELECT organization_name,position_nature,date_from,date_to,no_of_hours FROM employee_voluntary_work WHERE employee_id=? ORDER BY date_from DESC,voluntary_id DESC', $employeeId);

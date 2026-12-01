@@ -1400,11 +1400,57 @@ select option.position-group-label {
     color: var(--primary-light) !important;
 }
 
-/* ---------- Modals ---------- */
-.modal-content {
+/* ---------- Modals (aligned with .page-hero fadeup) ---------- */
+.modal:not(#imageModal):not(#employeePhotoModal).show .modal-dialog {
+    animation: fadeUp 0.28s ease-out;
+}
+
+.modal:not(#imageModal):not(#employeePhotoModal) .modal-content {
     border-radius: 16px;
-    border: none;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+    border: 1px solid #cbd9c2;
+    box-shadow: 0 22px 60px rgba(8, 46, 6, 0.24);
+    overflow: hidden;
+}
+
+.modal:not(#imageModal):not(#employeePhotoModal) .modal-header:not(.bg-danger):not(.bg-warning):not(.bg-info):not(.bg-dark):not(.bg-transparent):not(.epu-delete-modal-header):not(.creds-modal-header):not(.portal-modal-header):not(.modal-header-head):not(.modal-header-staff):not([style*="background"]) {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-mid) 50%, var(--hero-to) 100%);
+    border-bottom: 0;
+    color: #ffffff;
+    padding: 16px 22px;
+}
+
+.modal:not(#imageModal):not(#employeePhotoModal) .modal-header:not(.bg-danger):not(.bg-warning):not(.bg-info):not(.bg-dark):not(.bg-transparent):not(.epu-delete-modal-header):not(.creds-modal-header):not(.portal-modal-header):not(.modal-header-head):not(.modal-header-staff):not([style*="background"])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    pointer-events: none;
+}
+
+.modal:not(#imageModal):not(#employeePhotoModal) .modal-header:not(.bg-danger):not(.bg-warning):not(.bg-info):not(.bg-dark):not(.bg-transparent):not(.epu-delete-modal-header):not(.creds-modal-header):not(.portal-modal-header):not(.modal-header-head):not(.modal-header-staff):not([style*="background"]) .modal-title {
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 1.08rem;
+}
+
+.modal:not(#imageModal):not(#employeePhotoModal) .modal-header:not(.bg-danger):not(.bg-warning):not(.bg-info):not(.bg-dark):not(.bg-transparent):not(.epu-delete-modal-header):not(.creds-modal-header):not(.portal-modal-header):not(.modal-header-head):not(.modal-header-staff):not([style*="background"]) .modal-title i {
+    color: #f6d36c !important;
+}
+
+.modal:not(#imageModal):not(#employeePhotoModal) .modal-header:not(.bg-danger):not(.bg-warning):not(.bg-info):not(.bg-dark):not(.bg-transparent):not(.epu-delete-modal-header):not(.creds-modal-header):not(.portal-modal-header):not(.modal-header-head):not(.modal-header-staff):not([style*="background"]) .text-muted {
+    color: rgba(255, 255, 255, 0.78) !important;
+}
+
+.modal:not(#imageModal):not(#employeePhotoModal) .modal-header:not(.bg-danger):not(.bg-warning):not(.bg-info):not(.bg-dark):not(.bg-transparent):not(.epu-delete-modal-header):not(.creds-modal-header):not(.portal-modal-header):not(.modal-header-head):not(.modal-header-staff):not([style*="background"]) .btn-close {
+    filter: brightness(0) invert(1);
+    opacity: 0.85;
+}
+
+.modal:not(#imageModal):not(#employeePhotoModal) .modal-header:not(.bg-danger):not(.bg-warning):not(.bg-info):not(.bg-dark):not(.bg-transparent):not(.epu-delete-modal-header):not(.creds-modal-header):not(.portal-modal-header):not(.modal-header-head):not(.modal-header-staff):not([style*="background"]) .btn-close:hover {
+    opacity: 1;
 }
 
 .modal-header {
@@ -1421,8 +1467,9 @@ select option.position-group-label {
     padding: 20px;
 }
 
-.modal-footer {
-    border-top: 1px solid #f0f0f0;
+.modal:not(#imageModal):not(#employeePhotoModal) .modal-footer {
+    border-top: 1px solid #e4e9df;
+    background: #f7f9f4;
     padding: 12px 20px;
 }
 

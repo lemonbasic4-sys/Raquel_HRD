@@ -105,6 +105,80 @@ $overdue_count_watchlist  = count(array_filter($expiring_staff, static fn($r) =>
 $critical_count_watchlist = count(array_filter($expiring_staff, static fn($r) => $r['urgency'] === 'critical'));
 $warning_count_watchlist  = count(array_filter($expiring_staff, static fn($r) => $r['urgency'] === 'warning'));
 
+// Probationary readiness summary (for hero & watchlist context)
+$prob_total_count    = 0;
+$prob_eligible_count = 0;
+$prob_due_soon_count = 0;
+$today_ts = strtotime('today');
+foreach ($expiring_staff as $ws_prob) {
+    if (($ws_prob['employment_status'] ?? '') !== 'Probationary') {
+        continue;
+    }
+    $prob_total_count++;
+    if (!empty($ws_prob['probationary_regularization_eligible'])) {
+        $prob_eligible_count++;
+        continue;
+    }
+    $nextType = ($ws_prob['probationary_next_evaluation_type'] === 'Final') ? 'Final' : 'Initial';
+    $dueRaw   = $ws_prob['probationary_next_evaluation_due_date'] ?? null;
+    if (empty($dueRaw) && !empty($ws_prob['hire_date'])) {
+        $dueTsCalc = strtotime($ws_prob['hire_date'] . ' ' . ($nextType === 'Final' ? '+5 months' : '+3 months'));
+        $dueRaw    = $dueTsCalc ? date('Y-m-d', $dueTsCalc) : null;
+    }
+    if (!empty($dueRaw)) {
+        $dueTs = strtotime($dueRaw);
+        if ($dueTs !== false && (($dueTs - $today_ts) / 86400) <= 14) {
+            $prob_due_soon_count++;
+        }
+    }
+}
+
+// Pending Career Movements (matching sidebar badge scope)
+$pending_career_movements = [];
+try {
+    $cm_res = $conn->query("SELECT cm.movement_id, cm.employee_id, cm.movement_type, cm.new_position,
+            cm.effective_date, cm.request_source, cm.portal_workflow_stage,
+            CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
+            d.department_name, b.branch_name AS new_branch_name
+        FROM career_movements cm
+        INNER JOIN employees e ON e.employee_id = cm.employee_id
+        LEFT JOIN departments d ON d.department_id = e.department_id
+        LEFT JOIN branches b ON b.branch_id = cm.new_branch_id
+        WHERE e.is_active = 1 AND e.deleted_at IS NULL
+          AND (
+              (cm.approval_status = 'Pending' AND (cm.portal_workflow_stage IS NULL OR cm.request_source = 'HR Portal'))
+              OR (cm.request_source = 'Employee Portal' AND cm.portal_workflow_stage = 'Pending_HR_Supervisor')
+          )
+        ORDER BY cm.effective_date ASC, cm.movement_id DESC
+        LIMIT 5");
+    if ($cm_res) {
+        $pending_career_movements = $cm_res->fetch_all(MYSQLI_ASSOC);
+    }
+} catch (mysqli_sql_exception $e) {
+    $pending_career_movements = [];
+}
+
+// Last 5 evaluations validated/endorsed by this HR Supervisor
+$recent_validated_rows = [];
+if ($supervisor_user_id > 0) {
+    $rv_stmt = $conn->prepare("SELECT ev.evaluation_id, ev.employee_id, ev.evaluation_type, ev.total_score,
+            ev.endorsed_date, ev.status,
+            CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
+            d.department_name, et.template_name
+        FROM evaluations ev
+        INNER JOIN employees e ON e.employee_id = ev.employee_id
+        LEFT JOIN departments d ON d.department_id = e.department_id
+        LEFT JOIN evaluation_templates et ON et.template_id = ev.template_id
+        WHERE ev.endorsed_by = ?
+          AND ev.deleted_at IS NULL
+        ORDER BY ev.endorsed_date DESC, ev.evaluation_id DESC
+        LIMIT 5");
+    $rv_stmt->bind_param('i', $supervisor_user_id);
+    $rv_stmt->execute();
+    $recent_validated_rows = $rv_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $rv_stmt->close();
+}
+
 // ── Shared HR Validation Queue ──────────────────────────────────────────────
 $pending_rows = [];
 $pending_result = $conn->query("SELECT ev.*, CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
@@ -217,6 +291,9 @@ usort($pending_packages, static function ($a, $b) {
     return $aWaiting <=> $bWaiting;
 });
 
+$pending_packages_total   = count($pending_packages);
+$pending_packages_preview = array_slice($pending_packages, 0, 5);
+
 $annual_review_url       = BASE_URL . '/employee/team-evaluation-packages.php?category=regular&view=peers';
 $probationary_review_url = BASE_URL . '/employee/team-evaluation-packages.php?category=probationary';
 $validation_queue_url    = BASE_URL . '/supervisor/pending-endorsements.php';
@@ -296,7 +373,41 @@ $resolveQueueAvatarUrl = static function (?string $profilePicture): ?string {
     .supervisor-dashboard .annual-progress-item strong { display: block; color: #173d12; font-size: 1.15rem; }
     .supervisor-dashboard .annual-progress-item span { color: #52624e; font-size: .75rem; }
     .supervisor-dashboard .org-cycle-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-    .supervisor-dashboard .org-cycle-chip { border: 1px solid #e2eadf; border-radius: 12px; background: #f8fbf6; padding: 10px 12px; }
+    .supervisor-dashboard .org-cycle-chip { display: block; border: 1px solid #e2eadf; border-radius: 12px; background: #f8fbf6; padding: 10px 12px; text-decoration: none; transition: border-color .15s, background .15s, transform .15s; }
+    .supervisor-dashboard .org-cycle-chip:hover { border-color: #174b1b; background: #f0f7ee; transform: translateY(-1px); }
+    .supervisor-dashboard .probation-readiness-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        margin-top: 12px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 0.78rem;
+    }
+    .supervisor-dashboard .probation-readiness-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+    }
+    .supervisor-dashboard .probation-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.14);
+        color: #fff;
+        font-size: 0.74rem;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .supervisor-dashboard .probation-pill:hover { background: rgba(255, 255, 255, 0.24); color: #fff; }
     .supervisor-dashboard .org-cycle-chip-title { font-size: .82rem; font-weight: 700; color: #1b3d22; margin-bottom: 4px; }
     .supervisor-dashboard .org-cycle-chip-meta { font-size: .73rem; color: #5b6a5d; }
     @media (max-width: 767.98px) { .supervisor-dashboard .annual-progress-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
@@ -1080,7 +1191,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <i class="fas fa-users me-1"></i>Employees
                 </a>
                 <a href="career-movements.php" class="btn btn-sm px-3 fw-semibold" style="background:rgba(255,255,255,.1);color:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.18);border-radius:20px;font-size:.78rem;">
-                    <i class="fas fa-route me-1"></i>Career Movements
+                    <i class="fas fa-route me-1"></i>Career Movements<?php if (!empty($_sup_career_pending)): ?> <span class="badge bg-warning text-dark ms-1"><?php echo (int) $_sup_career_pending; ?></span><?php endif; ?>
                 </a>
                 <a href="analytics.php" class="btn btn-sm px-3 fw-semibold" style="background:rgba(255,255,255,.1);color:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.18);border-radius:20px;font-size:.78rem;">
                     <i class="fas fa-chart-bar me-1"></i>Analytics
@@ -1176,6 +1287,32 @@ document.addEventListener('DOMContentLoaded', function () {
             </a>
         </div>
     </div>
+
+    <?php if ($prob_total_count > 0 || !empty($_sup_career_pending)): ?>
+    <div class="probation-readiness-strip">
+        <div class="fw-semibold"><i class="fas fa-seedling me-1" style="color:#FFD97D;"></i>Probationary &amp; Career Readiness</div>
+        <div class="probation-readiness-pills">
+            <a href="#supervisorWatchlist" class="probation-pill">
+                <i class="fas fa-user-clock" style="color:#FFD97D;"></i><?php echo $prob_total_count; ?> Active Probationary
+            </a>
+            <?php if ($prob_due_soon_count > 0): ?>
+            <a href="#supervisorWatchlist" class="probation-pill" style="background:rgba(255,152,0,.28);">
+                <i class="fas fa-flag"></i><?php echo $prob_due_soon_count; ?> Eval Due &le;14d
+            </a>
+            <?php endif; ?>
+            <?php if ($prob_eligible_count > 0): ?>
+            <a href="#supervisorWatchlist" class="probation-pill" style="background:rgba(40,167,69,.28);">
+                <i class="fas fa-check-circle"></i><?php echo $prob_eligible_count; ?> Eligible for Regularization
+            </a>
+            <?php endif; ?>
+            <?php if (!empty($_sup_career_pending)): ?>
+            <a href="career-movements.php" class="probation-pill" style="background:rgba(255,193,7,.25);">
+                <i class="fas fa-route"></i><?php echo (int) $_sup_career_pending; ?> Pending Movement<?php echo (int) $_sup_career_pending === 1 ? '' : 's'; ?>
+            </a>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php endif; ?>
 </div>
 
 <?php if ($annual_cycle_progress || !empty($active_department_cycles)): ?>
@@ -1214,14 +1351,17 @@ document.addEventListener('DOMContentLoaded', function () {
             <?php endif; ?>
             <div class="org-cycle-strip">
                 <?php foreach ($active_department_cycles as $deptCycle): ?>
-                    <div class="org-cycle-chip">
-                        <div class="org-cycle-chip-title"><?php echo e($deptCycle['department_name']); ?></div>
+                    <a href="annual-evaluations.php?cycle_id=<?php echo (int) $deptCycle['cycle_id']; ?>" class="org-cycle-chip">
+                        <div class="org-cycle-chip-title d-flex justify-content-between align-items-center gap-2">
+                            <span><?php echo e($deptCycle['department_name']); ?></span>
+                            <i class="fas fa-arrow-right small text-muted"></i>
+                        </div>
                         <div class="org-cycle-chip-meta">
                             Self: <strong><?php echo $deptCycle['submitted']; ?>/<?php echo $deptCycle['total']; ?></strong> &middot;
                             360: <strong><?php echo $deptCycle['peer_received']; ?>/<?php echo $deptCycle['peer_expected']; ?></strong> &middot;
                             Head: <strong><?php echo $deptCycle['reviewed']; ?>/<?php echo $deptCycle['total']; ?></strong>
                         </div>
-                    </div>
+                    </a>
                 <?php endforeach; ?>
             </div>
         </div>
@@ -1242,8 +1382,8 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
             <div class="cc-body p-0">
                 <div class="approval-list">
-                    <?php if (!empty($pending_packages)): ?>
-                        <?php foreach ($pending_packages as $pkg):
+                    <?php if (!empty($pending_packages_preview)): ?>
+                        <?php foreach ($pending_packages_preview as $pkg):
                             $is_waiting = (($pkg['action_status'] ?? '') === 'Waiting');
                             $member_total = (int) ($pkg['member_total'] ?? 0);
                             $member_submitted = (int) ($pkg['member_submitted'] ?? 0);
@@ -1276,6 +1416,13 @@ document.addEventListener('DOMContentLoaded', function () {
                                 <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
+                        <?php if ($pending_packages_total > 5): ?>
+                            <div class="text-center pb-2">
+                                <a href="<?php echo e($annual_review_count > 0 && $probationary_review_count === 0 ? $annual_review_url : $probationary_review_url); ?>" class="text-decoration-none small text-muted hover-primary">
+                                    View all <?php echo number_format($pending_packages_total); ?> team evaluation reviews <i class="fas fa-arrow-right ms-1"></i>
+                                </a>
+                            </div>
+                        <?php endif; ?>
                     <?php else: ?>
                         <div class="empty-state-card">
                             <i class="fas fa-layer-group"></i>
@@ -1419,8 +1566,55 @@ document.addEventListener('DOMContentLoaded', function () {
     </div>
 </div>
 
+<?php if (!empty($pending_career_movements)): ?>
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="chart-card">
+            <div class="cc-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="mb-0"><i class="fas fa-route me-2"></i>Pending Career Movements</h5>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-warning-subtle text-dark border border-warning-subtle"><?php echo number_format((int) ($_sup_career_pending ?? count($pending_career_movements))); ?> pending</span>
+                    <a href="career-movements.php" class="btn btn-sm btn-outline-primary rounded-pill px-3">Manage Movements</a>
+                </div>
+            </div>
+            <div class="cc-body p-0">
+                <div class="approval-list">
+                    <?php foreach ($pending_career_movements as $cm):
+                        $namePartsCm = preg_split('/\s+/', trim($cm['employee_name'] ?? ''));
+                        $initialsCm  = strtoupper(substr($namePartsCm[0] ?? 'U', 0, 1) . substr($namePartsCm[1] ?? '', 0, 1));
+                        $targetBits  = array_filter([
+                            $cm['new_position'] ?? '',
+                            $cm['new_branch_name'] ?? '',
+                        ]);
+                    ?>
+                        <div class="approval-item">
+                            <div class="emp-info">
+                                <div class="avatar-circle"><?php echo e($initialsCm ?: 'U'); ?></div>
+                                <div class="details">
+                                    <h6><?php echo e($cm['employee_name']); ?></h6>
+                                    <span>
+                                        <strong><?php echo e($cm['movement_type']); ?></strong>
+                                        <?php if (!empty($targetBits)): ?> &rarr; <?php echo e(implode(' · ', $targetBits)); ?><?php endif; ?>
+                                        <?php if (!empty($cm['department_name'])): ?> &middot; <?php echo e($cm['department_name']); ?><?php endif; ?>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="status-meta d-none d-sm-block">
+                                <div class="fw-bold text-dark"><?php echo !empty($cm['effective_date']) ? formatDate($cm['effective_date']) : 'Pending date'; ?></div>
+                                <div class="x-small"><?php echo e($cm['request_source'] ?? 'HR Portal'); ?></div>
+                            </div>
+                            <a href="career-movements.php" class="btn btn-primary btn-review">Review</a>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php /* ── Non-Regular Personnel Watchlist (Supervisor) ── */ ?>
-<div class="watchlist-card">
+<div class="watchlist-card" id="supervisorWatchlist">
     <div class="watchlist-header">
         <div class="watchlist-header-left">
             <h5><i class="fas fa-exclamation-triangle me-2" style="color:#FFD97D"></i>Non-Regular Personnel Watchlist</h5>
@@ -1620,6 +1814,62 @@ document.addEventListener('DOMContentLoaded', function () {
             <button id="watchlist_next_btn" class="btn btn-sm btn-outline-success" style="border-radius: 8px; font-weight: 600; padding: 5px 12px; font-size: 0.78rem;">
                 Next<i class="fas fa-chevron-right ms-1"></i>
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- Recently Validated by You -->
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="chart-card">
+            <div class="cc-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="mb-0"><i class="fas fa-history me-2"></i>Recently Validated by You</h5>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-light text-muted border"><?php echo number_format($validated_total); ?> total</span>
+                    <a href="evaluation-history.php" class="btn btn-sm btn-outline-primary rounded-pill px-3">View History</a>
+                </div>
+            </div>
+            <div class="cc-body p-0">
+                <div class="approval-list">
+                    <?php if (empty($recent_validated_rows)): ?>
+                        <div class="empty-state-card">
+                            <i class="fas fa-clipboard-check"></i>
+                            <p class="mb-0">No validated evaluations recorded under your account yet.</p>
+                        </div>
+                    <?php else: ?>
+                        <?php foreach ($recent_validated_rows as $rv):
+                            $rvScore    = (float) ($rv['total_score'] ?? 0);
+                            $rvHasScore = $rv['total_score'] !== null && $rv['total_score'] !== '';
+                            $rvParts    = preg_split('/\s+/', trim($rv['employee_name'] ?? ''));
+                            $rvInitials = strtoupper(substr($rvParts[0] ?? 'U', 0, 1) . substr($rvParts[1] ?? '', 0, 1));
+                        ?>
+                            <div class="approval-item">
+                                <div class="emp-info">
+                                    <div class="avatar-circle"><?php echo e($rvInitials ?: 'U'); ?></div>
+                                    <div class="details">
+                                        <h6><?php echo e($rv['employee_name']); ?></h6>
+                                        <span>
+                                            <?php echo e($rv['template_name'] ?? ($rv['evaluation_type'] ?? 'Evaluation')); ?>
+                                            <?php if (!empty($rv['department_name'])): ?> &middot; <?php echo e($rv['department_name']); ?><?php endif; ?>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="score-meter d-none d-md-block">
+                                    <span class="score-val"><?php echo $rvHasScore ? number_format($rvScore, 2) . ' / 4' : '—'; ?></span>
+                                    <div class="progress" style="height: 4px;">
+                                        <div class="progress-bar <?php echo ($rvScore >= 3) ? 'bg-success' : (($rvScore >= 2) ? 'bg-primary' : 'bg-warning'); ?>" style="width: <?php echo $rvHasScore ? min(100, max(0, ($rvScore / 4) * 100)) : 0; ?>%;"></div>
+                                    </div>
+                                </div>
+                                <div class="status-meta d-none d-sm-block">
+                                    <div class="fw-bold text-dark"><?php echo !empty($rv['endorsed_date']) ? formatDate($rv['endorsed_date']) : '—'; ?></div>
+                                    <div class="x-small"><?php echo e($rv['status'] ?? 'Validated'); ?></div>
+                                </div>
+                                <a href="evaluation-history.php?q=<?php echo rawurlencode($rv['employee_name'] ?? ''); ?>" class="btn btn-outline-primary btn-review">View</a>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+            </div>
         </div>
     </div>
 </div>
