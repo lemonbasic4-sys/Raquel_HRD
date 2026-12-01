@@ -33,39 +33,14 @@ $active_employee_filter = "is_active = 1 AND deleted_at IS NULL AND employee_id 
 $emp_counts = $conn->query("SELECT
         COUNT(*) AS total_employees,
         COALESCE(SUM(CASE WHEN gender = 'Male' THEN 1 ELSE 0 END), 0) AS male_count,
-        COALESCE(SUM(CASE WHEN gender = 'Female' THEN 1 ELSE 0 END), 0) AS female_count
+        COALESCE(SUM(CASE WHEN gender = 'Female' THEN 1 ELSE 0 END), 0) AS female_count,
+        COALESCE(SUM(CASE WHEN employment_status = 'Probationary' THEN 1 ELSE 0 END), 0) AS probationary_count
     FROM employees
     WHERE {$active_employee_filter}")->fetch_assoc() ?: [];
-$total_employees = (int) ($emp_counts['total_employees'] ?? 0);
-$male_count      = (int) ($emp_counts['male_count'] ?? 0);
-$female_count    = (int) ($emp_counts['female_count'] ?? 0);
-
-// Pending Manager approvals (matching pending-approvals.php scope)
-$pending_evals = (int) ($conn->query("SELECT COUNT(*) AS c
-    FROM evaluations ev
-    INNER JOIN employees e ON e.employee_id = ev.employee_id
-    WHERE ev.status = 'Pending Manager'
-      AND ev.evaluation_type <> 'Quarterly'
-      AND ev.deleted_at IS NULL
-      AND e.is_active = 1
-      AND e.deleted_at IS NULL
-      AND e.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)")->fetch_assoc()['c'] ?? 0);
-
-// Consolidated Annual evaluation KPIs
-$annual_kpis = $conn->query("SELECT
-        AVG(CASE WHEN $dashboardStatus AND $dashboardFinal THEN ev.total_score ELSE NULL END) AS avg_score,
-        COALESCE(SUM(CASE WHEN $dashboardStatus AND $dashboardFinal THEN 1 ELSE 0 END), 0) AS approved_evals,
-        COALESCE(SUM(CASE WHEN ev.deleted_at IS NULL AND ev.submitted_date IS NOT NULL
-            AND MONTH(ev.submitted_date) = MONTH(CURRENT_DATE())
-            AND YEAR(ev.submitted_date) = YEAR(CURRENT_DATE()) THEN 1 ELSE 0 END), 0) AS new_evals_month
-    FROM evaluations ev
-    INNER JOIN employees e ON e.employee_id = ev.employee_id
-    WHERE ev.$dashboard_regular_eval_filter
-      AND ev.deleted_at IS NULL
-      AND e.deleted_at IS NULL")->fetch_assoc() ?: [];
-$avg_score       = round((float) ($annual_kpis['avg_score'] ?? 0), 1);
-$new_evals_month = (int) ($annual_kpis['new_evals_month'] ?? 0);
-$approved_evals  = (int) ($annual_kpis['approved_evals'] ?? 0);
+$total_employees    = (int) ($emp_counts['total_employees'] ?? 0);
+$male_count         = (int) ($emp_counts['male_count'] ?? 0);
+$female_count       = (int) ($emp_counts['female_count'] ?? 0);
+$probationary_count = (int) ($emp_counts['probationary_count'] ?? 0);
 
 $recent_hires = (int) $conn->query("SELECT COUNT(*) AS c FROM employees e
     WHERE e.deleted_at IS NULL AND e.hire_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
@@ -436,48 +411,56 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
     </div>
 
     <div class="col-6 col-xl-3">
-        <div class="stat-card">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="stat-value"><?php echo $pending_evals; ?></div>
-                    <div class="stat-label">Pending Evals</div>
+        <a href="pending-approvals.php" class="text-decoration-none" aria-label="View evaluations pending manager approval">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-value"><?php echo number_format((int) ($_mgr_approvals_pending ?? 0)); ?></div>
+                        <div class="stat-label">Pending Approvals<br><span style="text-transform:none;font-weight:400;">Awaiting your sign-off</span></div>
+                    </div>
+                    <i class="fas fa-check-double stat-icon" style="color:#ffc107;"></i>
                 </div>
-                <i class="fas fa-clock stat-icon" style="color:#ffc107;"></i>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="stat-card">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="stat-value"><?php echo $new_evals_month; ?></div>
-                    <div class="stat-label">Regular Evals This Month</div>
+        <a href="../employee/team-evaluation-packages.php" class="text-decoration-none" aria-label="View evaluation packages and team reviews">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-value"><?php echo number_format((int) ($_mgr_pkg_pending ?? 0)); ?></div>
+                        <div class="stat-label">Team Reviews<br><span style="text-transform:none;font-weight:400;">Annual &amp; probationary</span></div>
+                    </div>
+                    <i class="fas fa-layer-group stat-icon" style="color:#17a2b8;"></i>
                 </div>
-                <i class="fas fa-file-alt stat-icon text-white-50"></i>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="stat-card">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="stat-value"><?php echo number_format($avg_score, 2); ?> / 4</div>
-                    <div class="stat-label">Regular Average Score</div>
+        <a href="career-movements.php" class="text-decoration-none" aria-label="View pending career movements">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-value"><?php echo number_format((int) ($_mgr_career_pending ?? 0)); ?></div>
+                        <div class="stat-label">Career Movements<br><span style="text-transform:none;font-weight:400;">Pending approval</span></div>
+                    </div>
+                    <i class="fas fa-route stat-icon" style="color:#20c997;"></i>
                 </div>
-                <i class="fas fa-star stat-icon" style="color:#28a745;"></i>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="stat-card">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="stat-value"><?php echo $approved_evals; ?></div>
-                    <div class="stat-label">Finalized Regular Evals</div>
+        <a href="#managerWatchlist" class="text-decoration-none" aria-label="Jump to probationary and non-regular watchlist">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-value"><?php echo number_format($probationary_count); ?></div>
+                        <div class="stat-label">Probationary Staff<br><span style="text-transform:none;font-weight:400;"><?php echo ($overdue_count_watchlist + $critical_count_watchlist); ?> urgent in watchlist</span></div>
+                    </div>
+                    <i class="fas fa-user-clock stat-icon" style="color:#ff9f43;"></i>
                 </div>
-                <i class="fas fa-check-circle stat-icon" style="color:#20c997;"></i>
             </div>
-        </div>
+        </a>
     </div>
     </div>
 </div>
@@ -1095,7 +1078,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
     }
 </style>
 
-<div class="watchlist-card">
+<div class="watchlist-card" id="managerWatchlist">
     <div class="watchlist-header">
         <div class="watchlist-header-left">
             <h5><i class="fas fa-exclamation-triangle me-2" style="color:#FFD97D"></i>Non-Regular Personnel Watchlist</h5>
