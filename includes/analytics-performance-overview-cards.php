@@ -2,32 +2,46 @@
     <div class="col-12">
         <div class="chart-card">
             <div class="cc-header">
-                <h6><i class="fas fa-chart-bar me-2" style="color:#294306;"></i>Latest Rating Snapshot</h6>
-                <span class="badge bg-light text-muted"><?php echo number_format(array_sum($latest_rating_snapshot)); ?> employees</span>
+                <h6><i class="fas fa-chart-bar me-2" style="color:#294306;"></i>Performance Rating Overview</h6>
             </div>
             <div class="cc-body">
-                <p class="small text-muted mb-3">One latest finalized evaluation per employee in the selected evaluation group.</p>
-                <?php $snapshot_total = array_sum($latest_rating_snapshot); ?>
+                <?php $historical_total = array_sum($perf_dist); $snapshot_total = array_sum($latest_rating_snapshot); ?>
+                <p class="small text-muted mb-3">Finalized evaluations in the selected group. Historical counts include every result; latest counts include one result per employee. Both include employees with an existing profile.</p>
+                <div class="row g-2 mb-2 small fw-semibold text-muted">
+                    <div class="col-12 col-md-4">Rating</div>
+                    <div class="col-6 col-md-4">All Evaluations <span class="fw-normal">(<?php echo number_format($historical_total); ?> records)</span></div>
+                    <div class="col-6 col-md-4">Latest per Employee <span class="fw-normal">(<?php echo number_format($snapshot_total); ?> employees)</span></div>
+                </div>
                 <?php foreach ([
                     ['Outstanding', '#28a745'],
                     ['Exceeds Expectations', '#17a2b8'],
                     ['Meets Expectations', '#d5a600'],
                     ['Needs Improvement', '#dc3545']
                 ] as [$level, $color]):
-                    $count = $latest_rating_snapshot[$level];
-                    $percentage = $snapshot_total ? $count / $snapshot_total * 100 : 0;
+                    $historical_count = $perf_dist[$level];
+                    $latest_count = $latest_rating_snapshot[$level];
+                    $historical_percent = $historical_total ? $historical_count / $historical_total * 100 : 0;
+                    $latest_percent = $snapshot_total ? $latest_count / $snapshot_total * 100 : 0;
                 ?>
-                <div class="d-flex justify-content-between gap-2 small mb-1">
-                    <span class="fw-semibold"><?php echo e($level); ?></span>
-                    <span><?php echo number_format($count); ?> employees · <?php echo number_format($percentage, 1); ?>%</span>
-                </div>
-                <div class="progress mb-3" style="height:10px;" role="progressbar" aria-label="<?php echo e($level); ?>" aria-valuenow="<?php echo number_format($percentage, 1, '.', ''); ?>" aria-valuemin="0" aria-valuemax="100">
-                    <div class="progress-bar" style="width:<?php echo number_format($percentage, 1, '.', ''); ?>%;background:<?php echo $color; ?>;"></div>
+                <div class="row g-2 align-items-center py-2 border-top">
+                    <div class="col-12 col-md-4 small fw-semibold"><?php echo e($level); ?></div>
+                    <?php foreach ([
+                        ['All Evaluations', $historical_count, $historical_percent],
+                        ['Latest per Employee', $latest_count, $latest_percent]
+                    ] as [$basis, $count, $percent]): ?>
+                    <div class="col-6 col-md-4">
+                        <div class="d-flex justify-content-between gap-2 small mb-1">
+                            <span><?php echo number_format($count); ?></span>
+                            <span class="text-muted"><?php echo number_format($percent, 1); ?>%</span>
+                        </div>
+                        <div class="progress" style="height:10px;" role="progressbar" aria-label="<?php echo e($level . ' - ' . $basis); ?>" aria-valuenow="<?php echo number_format($percent, 1, '.', ''); ?>" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar" style="width:<?php echo number_format($percent, 1, '.', ''); ?>%;background:<?php echo $color; ?>;"></div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
                 </div>
                 <?php endforeach; ?>
-                <?php if ($snapshot_total === 0): ?>
-                <p class="small text-muted mb-0">No finalized evaluations yet.</p>
-                <?php endif; ?>
+                <?php if ($historical_total === 0): ?><p class="small text-muted mt-3 mb-0">No finalized evaluations yet.</p><?php endif; ?>
             </div>
         </div>
     </div>

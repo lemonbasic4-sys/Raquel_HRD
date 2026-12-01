@@ -27,38 +27,39 @@ $where  = "WHERE $reportStatus AND $finalized_eval_filter AND $evaluation_type_f
 
 /* ── Summary Stats ──────────────────────────────────────────────────────── */
 $stats_q = $conn->prepare(
-    "SELECT COUNT(*) AS total, COUNT(DISTINCT ev.employee_id) AS unique_employees,
-            ROUND(AVG(ev.total_score), 2) AS avg_score,
-            SUM(ev.performance_level = 'Outstanding')        AS outstanding,
-            SUM(ev.performance_level = 'Needs Improvement')  AS needs_imp
+    "SELECT COUNT(*) AS total,
+            ROUND(AVG(ev.total_score), 2) AS avg_score
      FROM evaluations ev
      LEFT JOIN employees e ON ev.employee_id = e.employee_id
-     $where AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)");
+     $where AND e.deleted_at IS NULL
+     AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)");
 $stats_q->execute();
 $stats = $stats_q->get_result()->fetch_assoc();
 $stats_q->close();
 
 $total_evals = (int)($stats['total']       ?? 0);
-$unique_evaluated_employees = (int)($stats['unique_employees'] ?? 0);
 $avg_score   = (float)($stats['avg_score'] ?? 0);
-$outstanding = (int)($stats['outstanding'] ?? 0);
-$needs_imp   = (int)($stats['needs_imp']   ?? 0);
 
 /* ── Performance Distribution ───────────────────────────────────────────── */
 $perf_dist = ['Outstanding' => 0, 'Exceeds Expectations' => 0,
                'Meets Expectations' => 0, 'Needs Improvement' => 0];
 $perf_q = $conn->prepare(
-    "SELECT ev.performance_level, COUNT(*) AS cnt
+    "SELECT COALESCE(NULLIF(ev.performance_level, ''),
+        CASE WHEN ev.total_score >= 3.60 THEN 'Outstanding'
+             WHEN ev.total_score >= 2.60 THEN 'Exceeds Expectations'
+             WHEN ev.total_score >= 2.00 THEN 'Meets Expectations'
+             ELSE 'Needs Improvement' END) AS performance_level, COUNT(*) AS cnt
      FROM evaluations ev
      LEFT JOIN employees e ON ev.employee_id = e.employee_id
-     $where AND ev.performance_level IS NOT NULL
+     $where AND e.deleted_at IS NULL
      AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
-     GROUP BY ev.performance_level");
+     GROUP BY performance_level");
 $perf_q->execute();
 $pr = $perf_q->get_result();
 while ($row = $pr->fetch_assoc())
     if (isset($perf_dist[$row['performance_level']])) $perf_dist[$row['performance_level']] = (int)$row['cnt'];
 $perf_q->close();
+$outstanding = $perf_dist['Outstanding'];
 
 /* ── Top Branch summary ─────────────────────────────────────────────────── */
 $branch_data = [];
@@ -499,7 +500,8 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <div class="stat-value"><?php echo number_format($total_evals); ?></div>
-                        <div class="stat-label">Total Evaluations</div>
+                        <div class="stat-label">Finalized Evaluations</div>
+                        <div class="small text-white-50 mt-1">All records in selected group</div>
                     </div>
                     <i class="fas fa-file-alt stat-icon text-white-50"></i>
                 </div>
@@ -511,6 +513,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                     <div>
                         <div class="stat-value"><?php echo number_format($avg_score, 2); ?></div>
                         <div class="stat-label">Average Score</div>
+                        <div class="small text-white-50 mt-1">All finalized evaluations</div>
                     </div>
                     <i class="fas fa-chart-line stat-icon" style="color:#BD9414;"></i>
                 </div>
@@ -521,7 +524,8 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <div class="stat-value"><?php echo number_format($outstanding); ?></div>
-                        <div class="stat-label">Outstanding</div>
+                        <div class="stat-label">Outstanding Evaluations</div>
+                        <div class="small text-white-50 mt-1">All records in selected group</div>
                     </div>
                     <i class="fas fa-star stat-icon" style="color:#BD9414;"></i>
                 </div>
@@ -532,7 +536,8 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <div class="stat-value" style="font-size:1.1rem;padding-top:4px;"><?php echo e($top_branch); ?></div>
-                        <div class="stat-label">Top Branch · <?php echo number_format($top_branch_avg,2); ?></div>
+                        <div class="stat-label">Top Branch</div>
+                        <div class="small text-white-50 mt-1">Latest employee scores · <?php echo number_format($top_branch_avg,2); ?> / 4</div>
                     </div>
                     <i class="fas fa-trophy stat-icon" style="color:#BD9414;"></i>
                 </div>
@@ -791,38 +796,6 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
     </div>
     <!-- ═══════════════════════ TAB 1: OVERVIEW ═══════════════════════ -->
     <div class="tab-pane fade<?php echo $analyticsTab === 'overview' ? ' show active' : ''; ?>" id="overview" role="tabpanel">
-        <div class="row g-3 mb-3">
-            <!-- Performance Distribution -->
-            <div class="col-12">
-                <div class="chart-card">
-                    <div class="cc-header">
-                        <h6><i class="fas fa-chart-pie me-2" style="color:#294306;"></i>Performance Distribution</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format($total_evals); ?> evaluations · <?php echo number_format($unique_evaluated_employees); ?> employees</span>
-                    </div>
-                    <div class="cc-body">
-                        <div class="chart-wrap" style="height:240px;">
-                            <canvas id="perfPieChart"></canvas>
-                        </div>
-                        <!-- Legend pills -->
-                        <div class="d-flex flex-wrap gap-2 mt-3">
-                            <?php foreach ([
-                                'Outstanding'          => ['#28a745', $perf_dist['Outstanding']],
-                                'Exceeds Exp.'         => ['#17a2b8', $perf_dist['Exceeds Expectations']],
-                                'Meets Exp.'           => ['#ffc107', $perf_dist['Meets Expectations']],
-                                'Needs Impr.'          => ['#dc3545', $perf_dist['Needs Improvement']],
-                            ] as $lbl => [$col, $cnt]): ?>
-                            <span style="display:inline-flex;align-items:center;gap:5px;font-size:.72rem;font-weight:600;color:#555;">
-                                <span style="width:10px;height:10px;border-radius:50%;background:<?php echo $col; ?>;display:inline-block;flex-shrink:0;"></span>
-                                <?php echo e($lbl); ?> <span style="color:#aaa;">(<?php echo $cnt; ?>)</span>
-                            </span>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
         <?php require __DIR__ . '/../includes/analytics-performance-overview-cards.php'; ?>
     </div>
 
@@ -1344,33 +1317,6 @@ document.addEventListener('DOMContentLoaded', function () {
     /* ── shared defaults ── */
     Chart.defaults.font.family = "'Inter','Segoe UI',sans-serif";
     Chart.defaults.font.size   = 11;
-
-    /* ── 1. Performance Distribution (Doughnut) ── */
-    new Chart(document.getElementById('perfPieChart'), {
-        type: 'doughnut',
-        data: {
-            labels: ['Outstanding','Exceeds Expectations','Meets Expectations','Needs Improvement'],
-            datasets: [{
-                data: [<?php echo implode(',', array_values($perf_dist)); ?>],
-                backgroundColor: ['#28a745','#17a2b8','#ffc107','#dc3545'],
-                borderWidth: 3, borderColor: '#fff',
-                hoverOffset: 8
-            }]
-        },
-        options: {
-            responsive: true, maintainAspectRatio: false, cutout: '65%',
-            plugins: {
-                legend: { display: false },
-                tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` } }
-            },
-            animation: {
-                animateRotate: true,
-                animateScale: true,
-                duration: 1500,
-                easing: 'easeInOutQuart'
-            }
-        }
-    });
 
     /* ── [NEW] 3. Department KRA vs. Behavior Breakdown Chart ── */
     <?php if (!empty($kra_beh_data)): ?>
