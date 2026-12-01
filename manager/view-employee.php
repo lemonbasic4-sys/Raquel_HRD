@@ -1909,17 +1909,23 @@ $hero_name = trim($emp['first_name'] . ' ' . ($emp['middle_name'] ? $emp['middle
     .employee-profile-page .detail-item { padding: 10px !important; }
     .employee-profile-page .detail-value { overflow-wrap: anywhere; }
 }
-#imageModal {
+#employeePhotoModal {
     background: rgba(0, 0, 0, 0.88);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     z-index: 2000;
 }
-#imageModal .modal-dialog {
+#employeePhotoModal .modal-dialog {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(100% - 32px);
     max-width: min(92vw, 420px);
-    margin: 1.5rem auto;
+    min-height: 0;
+    margin: 0 !important;
+    transform: translate(-50%, -50%) !important;
 }
-#imageModal .image-modal-close-btn {
+#employeePhotoModal .image-modal-close-btn {
     position: fixed;
     top: max(16px, env(safe-area-inset-top, 16px));
     right: 16px;
@@ -1940,8 +1946,8 @@ $hero_name = trim($emp['first_name'] . ' ' . ($emp['middle_name'] ? $emp['middle
     -webkit-backdrop-filter: blur(8px);
     transition: all 0.2s ease;
 }
-#imageModal .image-modal-close-btn:hover,
-#imageModal .image-modal-close-btn:active {
+#employeePhotoModal .image-modal-close-btn:hover,
+#employeePhotoModal .image-modal-close-btn:active {
     background: rgba(0, 0, 0, 0.88);
     color: #ffffff;
     transform: scale(1.06);
@@ -1952,7 +1958,7 @@ $hero_name = trim($emp['first_name'] . ' ' . ($emp['middle_name'] ? $emp['middle
     justify-content: center;
     max-width: 100%;
 }
-#imageModal #fullImage {
+#employeePhotoModal #employeePhotoImage {
     max-width: min(84vw, 360px) !important;
     max-height: min(52vh, 360px) !important;
     width: auto !important;
@@ -1966,12 +1972,11 @@ $hero_name = trim($emp['first_name'] . ' ' . ($emp['middle_name'] ? $emp['middle
     margin: 0 auto !important;
 }
 .image-modal-toolbar { display:flex; justify-content:flex-end; padding:0 6px 4px; }
-#imageModal .image-modal-close-btn { position:static; width:44px; height:44px; flex:0 0 44px; margin:0; }
+#employeePhotoModal .image-modal-close-btn { position:static; width:44px; height:44px; flex:0 0 44px; margin:0; }
 @media (max-width: 767.98px) {
-    #imageModal.show { display:flex !important; align-items:center; justify-content:center; padding:16px; }
-    #imageModal .modal-dialog { width:min(100%, 420px); max-width:420px; min-height:0; margin:0 !important; }
-    #imageModal .modal-content { max-height:calc(100dvh - 32px); }
-    #imageModal #fullImage { max-width:min(78vw, 340px) !important; max-height:min(48dvh, 340px) !important; }
+    #employeePhotoModal .modal-dialog { max-width:420px; }
+    #employeePhotoModal .modal-content { max-height:calc(100dvh - 32px); }
+    #employeePhotoModal #employeePhotoImage { max-width:min(78vw, 340px) !important; max-height:min(48dvh, 340px) !important; }
 }
 </style>
 
@@ -3411,15 +3416,15 @@ foreach ($completionSections as $k => $done) {
 
 
 <!-- Full Image View Modal -->
-<div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="employeePhotoModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content bg-transparent border-0 shadow-none position-relative">
             <div class="image-modal-toolbar"><button type="button" class="image-modal-close-btn" data-bs-dismiss="modal" aria-label="Close photo viewer" title="Close photo viewer"><i class="fas fa-times" aria-hidden="true"></i></button></div>
             <div class="modal-body p-2 text-center d-flex flex-column align-items-center justify-content-center">
                 <div class="image-frame-container mb-2">
-                    <img id="fullImage" src="" alt="Employee Profile Photo">
+                    <img id="employeePhotoImage" src="" alt="Employee Profile Photo">
                 </div>
-                <h6 id="fullImageName" class="text-white fw-bold mb-2" style="font-size: 1rem; text-shadow: 0 2px 6px rgba(0,0,0,0.7);"></h6>
+                <h6 id="employeePhotoName" class="text-white fw-bold mb-2" style="font-size: 1rem; text-shadow: 0 2px 6px rgba(0,0,0,0.7);"></h6>
                 <button type="button" class="btn btn-sm btn-light rounded-pill px-4 py-1.5 fw-semibold shadow-sm" data-bs-dismiss="modal" style="font-size: 0.85rem;">
                     <i class="fas fa-times me-1"></i> Close
                 </button>
@@ -3432,11 +3437,11 @@ foreach ($completionSections as $k => $done) {
 
 <script>
     function viewFullImage(src, name) {
-        const modalElement = document.getElementById('imageModal');
+        const modalElement = document.getElementById('employeePhotoModal');
         if (modalElement.parentElement !== document.body) document.body.appendChild(modalElement);
         const modal = new bootstrap.Modal(modalElement);
-        document.getElementById('fullImage').src = src;
-        document.getElementById('fullImageName').textContent = name;
+        document.getElementById('employeePhotoImage').src = src;
+        document.getElementById('employeePhotoName').textContent = name;
         modal.show();
     }
 

@@ -1530,15 +1530,15 @@ $hero_name = trim($emp['first_name'] . ' ' . ($emp['middle_name'] ? $emp['middle
     .employee-profile-page .detail-value { font-size: .82rem; line-height: 1.35; overflow-wrap: anywhere; }
 }
 @media (max-width: 767.98px) {
-    #imageModal .modal-dialog { max-width: min(92vw, 420px); margin: auto; }
-    #imageModal .modal-body {
+    #employeePhotoModal .modal-dialog { max-width: min(92vw, 420px); margin: auto; }
+    #employeePhotoModal .modal-body {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         padding: 12px !important;
     }
-    #imageModal #fullImage {
+    #employeePhotoModal #employeePhotoImage {
         display: block;
         width: auto !important;
         height: auto !important;
@@ -1547,7 +1547,7 @@ $hero_name = trim($emp['first_name'] . ' ' . ($emp['middle_name'] ? $emp['middle
         object-fit: contain;
         margin: 0 auto;
     }
-    #imageModal .image-modal-close-btn {
+    #employeePhotoModal .image-modal-close-btn {
         position: fixed;
         top: calc(env(safe-area-inset-top, 0px) + 16px);
         right: 16px;
@@ -1566,12 +1566,21 @@ $hero_name = trim($emp['first_name'] . ' ' . ($emp['middle_name'] ? $emp['middle
     }
 }
 .image-modal-toolbar { display:flex; justify-content:flex-end; padding:0 6px 4px; }
-#imageModal .image-modal-close-btn { position:static; width:44px; height:44px; flex:0 0 44px; margin:0; }
+#employeePhotoModal .modal-dialog {
+    position:absolute;
+    top:50%;
+    left:50%;
+    width:calc(100% - 32px);
+    max-width:420px;
+    min-height:0;
+    margin:0 !important;
+    transform:translate(-50%, -50%) !important;
+}
+#employeePhotoModal .image-modal-close-btn { position:static; width:44px; height:44px; flex:0 0 44px; margin:0; }
 @media (max-width: 767.98px) {
-    #imageModal.show { display:flex !important; align-items:center; justify-content:center; padding:16px; }
-    #imageModal .modal-dialog { width:min(100%, 420px); max-width:420px; min-height:0; margin:0 !important; }
-    #imageModal .modal-content { max-height:calc(100dvh - 32px); }
-    #imageModal #fullImage { max-width:min(78vw, 340px) !important; max-height:min(48dvh, 340px) !important; }
+    #employeePhotoModal .modal-dialog { max-width:420px; }
+    #employeePhotoModal .modal-content { max-height:calc(100dvh - 32px); }
+    #employeePhotoModal #employeePhotoImage { max-width:min(78vw, 340px) !important; max-height:min(48dvh, 340px) !important; }
 }
 </style>
 
@@ -2968,13 +2977,13 @@ foreach ($completionSections as $k => $done) {
 
 
 <!-- Full Image View Modal -->
-<div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="employeePhotoModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content bg-transparent border-0 shadow-lg position-relative">
             <div class="image-modal-toolbar"><button type="button" class="image-modal-close-btn" data-bs-dismiss="modal" aria-label="Close photo viewer" title="Close photo viewer"><i class="fas fa-times" aria-hidden="true"></i></button></div>
             <div class="modal-body p-0 text-center">
-                <img id="fullImage" src="" class="img-fluid rounded shadow" style="max-height: 85vh; background-color: #ffffff;">
-                <h6 id="fullImageName" class="text-white mt-3 fw-bold"></h6>
+                <img id="employeePhotoImage" src="" class="img-fluid rounded shadow" style="max-height: 85vh; background-color: #ffffff;">
+                <h6 id="employeePhotoName" class="text-white mt-3 fw-bold"></h6>
             </div>
         </div>
     </div>
@@ -2982,11 +2991,11 @@ foreach ($completionSections as $k => $done) {
 
 <script>
     function viewFullImage(src, name) {
-        const modalElement = document.getElementById('imageModal');
+        const modalElement = document.getElementById('employeePhotoModal');
         if (modalElement.parentElement !== document.body) document.body.appendChild(modalElement);
         const modal = new bootstrap.Modal(modalElement);
-        document.getElementById('fullImage').src = src;
-        document.getElementById('fullImageName').textContent = name;
+        document.getElementById('employeePhotoImage').src = src;
+        document.getElementById('employeePhotoName').textContent = name;
         modal.show();
     }
 
