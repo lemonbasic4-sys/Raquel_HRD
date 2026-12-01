@@ -116,22 +116,6 @@ $bq->close();
 $top_branch     = count($branch_data) ? $branch_data[0]['label'] : 'N/A';
 $top_branch_avg = count($branch_data) ? $branch_data[0]['value'] : 0;
 
-/* ── Department Breakdown ────────────────────────────────────────────────── */
-$dept_data = [];
-$dq = $conn->prepare(
-    "SELECT d.department_name,
-            ROUND(AVG(ev.total_score), 2) AS avg_score,
-            COUNT(*) AS cnt
-     FROM evaluations ev
-     INNER JOIN employees   e ON ev.employee_id  = e.employee_id
-     INNER JOIN departments d ON e.department_id = d.department_id
-     $where AND d.department_name IS NOT NULL
-     AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
-     GROUP BY d.department_id, d.department_name ORDER BY avg_score DESC");
-$dq->execute();
-$dept_data = $dq->get_result()->fetch_all(MYSQLI_ASSOC);
-$dq->close();
-
 /* ── Top Performers (Ranked by Average Score across all evaluations) ──────── */
 $tq = $conn->prepare(
     "SELECT CONCAT(e.first_name,' ',e.last_name) AS name, e.job_title,
@@ -1015,46 +999,6 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 
     <!-- ═══════════════════════ TAB 2: ORGANIZATIONAL BREAKDOWN ═══════════════════════ -->
     <div class="tab-pane fade<?php echo $analyticsTab === 'org' ? ' show active' : ''; ?>" id="org" role="tabpanel">
-        <div class="row g-3 mb-3">
-            <!-- Department Breakdown -->
-            <div class="col-12">
-                <div class="chart-card">
-                    <div class="cc-header">
-                        <h6><i class="fas fa-sitemap me-2" style="color:#294306;"></i>Department Breakdown</h6>
-                        <span style="font-size:.7rem;color:#aaa;"><?php echo count($dept_data); ?> departments</span>
-                    </div>
-                    <div class="cc-body p-0" style="overflow-y:auto;max-height:340px;">
-                        <?php if (empty($dept_data)): ?>
-                        <div class="empty-state"><i class="fas fa-building"></i><div>No department data.</div></div>
-                        <?php else: ?>
-                        <table class="dept-table">
-                            <thead><tr>
-                                <th>Department</th>
-                                <th>Avg</th>
-                                <th>Score</th>
-                            </tr></thead>
-                            <tbody>
-                            <?php
-                            $max_dept = max(array_column($dept_data,'avg_score'));
-                            foreach ($dept_data as $d):
-                                $dpct = $max_dept > 0 ? round($d['avg_score']/$max_dept*100) : 0;
-                            ?>
-                            <tr>
-                                <td><span class="fw-semibold" style="font-size:.8rem;"><?php echo e($d['department_name']); ?></span>
-                                    <br><span style="font-size:.68rem;color:#aaa;"><?php echo $d['cnt']; ?> eval<?php echo $d['cnt']!=1?'s':''; ?></span>
-                                </td>
-                                <td><div class="dept-bar-wrap"><div class="dept-bar-fill" style="width:<?php echo $dpct; ?>%;"></div></div></td>
-                                <td><strong style="color:#294306;"><?php echo number_format($d['avg_score'],2); ?></strong></td>
-                            </tr>
-                            <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <!-- NEW KRA vs. Behavior Breakdown Chart -->
         <div class="row g-3 mb-3">
             <div class="col-12">
