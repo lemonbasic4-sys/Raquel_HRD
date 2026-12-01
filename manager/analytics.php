@@ -88,25 +88,29 @@ foreach ($trendStmt->get_result() as $row) {
 $trendStmt->close();
 $trend_label = 'By Year';
 
-/* ── Branch Comparison ─────────────────────────────────────────────────── */
-$br_where = "WHERE $reportStatus AND $finalized_eval_filter AND $evaluation_type_filter";
-
+/* ── Top Branch summary ─────────────────────────────────────────────────── */
 $branch_data = [];
 $bq = $conn->prepare(
     "SELECT b.branch_name,
-            ROUND(AVG(ev.total_score), 2) AS avg_score,
-            COUNT(ev.evaluation_id)        AS eval_count
-     FROM evaluations ev
-     INNER JOIN employees e ON ev.employee_id = e.employee_id
-     INNER JOIN branches  b ON e.branch_id    = b.branch_id
-     $br_where AND b.branch_name IS NOT NULL
-     AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
+            ROUND(AVG(recent.total_score), 2) AS avg_score,
+            COUNT(*) AS employee_count
+     FROM (
+         SELECT ev.employee_id, ev.total_score,
+                ROW_NUMBER() OVER (PARTITION BY ev.employee_id
+                    ORDER BY COALESCE($reportDate, ev.evaluation_period_end) DESC, ev.evaluation_id DESC) AS latest_row
+         FROM evaluations ev
+         WHERE $reportStatus AND $finalized_eval_filter AND $evaluation_type_filter
+           AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
+     ) recent
+     INNER JOIN employees e ON recent.employee_id = e.employee_id
+     INNER JOIN branches b ON e.branch_id = b.branch_id
+     WHERE recent.latest_row = 1 AND b.branch_name IS NOT NULL AND e.deleted_at IS NULL
      GROUP BY b.branch_id, b.branch_name
      ORDER BY avg_score DESC");
 $bq->execute();
 $br = $bq->get_result();
 while ($row = $br->fetch_assoc())
-    $branch_data[] = ['label' => $row['branch_name'], 'value' => (float)$row['avg_score'], 'count' => (int)$row['eval_count']];
+    $branch_data[] = ['label' => $row['branch_name'], 'value' => (float)$row['avg_score'], 'count' => (int)$row['employee_count']];
 $bq->close();
 
 $top_branch     = count($branch_data) ? $branch_data[0]['label'] : 'N/A';
@@ -425,15 +429,6 @@ $demo_ops_branch_q = $conn->query("
 if ($demo_ops_branch_q) {
     while ($r = $demo_ops_branch_q->fetch_assoc()) $demo_ops_branches[] = $r;
 }
-
-/* ── Branch color palette (26 brand-harmonious colors) ─────────────────── */
-$palette = ['#294306','#BD9414','#D71920','#2E86AB','#3BB273',
-            '#7B2D8B','#F18F01','#44BBA4','#E94F37','#386FA4',
-            '#59A608','#9B2226','#0077B6','#F77F00','#5C4033',
-            '#00B4D8','#80B918','#E63946','#457B9D','#6A0572',
-            '#C77DFF','#52B788','#F4A261','#2D6A4F','#E9C46A','#A8DADC'];
-$branch_colors = [];
-foreach ($branch_data as $i => $_) $branch_colors[] = $palette[$i % count($palette)];
 
 /* ── Badge helpers ──────────────────────────────────────────────────────── */
 $level_meta = [
@@ -1021,39 +1016,8 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
     <!-- ═══════════════════════ TAB 2: ORGANIZATIONAL BREAKDOWN ═══════════════════════ -->
     <div class="tab-pane fade<?php echo $analyticsTab === 'org' ? ' show active' : ''; ?>" id="org" role="tabpanel">
         <div class="row g-3 mb-3">
-            <!-- Branch Comparison -->
-            <div class="col-lg-6">
-                <div class="chart-card">
-                    <div class="cc-header">
-                        <h6><i class="fas fa-code-branch me-2" style="color:#294306;"></i>Branch Comparison</h6>
-                        <span style="font-size:.7rem;color:#aaa;"><?php echo count($branch_data); ?> branches</span>
-                    </div>
-                    <div class="cc-body" style="overflow-y:auto;max-height:340px;padding-right:4px;">
-                        <?php if (empty($branch_data)): ?>
-                        <div class="empty-state"><i class="fas fa-building" style="color:#ddd;"></i><div>No branch data yet.</div></div>
-                        <?php else:
-                            $max_b = max(array_column($branch_data,'value'));
-                            foreach ($branch_data as $idx => $b):
-                                $pct = $max_b > 0 ? round($b['value'] / $max_b * 100) : 0;
-                                $color = $palette[$idx % count($palette)];
-                                $rankClass = $idx === 0 ? 'gold' : ($idx === 1 ? 'silver' : ($idx === 2 ? 'bronze' : 'plain'));
-                        ?>
-                        <div class="branch-row">
-                            <div class="branch-rank <?php echo $rankClass; ?>" style="<?php echo $idx > 2 ? "background:$color;" : ''; ?>"><?php echo $idx+1; ?></div>
-                            <div class="branch-name" title="<?php echo e($b['label']); ?>"><?php echo e($b['label']); ?></div>
-                            <div class="branch-bar-wrap">
-                                <div class="branch-bar-fill" style="width:<?php echo $pct; ?>%;background:<?php echo $color; ?>;"></div>
-                            </div>
-                            <div class="branch-score"><?php echo number_format($b['value'],2); ?></div>
-                            <div class="branch-count"><?php echo $b['count']; ?> <span style="font-size:.62rem;">eval<?php echo $b['count']!=1?'s':''; ?></span></div>
-                        </div>
-                        <?php endforeach; endif; ?>
-                    </div>
-                </div>
-            </div>
-
             <!-- Department Breakdown -->
-            <div class="col-lg-6">
+            <div class="col-12">
                 <div class="chart-card">
                     <div class="cc-header">
                         <h6><i class="fas fa-sitemap me-2" style="color:#294306;"></i>Department Breakdown</h6>
