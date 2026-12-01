@@ -93,6 +93,27 @@ while ($row = $branch_q->fetch_assoc()) {
     $branch_comp_data[] = ['label' => $row['branch_name'], 'value' => round($row['avg_score'], 1)];
 }
 
+// Each employee contributes their latest finalized Annual behavior score once.
+$top_departments = $conn->query("SELECT d.department_name,
+        ROUND(AVG(ev.behavior_average), 2) AS avg_behavior,
+        COUNT(*) AS employee_count
+    FROM evaluations ev
+    JOIN employees e ON e.employee_id = ev.employee_id
+    JOIN departments d ON d.department_id = e.department_id
+    WHERE $dashboardStatus AND $dashboardFinal
+      AND ev.evaluation_type = 'Annual' AND ev.behavior_average IS NOT NULL
+      AND e.deleted_at IS NULL
+      AND ev.evaluation_id = (
+          SELECT ev2.evaluation_id FROM evaluations ev2
+          WHERE ev2.employee_id = ev.employee_id AND ev2.evaluation_type = 'Annual'
+            AND ev2.status = 'Approved' AND ev2.behavior_average IS NOT NULL
+            AND ev2.deleted_at IS NULL
+          ORDER BY COALESCE(ev2.approved_date, ev2.evaluation_period_end) DESC, ev2.evaluation_id DESC
+          LIMIT 1
+      )
+    GROUP BY d.department_id, d.department_name
+    ORDER BY avg_behavior DESC, employee_count DESC, d.department_name ASC");
+
 // 6. Age Distribution Data
 $age_dist_q = $conn->query("
     SELECT
@@ -606,6 +627,36 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
                 <div class="dashboard-chart-wrap" style="height: 270px;">
                     <canvas id="branchComparisonChart"></canvas>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="chart-card">
+            <div class="cc-header">
+                <h5><i class="fas fa-award me-2 text-warning"></i>Top Performing Departments <small class="text-muted fw-normal">· Core Behaviors &amp; Values</small></h5>
+            </div>
+            <div class="cc-body">
+                <p class="small text-muted mb-3">Average of each employee's latest finalized Annual behavior score, grouped by current department.</p>
+                <?php if ($top_departments->num_rows === 0): ?>
+                    <div class="text-center text-muted py-4">No finalized Annual behavior scores yet.</div>
+                <?php else: ?>
+                    <div class="row g-3">
+                        <?php $department_rank = 1; while ($department = $top_departments->fetch_assoc()): ?>
+                            <div class="col-12 col-md-6 col-xl-4">
+                                <div class="border rounded-3 p-3 h-100 d-flex align-items-center justify-content-between gap-3">
+                                    <div>
+                                        <div class="small text-muted">#<?php echo $department_rank++; ?> · <?php echo (int)$department['employee_count']; ?> employee<?php echo (int)$department['employee_count'] === 1 ? '' : 's'; ?> rated</div>
+                                        <div class="fw-bold"><?php echo e($department['department_name']); ?></div>
+                                    </div>
+                                    <div class="fw-bold text-success text-nowrap"><?php echo number_format((float)$department['avg_behavior'], 2); ?> / 4</div>
+                                </div>
+                            </div>
+                        <?php endwhile; ?>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
