@@ -86,9 +86,6 @@ while ($row = $br->fetch_assoc())
     $branch_data[] = ['label' => $row['branch_name'], 'value' => (float)$row['avg_score'], 'count' => (int)$row['employee_count']];
 $bq->close();
 
-$top_branch     = count($branch_data) ? $branch_data[0]['label'] : 'N/A';
-$top_branch_avg = count($branch_data) ? $branch_data[0]['value'] : 0;
-
 require __DIR__ . '/../includes/analytics-performance-overview-data.php';
 
 /* ── [NEW] Department KRA vs. Behavior Breakdown ───────────────────────── */
@@ -482,7 +479,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 
 <!-- ═══════════════════════  HERO  ═══════════════════════ -->
 <div class="page-hero fadeup">
-    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-0 gap-3">
         <div>
             <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">HR Supervisor · Analytics · <?php echo $cohort === 'probationary' ? 'Probationary pathway' : 'Regular employees'; ?></div>
             <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-chart-bar me-2" style="color:#BD9414;"></i><?php echo $cohort === 'probationary' ? 'Probationary → Regularization Analytics' : 'Regular Employee Analytics'; ?></h4>
@@ -493,57 +490,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
         </div>
     </div>
 
-    <!-- Stat Cards -->
-    <div class="row g-3 analytics-stats">
-        <div class="col-6 col-md-3">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="stat-value"><?php echo number_format($total_evals); ?></div>
-                        <div class="stat-label">Finalized Evaluations</div>
-                        <div class="small text-white-50 mt-1">All records in selected group</div>
-                    </div>
-                    <i class="fas fa-file-alt stat-icon text-white-50"></i>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="stat-value"><?php echo number_format($avg_score, 2); ?></div>
-                        <div class="stat-label">Average Score</div>
-                        <div class="small text-white-50 mt-1">All finalized evaluations</div>
-                    </div>
-                    <i class="fas fa-chart-line stat-icon" style="color:#BD9414;"></i>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="stat-value"><?php echo number_format($outstanding); ?></div>
-                        <div class="stat-label">Outstanding Evaluations</div>
-                        <div class="small text-white-50 mt-1">All records in selected group</div>
-                    </div>
-                    <i class="fas fa-star stat-icon" style="color:#BD9414;"></i>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <div class="stat-value" style="font-size:1.1rem;padding-top:4px;"><?php echo e($top_branch); ?></div>
-                        <div class="stat-label">Top Branch</div>
-                        <div class="small text-white-50 mt-1">Latest employee scores · <?php echo number_format($top_branch_avg,2); ?> / 4</div>
-                    </div>
-                    <i class="fas fa-trophy stat-icon" style="color:#BD9414;"></i>
-                </div>
-            </div>
-        </div>
-    </div>
+
 </div>
 
 <!-- ═══════════════════════  FILTERS  ═══════════════════════ -->
@@ -573,6 +520,9 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 <style>
 /* Compact, horizontally scrollable section navigation. */
 .analytics-page .analytics-nav {
+    position: sticky;
+    top: var(--header-height);
+    z-index: 1020;
     display: flex;
     flex-wrap: nowrap;
     gap: 6px;
@@ -796,12 +746,15 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
     </div>
     <!-- ═══════════════════════ TAB 1: OVERVIEW ═══════════════════════ -->
     <div class="tab-pane fade<?php echo $analyticsTab === 'overview' ? ' show active' : ''; ?>" id="overview" role="tabpanel">
+        <?php require __DIR__ . '/../includes/analytics-performance-summary.php'; ?>
         <?php require __DIR__ . '/../includes/analytics-performance-overview-cards.php'; ?>
+        <?php require __DIR__ . '/../includes/analytics-evaluation-lifecycle.php'; ?>
     </div>
 
     <!-- ═══════════════════════ TAB 2: ORGANIZATIONAL BREAKDOWN ═══════════════════════ -->
     <div class="tab-pane fade<?php echo $analyticsTab === 'org' ? ' show active' : ''; ?>" id="org" role="tabpanel">
         <?php require __DIR__ . '/../includes/analytics-organization-workforce.php'; ?>
+        <?php require __DIR__ . '/../includes/analytics-organization-status.php'; ?>
         <!-- NEW KRA vs. Behavior Breakdown Chart -->
         <div class="row g-3 mb-3">
             <div class="col-12">
@@ -829,50 +782,8 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
     <div class="tab-pane fade<?php echo $mobilityTabActive ? ' show active' : ''; ?>" id="mobility" role="tabpanel">
         <?php require __DIR__ . '/../includes/analytics-employee-movements.php'; ?>
         <div class="row g-3 mb-3">
-            <!-- Evaluation Status Process Progress -->
-            <div class="col-lg-5">
-                <div class="chart-card">
-                    <div class="cc-header">
-                        <h6><i class="fas fa-tasks me-2" style="color:#294306;"></i>Evaluation Cycle Lifecycle Progress</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo date('Y'); ?> evaluation period</span>
-                    </div>
-                    <div class="cc-body">
-                        <?php if (empty($status_dist)): ?>
-                        <div class="empty-state"><i class="fas fa-clock" style="color:#ddd;"></i><div>No status data yet.</div></div>
-                        <?php else: ?>
-                        <div class="chart-wrap" style="height:250px;">
-                            <canvas id="lifecycleChart"></canvas>
-                        </div>
-                        <!-- Color Legend mapping -->
-                        <div class="d-flex flex-wrap gap-2 justify-content-center mt-3" style="max-height:100px; overflow-y:auto; padding-top:5px;">
-                            <?php
-                            $status_colors = [
-                                'Draft' => '#6c757d',
-                                'Pending Self-Rating' => '#17a2b8',
-                                'Pending Supervisor' => '#ffc107',
-                                'Pending HR Consolidation' => '#fd7e14',
-                                'Pending Manager' => '#007bff',
-                                'Supervisor Confirmed' => '#28a745',
-                                'Approved' => '#294306',
-                                'Rejected' => '#dc3545',
-                                'Returned' => '#e83e8c'
-                            ];
-                            foreach ($status_dist as $st => $cnt):
-                                $col = $status_colors[$st] ?? '#888';
-                            ?>
-                            <span style="display:inline-flex;align-items:center;gap:5px;font-size:.72rem;font-weight:600;color:#555;">
-                                <span style="width:10px;height:10px;border-radius:50%;background:<?php echo $col; ?>;display:inline-block;flex-shrink:0;"></span>
-                                <?php echo e($st); ?> <span style="color:#aaa;">(<?php echo $cnt; ?>)</span>
-                            </span>
-                            <?php endforeach; ?>
-                        </div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
-
             <!-- Stacked Career Movements -->
-            <div class="col-lg-7">
+            <div class="col-12">
                 <div class="chart-card">
                     <div class="cc-header">
                         <h6><i class="fas fa-exchange-alt me-2" style="color:#294306;"></i>Career Movements Monthly Volume</h6>
@@ -1143,42 +1054,8 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 
         <!-- ── Row 2: Employment Status | Tenure | Education ── -->
         <div class="row g-3 mb-3">
-            <!-- Employment Status Distribution -->
-            <div class="col-lg-4">
-                <div class="chart-card h-100">
-                    <div class="cc-header">
-                        <h6><i class="fas fa-id-badge me-2" style="color:#294306;"></i>Employment Status Distribution</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo number_format($demo_active_total); ?> employees</span>
-                    </div>
-                    <div class="cc-body">
-                        <div class="demo-emp-wrap">
-                            <div style="position:relative;width:170px;height:170px;margin:0 auto 12px;">
-                                <canvas id="demoEmpStatusChart"></canvas>
-                                <div class="demo-donut-center">
-                                    <div class="demo-donut-val"><?php echo number_format($demo_active_total); ?></div>
-                                    <div class="demo-donut-lbl">Total</div>
-                                </div>
-                            </div>
-                            <?php
-                            $empStatusColors = ['Regular'=>'#294306','Probationary'=>'#BD9414','Trainee'=>'#2E86AB','Project Based'=>'#F18F01','OJT'=>'#E94F37'];
-                            foreach ($demo_emp_status as $es):
-                                $esColor = $empStatusColors[$es['employment_status']] ?? '#888';
-                                $esPct   = $demo_active_total > 0 ? number_format($es['cnt']/$demo_active_total*100,1) : 0;
-                            ?>
-                            <div class="demo-empst-row">
-                                <span class="demo-empst-dot" style="background:<?php echo $esColor; ?>;"></span>
-                                <span class="demo-empst-name"><?php echo e($es['employment_status']); ?></span>
-                                <span class="demo-empst-cnt"><?php echo number_format($es['cnt']); ?></span>
-                                <span class="demo-empst-pct"><?php echo $esPct; ?>%</span>
-                            </div>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <!-- Employee Tenure -->
-            <div class="col-lg-4">
+            <div class="col-lg-6">
                 <div class="chart-card h-100">
                     <div class="cc-header">
                         <h6><i class="fas fa-clock me-2" style="color:#294306;"></i>Employee Tenure</h6>
@@ -1212,7 +1089,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
             </div>
 
             <!-- Educational Attainment -->
-            <div class="col-lg-4">
+            <div class="col-lg-6">
                 <div class="chart-card h-100">
                     <div class="cc-header">
                         <h6><i class="fas fa-graduation-cap me-2" style="color:#294306;"></i>Educational Attainment</h6>
@@ -1918,19 +1795,25 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Tab resize trigger for Demographics tab
+    // Resize charts when their tabs become visible.
     const demoTabBtn = document.getElementById('demographics-tab');
     if (demoTabBtn) {
         demoTabBtn.addEventListener('shown.bs.tab', function () {
             if (demoGenderChart) demoGenderChart.resize();
             if (demoAgeChart) demoAgeChart.resize();
-            if (demoEmpChart) demoEmpChart.resize();
             const tChart = Chart.getChart('tenureChart');
             if (tChart) tChart.resize();
             const gChart = Chart.getChart('genderPerfChart');
             if (gChart) gChart.resize();
         });
     }
+    document.getElementById('org-tab')?.addEventListener('shown.bs.tab', function () {
+        if (demoEmpChart) demoEmpChart.resize();
+    });
+    document.getElementById('overview-tab')?.addEventListener('shown.bs.tab', function () {
+        const lifecycleChart = Chart.getChart('lifecycleChart');
+        if (lifecycleChart) lifecycleChart.resize();
+    });
 });
 </script>
 
