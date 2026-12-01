@@ -68,19 +68,6 @@ while ($row = $status_dist->fetch_assoc()) {
     $status_counts[] = (int) $row['count'];
 }
 
-// 5. Branch Comparison
-$branch_comp_data = [];
-$branch_q = $conn->query("SELECT b.branch_name, AVG(ev.total_score) as avg_score
-    FROM evaluations ev
-    LEFT JOIN employees e ON ev.employee_id = e.employee_id
-    LEFT JOIN branches b ON e.branch_id = b.branch_id
-    WHERE $dashboardStatus AND $dashboardFinal AND ev.evaluation_type = 'Annual' AND b.branch_name IS NOT NULL
-    GROUP BY b.branch_id, b.branch_name
-    ORDER BY avg_score DESC LIMIT 10");
-while ($row = $branch_q->fetch_assoc()) {
-    $branch_comp_data[] = ['label' => $row['branch_name'], 'value' => round($row['avg_score'], 1)];
-}
-
 // Each employee contributes their latest finalized Annual behavior score once.
 $top_departments = $conn->query("SELECT d.department_name,
         ROUND(AVG(ev.behavior_average), 2) AS avg_behavior,
@@ -559,23 +546,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
     </div>
 </div>
 
-<!-- COMPREHENSIVE GRAPHS ROW -->
-<div class="row g-4 mb-4">
-    <div class="col-12">
-        <div class="chart-card h-100">
-            <div class="cc-header">
-                <h5><i class="fas fa-chart-bar me-2 text-info"></i>Branch Comparison <small class="text-muted fw-normal">· Regular evaluations</small></h5>
-            </div>
-            <div class="cc-body">
-                <span class="chart-label-premium">Top 10 Performing Branches (Avg Score)</span>
-                <div class="dashboard-chart-wrap" style="height: 270px;">
-                    <canvas id="branchComparisonChart"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
 <div class="row g-4 mb-4">
     <div class="col-12">
         <div class="chart-card">
@@ -816,53 +786,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
                     animateScale: true,
                     duration: 1500,
                     easing: 'easeInOutQuart'
-                }
-            }
-        });
-
-        // 4. Branch Comparison (Horizontal Bar Chart)
-        const branchScores = <?php echo json_encode(array_column($branch_comp_data, 'value')); ?>;
-        const branchRating = (score) => score >= 3.60
-            ? { color: '#28a745', label: 'Outstanding' }
-            : score >= 2.60 ? { color: '#17a2b8', label: 'Exceeds Expectations' }
-            : score >= 2.00 ? { color: '#ffc107', label: 'Meets Expectations' }
-            : { color: '#dc3545', label: 'Needs Improvement' };
-        new Chart(document.getElementById('branchComparisonChart'), {
-            type: 'bar',
-            data: {
-                labels: <?php echo json_encode(array_column($branch_comp_data, 'label')); ?>,
-                datasets: [{
-                    data: branchScores,
-                    backgroundColor: branchScores.map(score => branchRating(Number(score)).color),
-                    borderColor: branchScores.map(score => branchRating(Number(score)).color),
-                    borderWidth: 1,
-                    borderRadius: 5,
-                    barThickness: 12
-                }]
-            },
-            options: {
-                indexAxis: 'y',
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        callbacks: {
-                            label: context => `${Number(context.raw).toFixed(2)} / 4.00 · ${branchRating(Number(context.raw)).label}`
-                        }
-                    }
-                },
-                scales: {
-                    x: { max: 4.0, grid: { display: true, color: '#f8f9fa' } },
-                    y: { grid: { display: false } }
-                },
-                animation: {
-                    duration: 1800,
-                    easing: 'easeInOutQuart',
-                    delay: (context) => {
-                        // Stagger animation for each bar
-                        return context.dataIndex * 100;
-                    }
                 }
             }
         });

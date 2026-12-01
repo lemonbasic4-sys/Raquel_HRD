@@ -16,7 +16,7 @@ $statusSql = performanceReportStatusSql();
 $finalSql = finalizedPerformanceSql('ev');
 
 $page = max(1, (int)($_GET['page'] ?? 1));
-$pageSize = 10;
+$pageSize = 6;
 $rankedQuery = "SELECT ev.total_score, ev.performance_level, e.employee_id,
         CONCAT(e.first_name, ' ', e.last_name) AS employee_name, e.job_title, d.department_name,
         ev.submitted_date, ev.evaluation_id,
