@@ -130,43 +130,7 @@ while ($row = $sr->fetch_assoc()) {
 }
 $status_q->close();
 
-/* ── [NEW] Career Movements Monthly Volume ────────────────────────────── */
-$movement_months = [];
-$movement_types = ['Transfer' => [], 'Demotion' => [], 'Role Change' => []];
-for ($monthOffset = 5; $monthOffset >= 0; $monthOffset--) {
-    $monthDate = strtotime(date('Y-m-01') . " -$monthOffset months");
-    $monthKey = date('Y-m', $monthDate);
-    $movement_months[$monthKey] = date('M Y', $monthDate);
-    foreach ($movement_types as &$series) $series[$monthKey] = 0;
-    unset($series);
-}
-
-$cm_where = "WHERE cm.approval_status = 'Approved'
-    AND cm.effective_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 5 MONTH), '%Y-%m-01')
-    AND cm.effective_date < DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01')";
-
-$cm_q = $conn->prepare("
-    SELECT DATE_FORMAT(cm.effective_date, '%Y-%m') as yr_mo,
-           SUM(cm.movement_type = 'Transfer') as transfers,
-           SUM(cm.movement_type = 'Demotion') as demotions,
-           SUM(cm.movement_type = 'Role Change') as role_changes
-    FROM career_movements cm
-    LEFT JOIN employees e ON cm.employee_id = e.employee_id
-    $cm_where
-    GROUP BY yr_mo ORDER BY yr_mo ASC
-");
-$cm_q->execute();
-$cm_res = $cm_q->get_result();
-while ($row = $cm_res->fetch_assoc()) {
-    $key = $row['yr_mo'];
-    $movement_types['Transfer'][$key] = (int)$row['transfers'];
-    $movement_types['Demotion'][$key] = (int)$row['demotions'];
-    $movement_types['Role Change'][$key] = (int)$row['role_changes'];
-}
-$cm_q->close();
-$movement_months = array_values($movement_months);
-foreach ($movement_types as &$series) $series = array_values($series);
-unset($series);
+require __DIR__ . '/../includes/analytics-talent-mobility-data.php';
 
 /* ── [NEW] Tenure Cohort Performance ───────────────────────────────────── */
 $tenure_data = [];
@@ -780,18 +744,19 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 
     <!-- ═══════════════════════ TAB 3: TALENT MOBILITY & PROGRESS ═══════════════════════ -->
     <div class="tab-pane fade<?php echo $mobilityTabActive ? ' show active' : ''; ?>" id="mobility" role="tabpanel">
+        <?php require __DIR__ . '/../includes/analytics-talent-mobility-summary.php'; ?>
         <?php require __DIR__ . '/../includes/analytics-employee-movements.php'; ?>
         <div class="row g-3 mb-3">
             <!-- Stacked Career Movements -->
             <div class="col-12">
                 <div class="chart-card">
                     <div class="cc-header">
-                        <h6><i class="fas fa-exchange-alt me-2" style="color:#294306;"></i>Career Movements Monthly Volume</h6>
-                        <span class="badge bg-light text-muted" style="font-size:.7rem;">Last 6 calendar months · Career movements</span>
+                        <h6><i class="fas fa-exchange-alt me-2" style="color:#294306;"></i>Applied Mobility Trend</h6>
+                        <span class="badge bg-light text-muted" style="font-size:.7rem;"><?php echo e($mobility_period_label); ?> · Applied events</span>
                     </div>
                     <div class="cc-body">
-                        <?php if (array_sum($movement_types['Transfer']) + array_sum($movement_types['Demotion']) + array_sum($movement_types['Role Change']) === 0): ?>
-                        <div class="empty-state"><i class="fas fa-route" style="color:#ddd;"></i><div>No approved career movements in the last 6 months.</div></div>
+                        <?php if ($movement_total === 0): ?>
+                        <div class="empty-state"><i class="fas fa-route" style="color:#ddd;"></i><div>No applied mobility events in this period.</div></div>
                         <?php else: ?>
                         <div class="chart-wrap" style="height:350px;">
                             <canvas id="movementsChart"></canvas>
@@ -1285,13 +1250,19 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     <?php endif; ?>
 
-    /* ── [NEW] 5. Career Movements Monthly Volume Stacked Bar Chart ── */
-    <?php if (array_sum($movement_types['Transfer']) + array_sum($movement_types['Demotion']) + array_sum($movement_types['Role Change']) > 0): ?>
+    /* ── Applied mobility trend ── */
+    <?php if ($movement_total > 0): ?>
     new Chart(document.getElementById('movementsChart'), {
         type: 'bar',
         data: {
             labels: <?php echo json_encode($movement_months); ?>,
             datasets: [
+                {
+                    label: 'Promotions',
+                    data: <?php echo json_encode($movement_types['Promotion']); ?>,
+                    backgroundColor: '#28a745',
+                    borderRadius: 4
+                },
                 {
                     label: 'Transfers',
                     data: <?php echo json_encode($movement_types['Transfer']); ?>,
