@@ -982,6 +982,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 
     <!-- ═══════════════════════ TAB 2: ORGANIZATIONAL BREAKDOWN ═══════════════════════ -->
     <div class="tab-pane fade<?php echo $analyticsTab === 'org' ? ' show active' : ''; ?>" id="org" role="tabpanel">
+        <?php require __DIR__ . '/../includes/analytics-organization-workforce.php'; ?>
         <!-- NEW KRA vs. Behavior Breakdown Chart -->
         <div class="row g-3 mb-3">
             <div class="col-12">
