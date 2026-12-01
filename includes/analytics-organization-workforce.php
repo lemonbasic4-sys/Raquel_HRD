@@ -64,12 +64,31 @@ $orgDepartments = array_values($orgDepartments);
                             </tbody>
                         </table>
                     </div>
-                    <div id="orgWorkforceDetails" class="border rounded-3 p-3 mt-3 d-none" aria-live="polite"></div>
+                    <div id="orgWorkforceDetails" class="org-map-details d-none" aria-live="polite"></div>
                 <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
+
+<style>
+.org-map-details { margin-top: 18px; padding: 20px; border: 1px solid #dce8d5; border-radius: 16px; background: linear-gradient(135deg,#f8fbf6,#fff); box-shadow: 0 8px 22px rgba(23,52,16,.06); }
+.org-map-details-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.org-map-details-kicker { color: #667b60; font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.org-map-details-title { margin: 4px 0 6px; color: #1b3010; font-size: 1.05rem; font-weight: 800; }
+.org-map-details-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.org-map-details-meta span { padding: 4px 9px; border-radius: 999px; background: #eaf3e5; color: #315524; font-size: .73rem; font-weight: 700; }
+.org-map-people { display: grid; grid-template-columns: repeat(auto-fill,minmax(230px,1fr)); gap: 10px; }
+.org-map-person { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 11px 12px; border: 1px solid #e3e9e0; border-radius: 12px; background: #fff; color: #21311f; text-decoration: none; transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+.org-map-person:hover, .org-map-person:focus-visible { color: #183b0f; border-color: #a9c99a; box-shadow: 0 5px 12px rgba(23,52,16,.09); transform: translateY(-2px); }
+.org-map-person-avatar { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; border-radius: 50%; background: #eaf3e5; color: #294306; font-size: .78rem; font-weight: 800; }
+.org-map-person-copy { min-width: 0; flex: 1; }
+.org-map-person-name, .org-map-person-role { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-map-person-name { font-size: .82rem; font-weight: 800; }
+.org-map-person-role { color: #69776a; font-size: .72rem; }
+.org-map-person-arrow { color: #789271; font-size: .75rem; }
+@media (prefers-reduced-motion: reduce) { .org-map-person { transition: none; } }
+</style>
 
 <div class="row g-3 mb-3">
     <div class="col-12">
@@ -94,17 +113,53 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.org-workforce-cell').forEach(button => button.addEventListener('click', () => {
         const matches = people.filter(person => person.branch_name === button.dataset.branch && person.department_name === button.dataset.department);
         details.replaceChildren();
+        const header = document.createElement('div');
+        header.className = 'org-map-details-header';
         const heading = document.createElement('div');
-        heading.className = 'fw-bold mb-2';
-        heading.textContent = `${button.dataset.branch} · ${button.dataset.department} (${matches.length})`;
-        details.append(heading);
+        const kicker = document.createElement('div');
+        kicker.className = 'org-map-details-kicker';
+        kicker.textContent = 'Workforce Map · Employee List';
+        const title = document.createElement('h6');
+        title.className = 'org-map-details-title';
+        title.textContent = button.dataset.department;
+        const meta = document.createElement('div');
+        meta.className = 'org-map-details-meta';
+        for (const text of [button.dataset.branch, `${matches.length} employee${matches.length === 1 ? '' : 's'}`]) {
+            const badge = document.createElement('span');
+            badge.textContent = text;
+            meta.append(badge);
+        }
+        heading.append(kicker, title, meta);
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'btn btn-sm btn-outline-secondary';
+        close.setAttribute('aria-label', 'Close employee list');
+        close.textContent = 'Close';
+        close.addEventListener('click', () => details.classList.add('d-none'));
+        header.append(heading, close);
+        details.append(header);
         const list = document.createElement('div');
-        list.className = 'd-flex flex-wrap gap-2';
+        list.className = 'org-map-people';
         matches.forEach(person => {
             const link = document.createElement('a');
-            link.className = 'btn btn-sm btn-outline-secondary';
+            link.className = 'org-map-person';
             link.href = `view-employee.php?id=${encodeURIComponent(person.employee_id)}`;
-            link.textContent = `${person.employee_name} · ${person.position_name}`;
+            const avatar = document.createElement('span');
+            avatar.className = 'org-map-person-avatar';
+            avatar.textContent = person.employee_name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+            const copy = document.createElement('span');
+            copy.className = 'org-map-person-copy';
+            const name = document.createElement('span');
+            name.className = 'org-map-person-name';
+            name.textContent = person.employee_name;
+            const role = document.createElement('span');
+            role.className = 'org-map-person-role';
+            role.textContent = `${person.position_name} · ${person.employee_code || 'No ID'}`;
+            copy.append(name, role);
+            const arrow = document.createElement('i');
+            arrow.className = 'fas fa-chevron-right org-map-person-arrow';
+            arrow.setAttribute('aria-hidden', 'true');
+            link.append(avatar, copy, arrow);
             list.append(link);
         });
         details.append(list);
