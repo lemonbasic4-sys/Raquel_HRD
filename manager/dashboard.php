@@ -27,28 +27,59 @@ if (!empty($branch_id)) {
     $br_stmt->close();
 }
 
-$total_employees = $conn->query("SELECT COUNT(*) as c FROM employees WHERE is_active = 1 AND employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)")->fetch_assoc()['c'];
-$pending_evals = $conn->query("SELECT COUNT(*) as c FROM evaluations WHERE status = 'Pending Manager'")->fetch_assoc()['c'];
-$avg_score_result = $conn->query("SELECT AVG(total_score) as avg FROM evaluations ev WHERE $dashboardStatus AND $dashboardFinal AND $dashboard_regular_eval_filter");
-$avg_score = round($avg_score_result->fetch_assoc()['avg'] ?? 0, 1);
-$new_evals_month = $conn->query("SELECT COUNT(*) as c FROM evaluations WHERE $dashboard_regular_eval_filter AND MONTH(submitted_date) = MONTH(CURRENT_DATE()) AND YEAR(submitted_date) = YEAR(CURRENT_DATE())")->fetch_assoc()['c'];
-$approved_evals = $conn->query("SELECT COUNT(*) as c FROM evaluations ev WHERE $dashboardStatus AND $dashboardFinal AND $dashboard_regular_eval_filter")->fetch_assoc()['c'];
-$recent_hires = (int)$conn->query("SELECT COUNT(*) AS c FROM employees e
+$active_employee_filter = "is_active = 1 AND deleted_at IS NULL AND employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)";
+
+// Consolidated employee headcount & gender KPIs
+$emp_counts = $conn->query("SELECT
+        COUNT(*) AS total_employees,
+        COALESCE(SUM(CASE WHEN gender = 'Male' THEN 1 ELSE 0 END), 0) AS male_count,
+        COALESCE(SUM(CASE WHEN gender = 'Female' THEN 1 ELSE 0 END), 0) AS female_count
+    FROM employees
+    WHERE {$active_employee_filter}")->fetch_assoc() ?: [];
+$total_employees = (int) ($emp_counts['total_employees'] ?? 0);
+$male_count      = (int) ($emp_counts['male_count'] ?? 0);
+$female_count    = (int) ($emp_counts['female_count'] ?? 0);
+
+// Pending Manager approvals (matching pending-approvals.php scope)
+$pending_evals = (int) ($conn->query("SELECT COUNT(*) AS c
+    FROM evaluations ev
+    INNER JOIN employees e ON e.employee_id = ev.employee_id
+    WHERE ev.status = 'Pending Manager'
+      AND ev.evaluation_type <> 'Quarterly'
+      AND ev.deleted_at IS NULL
+      AND e.is_active = 1
+      AND e.deleted_at IS NULL
+      AND e.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)")->fetch_assoc()['c'] ?? 0);
+
+// Consolidated Annual evaluation KPIs
+$annual_kpis = $conn->query("SELECT
+        AVG(CASE WHEN $dashboardStatus AND $dashboardFinal THEN ev.total_score ELSE NULL END) AS avg_score,
+        COALESCE(SUM(CASE WHEN $dashboardStatus AND $dashboardFinal THEN 1 ELSE 0 END), 0) AS approved_evals,
+        COALESCE(SUM(CASE WHEN ev.deleted_at IS NULL AND ev.submitted_date IS NOT NULL
+            AND MONTH(ev.submitted_date) = MONTH(CURRENT_DATE())
+            AND YEAR(ev.submitted_date) = YEAR(CURRENT_DATE()) THEN 1 ELSE 0 END), 0) AS new_evals_month
+    FROM evaluations ev
+    INNER JOIN employees e ON e.employee_id = ev.employee_id
+    WHERE ev.$dashboard_regular_eval_filter
+      AND ev.deleted_at IS NULL
+      AND e.deleted_at IS NULL")->fetch_assoc() ?: [];
+$avg_score       = round((float) ($annual_kpis['avg_score'] ?? 0), 1);
+$new_evals_month = (int) ($annual_kpis['new_evals_month'] ?? 0);
+$approved_evals  = (int) ($annual_kpis['approved_evals'] ?? 0);
+
+$recent_hires = (int) $conn->query("SELECT COUNT(*) AS c FROM employees e
     WHERE e.deleted_at IS NULL AND e.hire_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
       AND e.hire_date <= CURDATE()
       AND NOT EXISTS (SELECT 1 FROM users u WHERE u.employee_id=e.employee_id AND u.role='Admin')")->fetch_assoc()['c'];
 
-// Fetch branches for the insights explorer
+// Fetch active branches for the insights explorer
 $branches_insights_res = $conn->query("
     SELECT b.branch_id, b.branch_name, b.location
     FROM branches b
+    WHERE b.is_active = 1 AND b.deleted_at IS NULL
     ORDER BY b.branch_name ASC
 ");
 $branches_insights = $branches_insights_res->fetch_all(MYSQLI_ASSOC);
-
-// Gender Counts (Excluding Admins)
-$male_count = $conn->query("SELECT COUNT(*) as c FROM employees WHERE gender = 'Male' AND is_active = 1 AND employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)")->fetch_assoc()['c'];
-$female_count = $conn->query("SELECT COUNT(*) as c FROM employees WHERE gender = 'Female' AND is_active = 1 AND employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)")->fetch_assoc()['c'];
 
 // 1. Performance Distribution Data
 $perf_dist = $conn->query("SELECT performance_level, COUNT(*) as count FROM evaluations ev WHERE $dashboardStatus AND $dashboardFinal AND $dashboard_regular_eval_filter AND performance_level IS NOT NULL GROUP BY performance_level");
@@ -59,8 +90,14 @@ while ($row = $perf_dist->fetch_assoc()) {
     }
 }
 
-// 2. Evaluation Status Data
-$status_dist = $conn->query("SELECT status, COUNT(*) as count FROM evaluations WHERE $dashboard_regular_eval_filter GROUP BY status");
+// 2. Evaluation Status Data (active employees & non-deleted evaluations only)
+$status_dist = $conn->query("SELECT ev.status, COUNT(*) AS count
+    FROM evaluations ev
+    INNER JOIN employees e ON e.employee_id = ev.employee_id
+    WHERE ev.$dashboard_regular_eval_filter
+      AND ev.deleted_at IS NULL
+      AND e.deleted_at IS NULL
+    GROUP BY ev.status");
 $status_labels = [];
 $status_counts = [];
 while ($row = $status_dist->fetch_assoc()) {
@@ -81,15 +118,16 @@ $top_departments = $conn->query("SELECT d.department_name,
       AND ev.evaluation_id = (
           SELECT ev2.evaluation_id FROM evaluations ev2
           WHERE ev2.employee_id = ev.employee_id AND ev2.evaluation_type = 'Annual'
-            AND ev2.status = 'Approved' AND ev2.behavior_average IS NOT NULL
+            AND (ev2.status = 'Approved' OR (ev2.status = 'Imported' AND ev2.is_historical = 1))
+            AND ev2.behavior_average IS NOT NULL
             AND ev2.deleted_at IS NULL
-          ORDER BY COALESCE(ev2.approved_date, ev2.evaluation_period_end) DESC, ev2.evaluation_id DESC
+          ORDER BY COALESCE(CASE WHEN ev2.status = 'Imported' AND ev2.is_historical = 1 THEN ev2.evaluation_period_end ELSE ev2.approved_date END, ev2.evaluation_period_end) DESC, ev2.evaluation_id DESC
           LIMIT 1
       )
     GROUP BY d.department_id, d.department_name
     ORDER BY avg_behavior DESC, employee_count DESC, d.department_name ASC");
 
-// 6. Age Distribution Data
+// 6. Age Distribution Data (consistent TIMESTAMPDIFF age calculation)
 $age_dist_q = $conn->query("
     SELECT
         CASE
@@ -101,13 +139,12 @@ $age_dist_q = $conn->query("
         END as age_group,
         COUNT(*) as count
     FROM (
-        SELECT FLOOR(DATEDIFF(CURRENT_DATE, date_of_birth) / 365.25) as age
+        SELECT TIMESTAMPDIFF(YEAR, date_of_birth, CURRENT_DATE) as age
         FROM employees
-        WHERE is_active = 1
-        AND date_of_birth IS NOT NULL
-        AND date_of_birth <= CURRENT_DATE
-        AND TIMESTAMPDIFF(YEAR, date_of_birth, CURRENT_DATE) >= 18
-        AND employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
+        WHERE {$active_employee_filter}
+          AND date_of_birth IS NOT NULL
+          AND date_of_birth <= CURRENT_DATE
+          AND TIMESTAMPDIFF(YEAR, date_of_birth, CURRENT_DATE) >= 18
     ) as employee_ages
     GROUP BY age_group
     ORDER BY age_group ASC
@@ -227,9 +264,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
     .hr-manager-dashboard .insight-toolbar { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 18px; }
     .hr-manager-dashboard .insight-toolbar .insight-label { margin: 0; padding-top: 8px; }
     .hr-manager-dashboard .insight-branch-picker { width: min(100%, 300px); min-width: 0; }
-    .hr-manager-dashboard .insight-branch-picker label { display: block; margin-bottom: 5px; font-size: .72rem; font-weight: 700; }
     .hr-manager-dashboard .insight-branch-picker .form-select { min-height: 38px; padding: 6px 32px 6px 12px; border-radius: 9px; font-size: .84rem; background-color: #fff; color: #263626; }
-    .hr-manager-dashboard .premium-branch-bg .insight-branch-picker label { color: #fff; }
     .hr-manager-dashboard .hub-quick-links {
         display: grid !important;
         gap: 16px;
@@ -317,10 +352,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
         .hr-manager-dashboard .insight-branch-picker .form-select { min-height: 42px; }
         .hr-manager-dashboard .insight-card .branch-identity { margin-bottom: 16px; }
         .hr-manager-dashboard .insight-card .branch-identity h4 { font-size: 1.15rem; overflow-wrap: anywhere; }
-        .hr-manager-dashboard .insight-card .stats-grid { gap: 8px; }
-        .hr-manager-dashboard .insight-card .stat-box { min-width: 0; padding: 11px; }
-        .hr-manager-dashboard .insight-card .stat-box small { font-size: .62rem; line-height: 1.25; }
-        .hr-manager-dashboard .insight-card .distribution-bar { margin-top: 16px; }
         .hr-manager-dashboard .insight-card .btn-explore { margin-top: 16px; min-height: 42px; }
         .hr-manager-dashboard .watchlist-header { padding: 14px 16px; }
         .hr-manager-dashboard .watchlist-header-left { flex: 1 1 100%; }
@@ -459,7 +490,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
             <div class="insight-toolbar">
 
                 <div class="insight-branch-picker">
-                    <label for="branchWorkforceSelect">Branch Workforce</label>
                     <select class="form-select form-select-sm" id="branchWorkforceSelect" name="branch" form="branchStaffForm" required>
                         <option value="" disabled selected>Select a branch</option>
                         <?php foreach ($branches_insights as $br):
@@ -861,6 +891,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
         border-radius: 16px 16px 0 0;
     }
     .watchlist-body {
+        background: #fff;
         border-radius: 0 0 16px 16px;
         overflow: visible;
     }
@@ -908,7 +939,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
     }
     .watchlist-view-btn:hover { background: rgba(255,255,255,.25); color: #fff; }
     .watchlist-department-select { width: min(100%, 260px); }
-    .watchlist-body { background: #fff; }
     .watchlist-empty {
         padding: 52px 24px;
         text-align: center;
@@ -944,6 +974,7 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
     .wl-critical { background: #fff8e1; color: #e65100; border: 1px solid #ffe0b2; }
     .wl-warning  { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
     .wl-upcoming { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+    .wl-unscheduled { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
     .wl-actions { flex-shrink: 0; position: relative; }
 
     /* Mobile card sections — hidden on desktop */
@@ -1103,13 +1134,13 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
         <?php else: ?>
             <?php foreach ($expiring_staff as $ws): ?>
                 <?php
-                    $d = (int)$ws['days_remaining'];
-                    $urgency = $ws['urgency'];
-                    if ($d < 0)       { $dayLabel = 'Overdue by ' . abs($d) . 'd';  $dayClass = 'wl-overdue'; $icon = 'fa-times-circle'; }
-                    elseif ($d === 0) { $dayLabel = 'Ends Today!';                  $dayClass = 'wl-overdue'; $icon = 'fa-exclamation-circle'; }
-                    elseif ($d <= 14) { $dayLabel = 'Ends in ' . $d . 'd';          $dayClass = 'wl-critical'; $icon = 'fa-fire'; }
-                    elseif ($d <= 30) { $dayLabel = 'Ends in ' . $d . 'd';          $dayClass = 'wl-warning'; $icon = 'fa-exclamation-triangle'; }
-                    else              { $dayLabel = 'Ends in ' . $d . 'd';          $dayClass = 'wl-upcoming'; $icon = 'fa-calendar-alt'; }
+                    $d = $ws['days_remaining'] !== null ? (int) $ws['days_remaining'] : null;
+                    if ($d === null)  { $dayLabel = 'No end date';                $dayClass = 'wl-unscheduled'; $icon = 'fa-calendar-minus'; }
+                    elseif ($d < 0)   { $dayLabel = 'Overdue by ' . abs($d) . 'd';  $dayClass = 'wl-overdue';     $icon = 'fa-times-circle'; }
+                    elseif ($d === 0) { $dayLabel = 'Ends Today!';                  $dayClass = 'wl-overdue';     $icon = 'fa-exclamation-circle'; }
+                    elseif ($d <= 14) { $dayLabel = 'Ends in ' . $d . 'd';          $dayClass = 'wl-critical';    $icon = 'fa-fire'; }
+                    elseif ($d <= 30) { $dayLabel = 'Ends in ' . $d . 'd';          $dayClass = 'wl-warning';     $icon = 'fa-exclamation-triangle'; }
+                    else              { $dayLabel = 'Ends in ' . $d . 'd';          $dayClass = 'wl-upcoming';    $icon = 'fa-calendar-alt'; }
                 ?>
                 <div class="wl-row" data-watchlist-department="<?php echo (int) ($ws['department_id'] ?? 0); ?>">
                     <img src="<?php echo getEmployeeAvatar($ws['profile_picture']); ?>" class="wl-avatar" alt="Avatar">
