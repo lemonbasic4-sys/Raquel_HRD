@@ -115,3 +115,5 @@ hindi nagsave ang mga push ko sa daily contribution history ko
 
 
 ang branch management csv ay may sample branch dapat may error handling ito na no duplicates branches once na may me detect ito. additionally, dapat may view din ito (preview import)
+
+hr supervisor branch management, department, position dapat ay aligned sya sa hr manager Kasi Hindi ito similar sa hr manager 
