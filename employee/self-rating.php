@@ -51,7 +51,8 @@ if (isset($_GET['discard']) && is_numeric($_GET['discard'])) {
         SET deleted_at = NOW() 
         WHERE evaluation_id = ? 
           AND employee_id = ? 
-          AND status IN ('Draft', 'Returned', 'Pending Self-Rating')
+          AND status IN ('Draft', 'Pending Self-Rating')
+          AND NOT (assigned_by IS NOT NULL AND status = 'Pending Self-Rating')
         LIMIT 1
     ");
     $stmt->bind_param("ii", $discard_id, $employee_id);
@@ -920,6 +921,7 @@ $in_progress_q = $conn->query("
     LEFT JOIN evaluation_templates et ON ev.template_id = et.template_id
     WHERE ev.employee_id = $employee_id
       AND ev.status IN ('Draft', 'Returned', 'Pending Self-Rating')
+      AND NOT (ev.assigned_by IS NOT NULL AND ev.status = 'Pending Self-Rating')
       AND ev.deleted_at IS NULL
     ORDER BY COALESCE(ev.updated_at, ev.created_at) DESC, ev.evaluation_id DESC
 ");
@@ -1787,6 +1789,23 @@ require_once '../includes/header.php';
         justify-content: center;
     }
 }
+
+.self-rating-layout .content-card {
+    height: auto;
+}
+
+.self-rating-eval-item {
+    background: #fbfcf9;
+    border: 1px solid #e1e8dc;
+    border-radius: 12px;
+    padding: 1rem 1.15rem;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.self-rating-eval-item:hover {
+    border-color: #c2d4b8;
+    box-shadow: 0 6px 18px rgba(8, 46, 6, 0.06);
+}
 </style>
 
 <div class="page-hero fadeup self-rating-page-hero">
@@ -1869,41 +1888,78 @@ require_once '../includes/header.php';
     </div>
 </div>
 
-<div class="row g-4">
+<div class="row g-4 self-rating-layout">
     <div class="col-12">
-        <?php if ($assigned_evaluations && $assigned_evaluations->num_rows > 0 && !$view_mode): ?>
+        <?php if ($assigned_evaluations && $assigned_evaluations->num_rows > 0 && !$view_mode && !$edit_eval && $selected_template_id <= 0): ?>
             <div class="content-card mb-4">
-                <div class="card-header">
-                    <h5><i class="fas fa-bell me-2"></i>Assigned Evaluations</h5>
+                <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h5 class="mb-0"><i class="fas fa-bell me-2"></i>Assigned Evaluations</h5>
+                    <span class="badge bg-warning text-dark"><?php echo (int) $assigned_pending_count; ?> pending</span>
                 </div>
                 <div class="card-body">
                     <div class="d-grid gap-3">
                         <?php while ($assigned_item = $assigned_evaluations->fetch_assoc()): ?>
-                            <div class="border rounded p-3">
-                                <div class="d-flex justify-content-between align-items-start gap-3">
+                            <div class="self-rating-eval-item">
+                                <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
                                     <div>
-                                        <div class="fw-semibold">
-                                            <?php echo e($assigned_item['template_name'] ?? 'Assigned Form'); ?></div>
-                                        <div class="small text-muted">
+                                        <div class="fw-bold text-dark">
+                                            <?php echo e($assigned_item['template_name'] ?? 'Assigned Form'); ?>
+                                        </div>
+                                        <div class="small text-muted mt-1">
                                             Assigned by <?php echo e($assigned_item['assigned_by_name'] ?? 'your Head'); ?>
                                             <?php if (!empty($assigned_item['assigned_at'])): ?>
                                                 on <?php echo formatDateTime($assigned_item['assigned_at']); ?>
                                             <?php endif; ?>
+                                            · <?php echo e($assigned_item['evaluation_type'] ?? 'Annual'); ?> evaluation
                                         </div>
-                                        <div class="small text-muted mt-1">
-                                            <?php echo e($assigned_item['evaluation_type'] ?? 'Annual'); ?> evaluation</div>
                                     </div>
-                                    <span
-                                        class="badge <?php echo getStatusBadgeClass($assigned_item['status']); ?>"><?php echo e($assigned_item['status']); ?></span>
+                                    <span class="badge <?php echo getStatusBadgeClass($assigned_item['status']); ?>"><?php echo e($assigned_item['status']); ?></span>
                                 </div>
                                 <div class="mt-3">
                                     <a href="<?php echo BASE_URL; ?>/employee/self-rating.php?edit=<?php echo (int) $assigned_item['evaluation_id']; ?>"
-                                        class="btn btn-sm btn-primary">
+                                        class="btn btn-sm btn-primary px-3 rounded-pill">
                                         <i class="fas fa-play me-1"></i>Start Self Rating
                                     </a>
                                 </div>
                             </div>
                         <?php endwhile; ?>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!$view_mode && !$edit_eval && $selected_template_id <= 0 && !empty($in_progress_evals)): ?>
+            <div class="content-card mb-4">
+                <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h5 class="mb-0"><i class="fas fa-clock me-2"></i>In-Progress Evaluations</h5>
+                    <span class="badge bg-primary"><?php echo (int) $in_progress_count; ?> ongoing</span>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <?php foreach ($in_progress_evals as $ip_eval): ?>
+                            <div class="col-md-6">
+                                <div class="self-rating-eval-item h-100 d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                            <h6 class="fw-bold text-dark mb-0" style="font-size:0.95rem;"><?php echo e($ip_eval['template_name'] ?? 'Evaluation'); ?></h6>
+                                            <span class="badge <?php echo getStatusBadgeClass($ip_eval['status']); ?>"><?php echo e($ip_eval['status']); ?></span>
+                                        </div>
+                                        <div class="small text-muted mb-1">Type: <?php echo e($ip_eval['evaluation_type']); ?></div>
+                                        <div class="small text-muted mb-3"><i class="fas fa-edit me-1"></i>Last updated: <?php echo formatDateTime($ip_eval['updated_at'] ?? $ip_eval['created_at']); ?></div>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <a href="?edit=<?php echo (int) $ip_eval['evaluation_id']; ?>" class="btn btn-sm btn-primary px-3 rounded-pill">
+                                            <i class="fas fa-play me-1"></i><?php echo ($ip_eval['status'] ?? '') === 'Returned' ? 'Revise' : 'Continue'; ?>
+                                        </a>
+                                        <?php if (($ip_eval['status'] ?? '') === 'Draft'): ?>
+                                        <a href="?discard=<?php echo (int) $ip_eval['evaluation_id']; ?>" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="Discard draft" onclick="return confirm('Are you sure you want to discard this draft? This action cannot be undone.');">
+                                            <i class="fas fa-trash"></i>
+                                        </a>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
                 </div>
             </div>
@@ -2253,13 +2309,64 @@ require_once '../includes/header.php';
                     </div>
                 </div>
             </div>
+        <?php elseif (!$edit_eval && $selected_template_id <= 0): ?>
+            <?php if ($available_template_count > 0): ?>
+            <div class="content-card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-star me-2"></i>New Self Rating</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-primary" for="templateSelect" style="font-size: 0.95rem;">
+                            <i class="fas fa-file-signature me-2"></i>Select Evaluation Form
+                        </label>
+                        <select class="form-select form-select-lg shadow-sm" name="template_id" id="templateSelect" autocomplete="off"
+                            onchange="if(this.value){ window.location='?template=' + this.value; } else { window.location='self-rating.php'; }">
+                            <option value="" disabled selected>-- Choose an Active Form --</option>
+                            <?php while ($template = $templates->fetch_assoc()): ?>
+                                <?php
+                                $probationary_template = in_array($template['evaluation_type'], ['Initial', 'Final'], true);
+                                $display_kra_weight = $probationary_template ? 80 : (float)$template['kra_weight'];
+                                $display_behavior_weight = $probationary_template ? 20 : (float)$template['behavior_weight'];
+                                $template_label = $template['template_name'] . ' (' . $display_kra_weight . '% KRA / ' . $display_behavior_weight . '% Behavior)';
+                                $opt_display = str_replace(['All Departments', 'Template'], ['All Depts', 'Temp'], $template['template_name']);
+                                $opt_display .= ' (' . (int)$display_kra_weight . '/' . (int)$display_behavior_weight . ')';
+                                ?>
+                                <option value="<?php echo (int) $template['template_id']; ?>" title="<?php echo e($template_label); ?>" data-title="<?php echo e($template_label); ?>">
+                                    <?php echo e($opt_display); ?>
+                                </option>
+                            <?php endwhile; ?>
+                        </select>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top small text-muted">
+                        <span><i class="fas fa-user me-1"></i><?php echo e(trim(($employee['first_name'] ?? '') . ' ' . ($employee['last_name'] ?? ''))); ?> · <?php echo e($employee['job_title'] ?? '—'); ?></span>
+                        <span><i class="fas fa-info-circle me-1"></i>Choose an active form above to start a new self-rating.</span>
+                    </div>
+                </div>
+            </div>
+            <?php elseif ($assigned_pending_count === 0 && $in_progress_count === 0): ?>
+            <div class="content-card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-star me-2"></i>Self Rating</h5>
+                </div>
+                <div class="card-body">
+                    <div class="empty-state py-4">
+                        <i class="fas fa-file-signature d-block mb-2"></i>
+                        <p class="mb-0 text-muted">No active self-rating forms available right now.</p>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
         <?php else: ?>
             <!-- Edit/New Mode -->
             <div class="content-card">
-                <div class="card-header">
-                    <h5><i
+                <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h5 class="mb-0"><i
                             class="fas fa-star me-2"></i><?php echo $edit_eval ? 'Continue Self Rating' : 'New Self Rating'; ?>
                     </h5>
+                    <a href="<?php echo BASE_URL; ?>/employee/self-rating.php" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                        <i class="fas fa-arrow-left me-1"></i>Back to List
+                    </a>
                 </div>
                 <div class="card-body">
                     <form method="POST" action="" data-autosave="self-rating-form" data-validate data-hide-valid-state novalidate autocomplete="off">
@@ -2331,7 +2438,7 @@ require_once '../includes/header.php';
                                     <input type="text" class="form-control form-control-lg fw-semibold bg-light" value="<?php echo e($selected_template['template_name']); ?>" readonly>
                                     <small class="text-muted mt-1 d-block"><i class="fas fa-lock me-1"></i>Form is locked for this draft.</small>
                                 <?php else: ?>
-                                    <select class="form-select form-select-lg border-primary shadow-sm" name="template_id" id="templateSelect" autocomplete="off"
+                                    <select class="form-select form-select-lg shadow-sm" name="template_id" id="templateSelect" autocomplete="off"
                                         onchange="if(this.value){ window.location='?template=' + this.value; } else { window.location='self-rating.php'; }"
                                         required>
                                         <option value="" disabled <?php echo $selected_template_id <= 0 ? 'selected' : ''; ?>>-- Choose an Active Form --</option>
@@ -2768,44 +2875,10 @@ require_once '../includes/header.php';
                             </div>
 
                         <?php else: ?>
-                            <?php if (!empty($in_progress_evals)): ?>
-                                <div class="in-progress-section">
-                                    <h5 class="fw-bold mb-3 text-primary"><i class="fas fa-clock me-2"></i>In-Progress Evaluations <span class="badge bg-primary ms-1"><?php echo (int) $in_progress_count; ?></span></h5>
-                                    <div class="row g-3 mb-4">
-                                        <?php foreach ($in_progress_evals as $ip_eval): ?>
-                                            <div class="col-md-6">
-                                                <div class="card border border-primary border-opacity-10 h-100 shadow-sm" style="border-radius: 12px; background: #fafcf8;">
-                                                    <div class="card-body p-3 d-flex flex-column justify-content-between">
-                                                        <div>
-                                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                                                <h6 class="fw-bold text-dark mb-0" style="font-size:0.9rem;"><?php echo e($ip_eval['template_name'] ?? 'Evaluation'); ?></h6>
-                                                                <span class="badge <?php echo getStatusBadgeClass($ip_eval['status']); ?>"><?php echo e($ip_eval['status']); ?></span>
-                                                            </div>
-                                                            <div class="small text-muted mb-1" style="font-size:0.75rem;">Type: <?php echo e($ip_eval['evaluation_type']); ?></div>
-                                                            <div class="small text-muted mb-3" style="font-size:0.75rem;"><i class="fas fa-edit me-1"></i>Last updated: <?php echo formatDateTime($ip_eval['updated_at'] ?? $ip_eval['created_at']); ?></div>
-                                                        </div>
-                                                        <div class="d-flex gap-2">
-                                                            <a href="?edit=<?php echo (int) $ip_eval['evaluation_id']; ?>" class="btn btn-sm btn-primary w-100 rounded-pill" style="font-size:0.75rem;">
-                                                                <i class="fas fa-play me-1"></i>Continue
-                                                            </a>
-                                                            <a href="?discard=<?php echo (int) $ip_eval['evaluation_id']; ?>" class="btn btn-sm btn-outline-danger rounded-pill px-2" style="font-size:0.75rem;" onclick="return confirm('Are you sure you want to discard this draft? This action cannot be undone.');">
-                                                                <i class="fas fa-trash"></i>
-                                                            </a>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        <?php endforeach; ?>
-                                    </div>
-                                    <div class="border-top my-4"></div>
-                                    <p class="text-muted small"><i class="fas fa-info-circle me-1"></i>Or choose a template below to start a new self-rating.</p>
-                                </div>
-                            <?php else: ?>
-                                <div class="empty-state">
-                                    <i class="fas fa-file-signature d-block"></i>
-                                    <p class="mb-0">Select an active form to start your self-rating.</p>
-                                </div>
-                            <?php endif; ?>
+                            <div class="empty-state py-4">
+                                <i class="fas fa-file-signature d-block mb-2"></i>
+                                <p class="mb-0 text-muted">This evaluation form has no criteria configured yet. Please contact HR.</p>
+                            </div>
                         <?php endif; ?>
                     </form>
                 </div>
