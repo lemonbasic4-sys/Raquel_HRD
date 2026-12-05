@@ -101,7 +101,7 @@ if (!$cycleId && $view==='peers') {
     }
 }
 if (!$cycleId && $cycleOptions) $cycleId=(int)$cycleOptions[0]['cycle_id'];
-$member=null; $named=false; $canFinalize=false;
+$member=null; $canFinalize=false;
 if ($evaluationId) {
     $member=annualMember($conn,$evaluationId);
     if ($member && $view==='review' && $actor['role']==='Employee'
@@ -114,7 +114,6 @@ if ($evaluationId) {
     if (!$member || ((int)$member['employee_id']!==(int)$actor['employee_id'] && !annualCanSeeNames($conn,$actor,$member)
         && $view!=='rate' && !(in_array($view,['review','results'],true) && $sameDepartmentPeerView))) { http_response_code(403); exit('This Annual evaluation is unavailable to your account.'); }
     $cycleId=(int)$member['cycle_id'];
-    $named=(int)$actor['employee_id']!==(int)$member['employee_id'];
     $canFinalize=annualCanFinalize($conn,$actor,$member);
     $peerOwnBehaviorView=in_array($actor['role'], ['HR Staff', 'HR Supervisor'], true) && $sameDepartmentPeerView && !$canFinalize;
 }
@@ -460,7 +459,7 @@ require_once __DIR__ . '/header.php';
                     <div class="tab-pane" id="headCorePanel" role="tabpanel" aria-labelledby="headCoreTab" tabindex="0">
             <h3 class="h5 annual-review-section"><span>Core Behaviors &amp; Values · Department 360 ratings</span><small>20% Core Values</small></h3>
             <?php if (annualCanSeeNames($conn,$actor,$member)):
-                $headDepartmentPeers=annualPeers($conn,$member,true);
+                $headDepartmentPeers=annualPeers($conn,$member);
                 foreach ($headDepartmentPeers as &$headDepartmentPeer) {
                     $headDepartmentPeer['ratings']=annualValidateScores(json_decode($headDepartmentPeer['scores_json'],true) ?: []);
                 }
@@ -472,7 +471,7 @@ require_once __DIR__ . '/header.php';
                 <table class="table annual-score-table annual-core-score-table">
                     <thead><tr>
                         <th scope="col">Criterion</th><th scope="col" class="text-end">Self-rating</th>
-                        <?php foreach ($headDepartmentPeers as $peer): ?><th scope="col" class="text-end"><?php echo e($peer['rater_name']); ?></th><?php endforeach; ?>
+                        <?php foreach ($headDepartmentPeers as $i=>$peer): ?><th scope="col" class="text-end">Rater</th><?php endforeach; ?>
                         <th scope="col" class="text-end">Combined average</th>
                     </tr></thead>
                     <tbody><?php foreach ($behaviorItems as $i=>$value): ?><tr>
@@ -642,7 +641,7 @@ require_once __DIR__ . '/header.php';
             <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Back to edit</button><button type="button" class="btn btn-success" id="annualConfirmSubmit"><i class="fas fa-check-circle me-2" aria-hidden="true"></i>Submit and lock ratings</button></div>
         </div></div></div>
     <?php elseif ($member):
-        $peers=$peerOwnBehaviorView ? [] : annualPeers($conn,$member,$named);
+        $peers=$peerOwnBehaviorView ? [] : annualPeers($conn,$member);
         $self=json_decode($member['self_values_json'],true);
         $candidate=$peerOwnBehaviorView ? null : annualCandidate($conn,$member);
         if (!$peerOwnBehaviorView && (int)$member['current_version']>0 && !$member['revision_pending']) {
@@ -675,7 +674,7 @@ require_once __DIR__ . '/header.php';
                 <div>
                     <h2 class="h4"><?php echo e($member['first_name'].' '.$member['last_name']); ?> · Core Behaviors &amp; Values</h2>
                     <p><?php echo e($member['position_name'].' · '.$member['period_start'].' to '.$member['period_end']); ?></p>
-                    <p class="small text-muted mb-0">Behavior results include the names of employees who submitted each 360 rating.</p>
+                    <p class="small text-muted mb-0">Each column shows the scores from one anonymous rater.</p>
                 </div>
             </div>
             <?php if ($peers):
@@ -689,7 +688,7 @@ require_once __DIR__ . '/header.php';
             ?>
             <div class="mb-4"><?php require __DIR__.'/annual-result-cards.php'; ?></div>
             <?php endif; ?>
-            <div class="table-responsive annual-score-table-wrap"><table class="table align-middle annual-score-table annual-core-score-table"><thead><tr><th>Criterion</th><th class="text-end">Self-rating</th><?php foreach ($peers as $i=>$p): ?><th class="text-end"><?php echo e($named ? $p['rater_name'] : 'Employee '.($i+1)); ?></th><?php endforeach; ?><th class="text-end">Combined average</th></tr></thead><tbody>
+            <div class="table-responsive annual-score-table-wrap"><table class="table align-middle annual-score-table annual-core-score-table"><thead><tr><th>Criterion</th><th class="text-end">Self-rating</th><?php foreach ($peers as $i=>$p): ?><th class="text-end">Rater</th><?php endforeach; ?><th class="text-end">Combined average</th></tr></thead><tbody>
             <?php foreach ($behaviorItems as $i=>$value): ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><?php echo number_format((float)$self[$i],2); ?></td><?php foreach ($peers as $p): $peerScores=json_decode($p['scores_json'],true); ?><td class="text-end"><?php echo number_format((float)$peerScores[$i],2); ?></td><?php endforeach; ?><td class="text-end"><?php echo number_format($candidate['item_averages'][$i],2); ?></td></tr><?php endforeach; ?>
             </tbody><tfoot><tr><th colspan="<?php echo 2+count($peers); ?>">Core Behaviors &amp; Values total</th><td class="text-end"><strong><?php echo number_format($candidate['core'],2); ?></strong><small>Weight: 20%</small></td></tr></tfoot></table></div>
         </section>
@@ -730,9 +729,9 @@ require_once __DIR__ . '/header.php';
             </div>
             <div class="tab-pane" id="annualCorePanel" role="tabpanel" aria-labelledby="annualCoreTab" tabindex="0">
             <h3 class="h5 annual-review-section" id="annual360"><span><i class="fas fa-users me-2"></i>Core Behaviors &amp; Values · 360 Results</span><small>Behavior Weight: 20%</small></h3>
-            <p class="small text-muted"><?php echo $named ? 'Rater names are shown for this evaluation.' : 'Coworker identities are hidden. Employee labels identify anonymous responses only.'; ?></p>
+            <p class="small text-muted">Each column shows the scores from one anonymous rater.</p>
             <div class="table-responsive annual-score-table-wrap"><table class="table annual-score-table annual-core-score-table"><thead><tr><th>Criterion</th><th class="text-end">Self-rating</th>
-                <?php foreach ($peers as $i=>$p): ?><th class="text-end"><?php echo e($named ? $p['rater_name'] : 'Employee '.($i+1)); ?></th><?php endforeach; ?><th class="text-end"><?php echo $editable ? 'Final reviewed rating' : 'Combined average'; ?></th></tr></thead><tbody>
+                <?php foreach ($peers as $i=>$p): ?><th class="text-end">Rater</th><?php endforeach; ?><th class="text-end"><?php echo $editable ? 'Final reviewed rating' : 'Combined average'; ?></th></tr></thead><tbody>
             <?php foreach ($behaviorItems as $i=>$value): ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><?php echo number_format((float)$self[$i],2); ?></td>
                 <?php foreach ($peers as $p): $pScores=json_decode($p['scores_json'],true); ?><td><?php echo number_format((float)$pScores[$i],2); ?></td><?php endforeach; ?><td>
                 <?php if ($editable): ?><input form="annualConsolidationForm" class="form-control annual-number annual-core-adjustment" type="number" inputmode="decimal" min="1" max="4" step="0.01" required name="core_adjustments[<?php echo $i; ?>]" aria-label="Final reviewed rating for <?php echo e($value['name']); ?>" value="<?php echo e($_POST['core_adjustments'][$i] ?? number_format($candidate['item_averages'][$i],2,'.','')); ?>">

@@ -57,7 +57,8 @@
 .annual-page .annual-score-table tfoot td strong { display:block; color:#10203a; font-size:1.1rem; }
 .annual-page .annual-score-table tfoot td small { color:#64748b; font-size:.72rem; }
 .annual-page .annual-core-score-table { min-width:760px; }
-.annual-page .annual-core-score-table tbody td:not(:first-child) { text-align:right; }
+.annual-page .annual-core-score-table tr > :not(:first-child) { text-align:center!important; }
+.annual-page .annual-core-score-table .annual-number { margin-inline:auto; text-align:center; }
 .annual-status-pill { display:inline-flex; align-items:center; max-width:100%; border:1px solid transparent; border-radius:999px; padding:5px 10px; font-size:.76rem; font-weight:700; line-height:1.25; white-space:normal; }
 .annual-status-pill.is-complete { background:#e5f3e8; border-color:#b7d9bf; color:#185b2d; }
 .annual-status-pill.is-waiting { background:#fff4d6; border-color:#f0d58b; color:#765000; }

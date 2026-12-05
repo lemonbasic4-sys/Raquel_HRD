@@ -543,14 +543,14 @@ require_once '../includes/header.php';
                     <thead>
                         <tr>
                             <th style="<?php echo $annualPeerBreakdown ? '' : ($show_reviewed_scores ? 'width:40%;' : 'width:70%;'); ?>">Criterion</th>
-                            <th class="text-end" style="<?php echo $annualPeerBreakdown ? '' : ($show_reviewed_scores ? 'width:20%;' : 'width:30%;'); ?>">
+                            <th class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?>" style="<?php echo $annualPeerBreakdown ? '' : ($show_reviewed_scores ? 'width:20%;' : 'width:30%;'); ?>">
                                 <?php echo $is_historical_import ? 'Historical rating' : ($annualPeerBreakdown ? 'Self-rating' : ($show_reviewed_scores ? 'Original Self-Rating' : 'Submitted Rating')); ?>
                             </th>
                             <?php if ($annualPeerBreakdown): ?>
-                                <?php foreach ($annualReceivedPeers as $peerIndex=>$peer): ?><th class="text-end"><?php echo e('Employee '.($peerIndex+1)); ?></th><?php endforeach; ?>
-                                <th class="text-end">Combined 360 average</th>
+                                <?php foreach ($annualReceivedPeers as $peerIndex=>$peer): ?><th class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?>"><?php echo e($peerEvalType === 'annual' ? 'Rater' : 'Employee '.($peerIndex+1)); ?></th><?php endforeach; ?>
+                                <th class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?>">Combined 360 average</th>
                             <?php elseif ($show_reviewed_scores && !$is_historical_import): ?>
-                                <th class="text-end" style="width:20%;">Reviewed / Adjusted</th>
+                                <th class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?>" style="width:20%;">Reviewed / Adjusted</th>
                                 <th class="text-center" style="width:20%;">Variance</th>
                             <?php endif; ?>
                         </tr>
@@ -570,12 +570,12 @@ require_once '../includes/header.php';
                                     <div class="small text-muted mt-1"><?php echo e($criterion['description']); ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td data-label="<?php echo $is_historical_import ? 'Historical rating' : ($annualPeerBreakdown ? 'Self-rating' : ($show_reviewed_scores ? 'Original Self-Rating' : 'Submitted Rating')); ?>" class="text-end tabular-nums fw-semibold" style="font-size:1.05rem;"><?php echo number_format($orig, 2); ?></td>
+                            <td data-label="<?php echo $is_historical_import ? 'Historical rating' : ($annualPeerBreakdown ? 'Self-rating' : ($show_reviewed_scores ? 'Original Self-Rating' : 'Submitted Rating')); ?>" class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?> tabular-nums fw-semibold" style="font-size:1.05rem;"><?php echo number_format($orig, 2); ?></td>
                             <?php if ($annualPeerBreakdown): ?>
-                                <?php foreach ($annualReceivedPeers as $peerIndex=>$peer): $peerScores=json_decode($peer['scores_json'],true) ?: []; ?><td data-label="<?php echo e('Employee '.($peerIndex+1)); ?>" class="text-end tabular-nums"><?php echo isset($peerScores[$itemIndex]) ? number_format((float)$peerScores[$itemIndex],2) : '—'; ?></td><?php endforeach; ?>
-                                <td data-label="Combined 360 average" class="text-end tabular-nums fw-bold text-dark" style="font-size:1.1rem;"><?php echo number_format((float)$annualPeerBreakdown['item_averages'][$itemIndex],2); ?></td>
+                                <?php foreach ($annualReceivedPeers as $peerIndex=>$peer): $peerScores=json_decode($peer['scores_json'],true) ?: []; ?><td data-label="<?php echo e($peerEvalType === 'annual' ? 'Rater' : 'Employee '.($peerIndex+1)); ?>" class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?> tabular-nums"><?php echo isset($peerScores[$itemIndex]) ? number_format((float)$peerScores[$itemIndex],2) : '—'; ?></td><?php endforeach; ?>
+                                <td data-label="Combined 360 average" class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?> tabular-nums fw-bold text-dark" style="font-size:1.1rem;"><?php echo number_format((float)$annualPeerBreakdown['item_averages'][$itemIndex],2); ?></td>
                             <?php elseif ($show_reviewed_scores && !$is_historical_import): ?>
-                                <td data-label="Reviewed / Adjusted" class="text-end tabular-nums fw-bold text-dark" style="font-size:1.1rem;"><?php echo number_format($rev, 2); ?></td>
+                                <td data-label="Reviewed / Adjusted" class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?> tabular-nums fw-bold text-dark" style="font-size:1.1rem;"><?php echo number_format($rev, 2); ?></td>
                                 <td data-label="Variance" class="text-center">
                                     <?php if ($is_adj): ?>
                                         <span class="badge <?php echo $diff > 0 ? 'bg-success' : 'bg-danger'; ?> px-2 py-1" style="font-size:.85rem;">
