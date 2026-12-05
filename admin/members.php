@@ -76,46 +76,7 @@ $employees = $conn->query("
 
 ?>
 
-<style>
-    /* ── Job Title Rank Badges ───────────────────────── */
-    .job-badge {
-        display: inline-block;
-        padding: 2px 9px;
-        border-radius: 12px;
-        font-size: .72rem;
-        font-weight: 600;
-        letter-spacing: .3px;
-        white-space: nowrap;
-    }
-    .job-badge-executive   { background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
-    .job-badge-mgmt-team   { background: #ede7f6; color: #5e35b1; border: 1px solid #9c77e0; }
-    .job-badge-manager     { background: #dbeafe; color: #1d4ed8; border: 1px solid #60a5fa; }
-    .job-badge-supervisor  { background: #ccfbf1; color: #0f766e; border: 1px solid #2dd4bf; }
-    .job-badge-rf          { background: #f0fdf4; color: #166534; border: 1px solid #86efac; }
-    .job-badge-default     { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
-
-    .admin-members-page .members-card { overflow:hidden; border-radius:16px; }
-    .admin-members-page .members-card > .card-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.2rem; background:#fff; border-bottom:0; }
-    .admin-members-page .member-count { display:inline-flex; align-items:center; gap:.35rem; padding:.38rem .68rem; color:#365d38; background:#edf5eb; border-radius:999px; font-size:.75rem; font-weight:700; }
-    .admin-member-toolbar { padding:.85rem 1.2rem; background:#f8fbf7; border-top:1px solid #e5ece3; border-bottom:1px solid #dfe8dd; }
-    .admin-member-toolbar form { display:grid !important; grid-template-columns:220px minmax(260px,1fr) auto; gap:.6rem; width:100%; }
-    .admin-member-toolbar .form-select, .admin-member-toolbar .form-control { width:100%; min-width:0; height:38px; border-color:#d4dfd2; border-radius:8px; }
-    .admin-member-toolbar .search-box { width:100%; }
-    .admin-members-page .members-table { margin:0; }
-    .admin-members-page .members-table thead th { padding:.82rem .72rem; color:#526553; background:#eef5ec; border-bottom:1px solid #d9e5d6; font-size:.7rem; font-weight:800; letter-spacing:.045em; text-transform:uppercase; white-space:nowrap; }
-    .admin-members-page .members-table tbody td { padding:.78rem .72rem; vertical-align:middle; border-color:#edf1eb; }
-    .admin-members-page .members-table tbody tr { transition:background-color .18s ease; }
-    .admin-members-page .members-table tbody tr:hover { background:#f8fbf7; }
-    .admin-members-page .member-identity { display:flex; align-items:center; gap:.75rem; min-width:240px; }
-    .admin-members-page .member-identity img { width:40px; height:40px; flex:0 0 40px; object-fit:cover; border-radius:50%; border:2px solid #e0e9dd; background:#fff; }
-    .admin-members-page .member-name { color:#243b28; font-weight:750; line-height:1.25; }
-    .admin-members-page .member-id { margin-top:.2rem; color:#738075; font-size:.7rem; }
-
-    @media (max-width: 768px) {
-        .admin-members-page .members-card > .card-header { align-items:flex-start; }
-        .admin-member-toolbar form { grid-template-columns:1fr; }
-    }
-</style>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/admin-member-directory.css">
 
 <div class="admin-members-page">
 <div class="page-hero fadeup">

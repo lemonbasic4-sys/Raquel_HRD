@@ -95,6 +95,7 @@ switch ($effective_role) {
             ],
             'MANAGEMENT' => [
                 ['icon' => 'fas fa-id-badge', 'label' => 'Member List', 'url' => BASE_URL . '/admin/members.php', 'page' => 'members.php'],
+                ['icon' => 'fas fa-user-check', 'label' => 'Consolidation Access', 'url' => BASE_URL . '/admin/consolidation-access.php', 'page' => 'consolidation-access.php'],
                 ['icon' => 'fas fa-user-lock', 'label' => 'Portal Accounts', 'url' => BASE_URL . '/admin/employee-accounts.php', 'page' => 'employee-accounts.php'],
                 ['icon' => 'fas fa-users', 'label' => 'User Management', 'url' => BASE_URL . '/admin/users.php', 'page' => 'users.php'],
                 ['icon' => 'fas fa-clipboard-list', 'label' => 'Audit Trail', 'url' => BASE_URL . '/admin/audit-trail.php', 'page' => 'audit-trail.php'],
@@ -559,6 +560,13 @@ if ($annual_nav_actor && $annual_nav_actor['employment_status'] === 'Regular'
         }
         unset($team_nav_item);
     }
+}
+require_once __DIR__.'/consolidation-access.php';
+if (in_array($effective_role, ['Employee','HR Staff','HR Supervisor','HR Manager'], true)
+    && consolidationGrant($conn, (int)$_SESSION['user_id'])) {
+    $portal = $sidebar_preference_portals[$effective_role];
+    $sidebar_menus['PERFORMANCE'][] = ['icon'=>'fas fa-clipboard-list', 'label'=>'Evaluation Consolidation',
+        'url'=>BASE_URL.'/'.$portal.'/evaluation-consolidation.php', 'page'=>'evaluation-consolidation.php'];
 }
 ?>
 <!DOCTYPE html>
