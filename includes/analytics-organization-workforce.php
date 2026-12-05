@@ -2,6 +2,7 @@
 /** Current workforce views shared by HR Manager and HR Supervisor Analytics. */
 $orgWorkforce = $conn->query("SELECT e.employee_id, e.employee_code,
         CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
+        COALESCE(NULLIF(e.gender, ''), 'Unspecified') AS gender,
         COALESCE(b.branch_name, 'Unassigned branch') AS branch_name,
         COALESCE(d.department_name, 'Unassigned department') AS department_name,
         COALESCE(NULLIF(e.job_title, ''), jt.job_title, 'Unassigned position') AS position_name,
@@ -141,10 +142,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const people = <?php echo json_encode($orgWorkforce, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE); ?>;
     const branchSelect = document.getElementById('orgBranchSelect');
     const departmentList = document.getElementById('orgDepartmentList');
+    function summarizeGenders(list) {
+        let male = 0, female = 0, other = 0;
+        list.forEach(person => {
+            if (person.gender === 'Male') male++;
+            else if (person.gender === 'Female') female++;
+            else other++;
+        });
+        return { total: list.length, male, female, other };
+    }
     function showEmployees(branch, department) {
         const matches = people.filter(person => person.branch_name === branch && person.department_name === department);
+        const genderStats = summarizeGenders(matches);
+        const genderText = genderStats.other > 0
+            ? `${genderStats.male} Male, ${genderStats.female} Female, ${genderStats.other} Other`
+            : `${genderStats.male} Male, ${genderStats.female} Female`;
         document.getElementById('orgEmployeesModalBranch').textContent = branch;
-        document.getElementById('orgEmployeesModalTitle').textContent = `${department} · ${matches.length} employee${matches.length === 1 ? '' : 's'}`;
+        document.getElementById('orgEmployeesModalTitle').textContent = `${department} · ${matches.length} employee${matches.length === 1 ? '' : 's'} (${genderText})`;
         const list = document.getElementById('orgEmployeesModalList');
         list.replaceChildren();
         matches.forEach(person => {
@@ -154,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const name = document.createElement('strong');
             name.textContent = person.employee_name;
             const role = document.createElement('small');
-            role.textContent = `${person.position_name} · ${person.employee_code || 'No ID'}`;
+            role.textContent = `${person.position_name} · ${person.gender} · ${person.employee_code || 'No ID'}`;
             link.append(name, role);
             list.append(link);
         });
@@ -164,11 +178,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const branch = branchSelect.value;
         departmentList.replaceChildren();
         if (!branch) { departmentList.textContent = 'Choose a branch to see its departments.'; return; }
-        const counts = new Map();
-        people.filter(person => person.branch_name === branch).forEach(person => counts.set(person.department_name, (counts.get(person.department_name) || 0) + 1));
-        const rows = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-        const max = rows[0]?.[1] || 1;
-        rows.forEach(([department, count]) => {
+        const deptGroups = new Map();
+        people.filter(person => person.branch_name === branch).forEach(person => {
+            if (!deptGroups.has(person.department_name)) deptGroups.set(person.department_name, []);
+            deptGroups.get(person.department_name).push(person);
+        });
+        const rows = [...deptGroups]
+            .map(([department, members]) => [department, summarizeGenders(members)])
+            .sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
+        const max = rows[0]?.[1].total || 1;
+        rows.forEach(([department, stats]) => {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'org-dept-row';
@@ -177,13 +196,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const name = document.createElement('span');
             name.textContent = department;
             const total = document.createElement('span');
-            total.textContent = `${count} employee${count === 1 ? '' : 's'}`;
+            const splitLabel = stats.other > 0
+                ? `${stats.male}M / ${stats.female}F / ${stats.other}O`
+                : `${stats.male}M / ${stats.female}F`;
+            total.textContent = `${stats.total} employee${stats.total === 1 ? '' : 's'} · ${splitLabel}`;
             heading.append(name, total);
             const track = document.createElement('span');
             track.className = 'org-track';
             const fill = document.createElement('span');
             fill.className = 'org-fill';
-            fill.style.width = `${count / max * 100}%`;
+            fill.style.width = `${stats.total / max * 100}%`;
             track.append(fill);
             button.append(heading, track);
             button.addEventListener('click', () => showEmployees(branch, department));
