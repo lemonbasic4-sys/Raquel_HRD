@@ -114,9 +114,7 @@ if ($evaluationId) {
     if (!$member || ((int)$member['employee_id']!==(int)$actor['employee_id'] && !annualCanSeeNames($conn,$actor,$member)
         && $view!=='rate' && !(in_array($view,['review','results'],true) && $sameDepartmentPeerView))) { http_response_code(403); exit('This Annual evaluation is unavailable to your account.'); }
     $cycleId=(int)$member['cycle_id'];
-    // Heads can identify department raters on their own result. Staff see numbered peers.
-    $named=(int)$actor['employee_id']!==(int)$member['employee_id']
-        || annualCanSeeOwnPeerNames($conn,$actor,$member);
+    $named=(int)$actor['employee_id']!==(int)$member['employee_id'];
     $canFinalize=annualCanFinalize($conn,$actor,$member);
     $peerOwnBehaviorView=in_array($actor['role'], ['HR Staff', 'HR Supervisor'], true) && $sameDepartmentPeerView && !$canFinalize;
 }

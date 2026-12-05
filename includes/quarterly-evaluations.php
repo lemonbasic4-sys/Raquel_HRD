@@ -560,17 +560,6 @@ function quarterlyCanSeeNames($conn, array $actor, array $member): bool
     return quarterlyCanFinalize($conn, $actor, $member);
 }
 
-function quarterlyCanSeeOwnPeerNames($conn, array $actor, array $member): bool
-{
-    if ((int)$actor['employee_id'] !== (int)$member['employee_id']) return false;
-    if (quarterlyIsHrDepartment($actor) && $actor['role'] === 'HR Manager') return true;
-    // A head is identified by the review assignments saved in this department cycle.
-    $reviewerSql = hrEvaluationReviewerSql('m', (string)(int)$member['department_id']);
-    return (bool)quarterlyQuery($conn, "SELECT 1 FROM quarterly_evaluation_members m
-        WHERE m.cycle_id=? AND ($reviewerSql)=? AND m.employee_id<>? LIMIT 1",
-        [(int)$member['cycle_id'], (int)$member['position_id'], (int)$member['employee_id']]);
-}
-
 function quarterlyValidateScores(array $scores): array
 {
     if (count($scores) !== 8 || array_keys($scores) !== range(0, 7)) throw new DomainException('Rate all eight Core Behaviors & Values.');

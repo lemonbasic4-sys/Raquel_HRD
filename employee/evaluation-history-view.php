@@ -45,8 +45,6 @@ $annualResultMember=$is_annual_peer_evaluation ? ($peerEvalType === 'quarterly' 
 $is_cancelled_cycle=$annualResultMember && !empty($annualResultMember['cancelled_at']);
 $annualReceivedPeers=$annualResultMember ? ($peerEvalType === 'quarterly' ? quarterlyPeers($conn,$annualResultMember) : annualPeers($conn,$annualResultMember)) : [];
 $annualResultComplete=$annualResultMember && count($annualReceivedPeers)>=($peerEvalType === 'quarterly' ? quarterlyExpectedPeers($conn,(int)$annualResultMember['cycle_id'],(int)$annualResultMember['employee_id']) : annualExpectedPeers($conn,(int)$annualResultMember['cycle_id'],(int)$annualResultMember['employee_id']));
-$annualNamedPeers=(bool)$annualResultMember;
-$annualReceivedPeers=$annualResultMember ? ($peerEvalType === 'quarterly' ? quarterlyPeers($conn,$annualResultMember,$annualNamedPeers) : annualPeers($conn,$annualResultMember,$annualNamedPeers)) : [];
 $annualPeerSelf=$annualResultMember ? (json_decode($annualResultMember['self_values_json'] ?? '[]',true) ?: []) : [];
 $expectedBehaviorCount=$peerEvalType === 'quarterly' ? count(quarterlyCoreValues())
     : (int)(annualQuery($conn, "SELECT COUNT(*) AS count FROM evaluation_criteria WHERE template_id=? AND section='Behavior'", [(int)$evaluation['template_id']])[0]['count'] ?? 0);
@@ -549,7 +547,7 @@ require_once '../includes/header.php';
                                 <?php echo $is_historical_import ? 'Historical rating' : ($annualPeerBreakdown ? 'Self-rating' : ($show_reviewed_scores ? 'Original Self-Rating' : 'Submitted Rating')); ?>
                             </th>
                             <?php if ($annualPeerBreakdown): ?>
-                                <?php foreach ($annualReceivedPeers as $peerIndex=>$peer): ?><th class="text-end"><?php echo e($annualNamedPeers ? $peer['rater_name'] : 'Employee '.($peerIndex+1)); ?></th><?php endforeach; ?>
+                                <?php foreach ($annualReceivedPeers as $peerIndex=>$peer): ?><th class="text-end"><?php echo e('Employee '.($peerIndex+1)); ?></th><?php endforeach; ?>
                                 <th class="text-end">Combined 360 average</th>
                             <?php elseif ($show_reviewed_scores && !$is_historical_import): ?>
                                 <th class="text-end" style="width:20%;">Reviewed / Adjusted</th>
@@ -574,7 +572,7 @@ require_once '../includes/header.php';
                             </td>
                             <td data-label="<?php echo $is_historical_import ? 'Historical rating' : ($annualPeerBreakdown ? 'Self-rating' : ($show_reviewed_scores ? 'Original Self-Rating' : 'Submitted Rating')); ?>" class="text-end tabular-nums fw-semibold" style="font-size:1.05rem;"><?php echo number_format($orig, 2); ?></td>
                             <?php if ($annualPeerBreakdown): ?>
-                                <?php foreach ($annualReceivedPeers as $peerIndex=>$peer): $peerScores=json_decode($peer['scores_json'],true) ?: []; ?><td data-label="<?php echo e($annualNamedPeers ? $peer['rater_name'] : 'Employee '.($peerIndex+1)); ?>" class="text-end tabular-nums"><?php echo isset($peerScores[$itemIndex]) ? number_format((float)$peerScores[$itemIndex],2) : '—'; ?></td><?php endforeach; ?>
+                                <?php foreach ($annualReceivedPeers as $peerIndex=>$peer): $peerScores=json_decode($peer['scores_json'],true) ?: []; ?><td data-label="<?php echo e('Employee '.($peerIndex+1)); ?>" class="text-end tabular-nums"><?php echo isset($peerScores[$itemIndex]) ? number_format((float)$peerScores[$itemIndex],2) : '—'; ?></td><?php endforeach; ?>
                                 <td data-label="Combined 360 average" class="text-end tabular-nums fw-bold text-dark" style="font-size:1.1rem;"><?php echo number_format((float)$annualPeerBreakdown['item_averages'][$itemIndex],2); ?></td>
                             <?php elseif ($show_reviewed_scores && !$is_historical_import): ?>
                                 <td data-label="Reviewed / Adjusted" class="text-end tabular-nums fw-bold text-dark" style="font-size:1.1rem;"><?php echo number_format($rev, 2); ?></td>
