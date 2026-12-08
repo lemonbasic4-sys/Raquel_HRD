@@ -83,7 +83,7 @@ $portal_account_join = "LEFT JOIN users uportal ON uportal.employee_id = e.emplo
     AND uportal.user_id = (SELECT MIN(u2.user_id) FROM users u2
                            WHERE u2.employee_id = e.employee_id AND u2.role = 'Employee')";
 $account_counts_result = $conn->query("
-    SELECT COUNT(uportal.user_id) AS has_account,
+    SELECT COUNT(CASE WHEN uportal.is_active = 1 THEN 1 END) AS has_account,
            COUNT(*) - COUNT(uportal.user_id) AS no_account,
            SUM(CASE WHEN uportal.user_id IS NOT NULL AND uportal.is_active = 0 THEN 1 ELSE 0 END) AS disabled
     FROM employees e
@@ -94,7 +94,7 @@ $account_counts_result = $conn->query("
 $account_counts = $account_counts_result->fetch_assoc();
 
 if ($selected_account_status === 'has') {
-    $base_where_conditions .= ' AND uportal.user_id IS NOT NULL';
+    $base_where_conditions .= ' AND uportal.is_active = 1';
 } elseif ($selected_account_status === 'none') {
     $base_where_conditions .= ' AND uportal.user_id IS NULL';
 } elseif ($selected_account_status === 'disabled') {
@@ -416,7 +416,11 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                                 <td data-label="Branch"><?php echo e($emp['branch_name'] ?? 'N/A'); ?></td>
                                 <td data-label="Account Status">
                                     <?php if ($emp['user_id']): ?>
-                                        <span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Has Account</span>
+                                        <?php if ($emp['user_active']): ?>
+                                            <span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Has Account</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-danger">Disabled</span>
+                                        <?php endif; ?>
                                         <?php
                                         $supervisory_titles = ['Area Supervisor', 'Immediate Head', 'Manager', 'Director', 'Team Lead', 'Supervisor'];
                                         $display_role = $emp['role'];
@@ -428,9 +432,6 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                                         }
                                         ?>
                                         <div class="mt-1 small fw-bold text-primary"><?php echo e($display_role); ?></div>
-                                        <?php if (!$emp['user_active']): ?>
-                                            <span class="badge bg-danger ms-1">Inactive</span>
-                                        <?php endif; ?>
                                     <?php else: ?>
                                         <span class="badge bg-warning text-dark"><i class="fas fa-times-circle me-1"></i>No Account</span>
                                     <?php endif; ?>
@@ -500,9 +501,10 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                                 </div>
                                 <div class="student-meta" style="margin-top: 4px;">
                                     <?php if ($emp['user_id']): ?>
-                                        <span class="badge bg-success">Has Account</span>
-                                        <?php if (!$emp['user_active']): ?>
-                                            <span class="badge bg-danger ms-1">Inactive</span>
+                                        <?php if ($emp['user_active']): ?>
+                                            <span class="badge bg-success">Has Account</span>
+                                        <?php else: ?>
+                                            <span class="badge bg-danger">Disabled</span>
                                         <?php endif; ?>
                                         <span class="ms-1 text-muted">User: <code><?php echo e($emp['username']); ?></code></span>
                                     <?php else: ?>

@@ -32,15 +32,6 @@ $viewer_role = (string)($creator_context['role'] ?? '');
 $viewer_department_id = (int)($creator_context['department_id'] ?? 0);
 $viewer_rank = (int)($creator_context['rank_category_id'] ?? 0);
 $viewer_employee_id = (int)($creator_context['employee_id'] ?? 0);
-if (!empty($creator_context['is_ceo']) && $viewer_employee_id > 0) {
-    // The CEO's HRIS and Employee Portal accounts belong to one employee.
-    $owned_template_scope_sql = "et.created_by IN (
-        SELECT owner_account.user_id FROM users owner_account
-        WHERE owner_account.employee_id = $viewer_employee_id
-          AND owner_account.role IN ('President and CEO', 'Employee')
-          AND owner_account.deleted_at IS NULL
-    )";
-}
 $same_rank_scope_sql = '1 = 0';
 if (in_array($viewer_role, ['Employee','HR Manager','HR Supervisor'], true)
     && in_array($viewer_rank, [3,4], true) && $viewer_department_id > 0 && $viewer_employee_id > 0) {
@@ -57,7 +48,7 @@ if (in_array($viewer_role, ['Employee','HR Manager','HR Supervisor'], true)
     )";
 }
 $template_scope_sql = !empty($creator_context['is_ceo'])
-    ? $owned_template_scope_sql
+    ? '1 = 1'
     : (in_array($viewer_role, ['Employee','HR Manager','HR Supervisor'], true)
         ? "($owned_template_scope_sql OR $same_rank_scope_sql)" : '1 = 1');
 // Handle restore (reactivate)

@@ -56,19 +56,10 @@ $template_create_url = (!empty($creator_context['is_ceo']) || $is_employee_templ
 $template_archive_url = (!empty($creator_context['is_ceo']) || $is_employee_template_portal)
     ? BASE_URL . '/employee/evaluation-template-archive.php'
     : BASE_URL . '/manager/template-archive.php';
-$owned_template_scope_sql = 'et.created_by = ' . $current_user_id;
-if (!empty($creator_context['is_ceo']) && (int)($creator_context['employee_id'] ?? 0) > 0) {
-    // The CEO has separate HRIS and Employee Portal logins linked to the same
-    // employee record. Treat those two accounts as one template owner.
-    $ceo_employee_id = (int)$creator_context['employee_id'];
-    $owned_template_scope_sql = "et.created_by IN (
-        SELECT owner_account.user_id
-        FROM users owner_account
-        WHERE owner_account.employee_id = $ceo_employee_id
-          AND owner_account.role IN ('President and CEO', 'Employee')
-          AND owner_account.deleted_at IS NULL
-    )";
+if (!empty($creator_context['is_ceo']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    redirectWith($template_list_url, 'danger', 'Evaluation forms are read-only for the President and CEO.');
 }
+$owned_template_scope_sql = 'et.created_by = ' . $current_user_id;
 $template_viewer_role = (string)($creator_context['role'] ?? '');
 $_template_viewer_rank = (int)($creator_context['rank_category_id'] ?? 0);
 $_template_viewer_employee_id = (int)($creator_context['employee_id'] ?? 0);
@@ -93,7 +84,8 @@ if ($can_manage_same_level_templates && $_template_viewer_employee_id > 0) {
 $shared_level_template_scope_sql = "($owned_template_scope_sql OR $peer_template_scope_sql)";
 $manageable_template_scope_sql = $owned_template_scope_sql;
 if (!empty($creator_context['is_ceo'])) {
-    $template_scope_sql = $owned_template_scope_sql;
+    $template_scope_sql = '1 = 1';
+    $manageable_template_scope_sql = '1 = 0';
 } elseif ($can_manage_same_level_templates) {
     $template_scope_sql = $shared_level_template_scope_sql;
     $manageable_template_scope_sql = $shared_level_template_scope_sql;
@@ -373,16 +365,23 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
         <div>
             <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);"><?php echo !empty($creator_context['is_ceo']) ? 'President and CEO' : e($creator_context['role']); ?> · Evaluations</div>
             <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-file-alt me-2" style="color:#BD9414;"></i>Evaluation Forms</h4>
-            <p class="text-white-50 small mb-0 mt-2"><?php echo $can_manage_same_level_templates ? 'Create and manage forms shared by active peers at your same rank in this department.' : (in_array($template_viewer_role, ['HR Manager', 'HR Supervisor'], true) ? 'Create and manage evaluation forms from your own HRIS account.' : ($can_create_templates ? 'Create templates and manage eligible forms within your department.' : 'Browse evaluation forms. Forms created by others are read-only.')); ?></p>
+            <p class="text-white-50 small mb-0 mt-2"><?php echo $can_manage_same_level_templates ? 'Create and manage forms shared by active peers at your same rank in this department.' : (in_array($template_viewer_role, ['HR Manager', 'HR Supervisor'], true) ? 'Create and manage evaluation forms from your own HRIS account.' : ($can_create_templates ? 'Create templates and manage eligible forms within your department.' : 'Browse evaluation forms in your library.')); ?></p>
         </div>
         <div class="d-flex flex-wrap gap-2">
         <?php if ($can_create_templates): ?>
         <button type="button" class="btn btn-outline-danger d-none shadow-sm" id="batchDeleteBtn" onclick="confirmBatchDelete()">
             <i class="fas fa-trash-alt me-1"></i>Batch Delete (<span id="deleteCount">0</span>)
         </button>
+        <?php endif; ?>
+        <?php if ($can_create_templates || !empty($creator_context['is_ceo'])): ?>
         <a href="<?php echo $template_archive_url; ?>" class="btn btn-outline-light btn-sm">
             <i class="fas fa-archive me-1"></i>Archive
         </a>
+        <?php endif; ?>
+        <?php if ($can_create_templates): ?>
+        <?php if (!empty($creator_context['can_create_manager_form'])): ?>
+        <a href="<?= e($template_create_url) ?>?scope=managers" class="btn btn-outline-light btn-sm">Create Shared Manager Form</a>
+        <?php endif; ?>
         <a href="<?php echo $template_create_url; ?>" class="btn btn-primary btn-sm">
             <i class="fas fa-plus me-1"></i>Create Form
         </a>
@@ -518,9 +517,8 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
             <div class="<?php echo $templates->num_rows === 1 ? 'col-12 col-xl-8 col-xxl-6' : 'col-12 col-md-6 col-xxl-4'; ?>">
                 <div class="chart-card fadeup h-100 position-relative template-list-card<?php echo $is_probationary_template ? ' probation-template-card' : ''; ?>">
                     <!-- Checkbox for Batch Delete -->
-                    <?php $is_template_owner = (int)($t['created_by'] ?? 0) === $current_user_id
-                        || (!empty($creator_context['is_ceo']) && canManageEvaluationTemplate($conn, (int)$t['template_id'], $current_user_id)); ?>
-                    <?php $is_template_manager = $is_template_owner || canManageEvaluationTemplate($conn, (int)$t['template_id'], $current_user_id); ?>
+                    <?php $is_template_manager = canManageEvaluationTemplate($conn, (int)$t['template_id'], $current_user_id);
+                    $is_template_owner = $is_template_manager && (int)$t['created_by'] === $current_user_id; ?>
                     <?php if ($can_create_templates && $is_template_manager): ?>
                     <div class="position-absolute" style="top: 15px; right: 15px; z-index: 10;">
                         <input class="template-checkbox" type="checkbox" name="template_ids[]" value="<?php echo $t['template_id']; ?>" aria-label="Select <?php echo e($t['template_name']); ?> for batch deletion" onchange="toggleBatchDeleteBtn()">

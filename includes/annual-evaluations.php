@@ -664,7 +664,7 @@ function annualReviewToken($conn, array $member): string
 /** Snapshot a department roster using active regular employees with applicable Annual forms. */
 function annualRegisterSubmission($conn, int $evaluationId): void
 {
-    $ev = annualQuery($conn, "SELECT ev.*, e.department_id, e.job_title_id, e.employment_status, e.regularization_effective_date, e.job_title, jt.reports_to
+    $ev = annualQuery($conn, "SELECT ev.*, e.department_id, e.job_title_id, e.employment_status, e.regularization_effective_date, e.probationary_eligible_at, e.hire_date, e.job_title, jt.reports_to
         FROM evaluations ev JOIN employees e ON e.employee_id=ev.employee_id
         LEFT JOIN job_titles jt ON jt.job_title_id=e.job_title_id
         WHERE ev.evaluation_id=? AND ev.deleted_at IS NULL AND ev.evaluation_type='Annual'", [$evaluationId])[0] ?? null;

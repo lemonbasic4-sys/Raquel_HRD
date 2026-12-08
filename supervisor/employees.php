@@ -1,11 +1,11 @@
 <?php
 /**
  * Returns the CSS class for a job title badge based on rank_category_id.
- *  1 = Executives      → gold
- *  2 = Management Team → purple
- *  3 = Manager         → blue
- *  4 = Supervisor      → teal
- *  5 = R&F / Staff     → green
+ *  1 = Executives      â†’ gold
+ *  2 = Management Team â†’ purple
+ *  3 = Manager         â†’ blue
+ *  4 = Supervisor      â†’ teal
+ *  5 = R&F / Staff     â†’ green
  */
 function getJobTitleBadgeClass(int $rankId): string {
     return match ($rankId) {
@@ -60,15 +60,15 @@ if (isset($_GET['deactivate']) && is_numeric($_GET['deactivate'])) {
     $separation_remarks = trim($_GET['remarks'] ?? '');
     $remarks_val = $separation_remarks !== '' ? $separation_remarks : null;
 
-    $stmt = $conn->prepare("UPDATE employees SET is_active = 0, employment_status = ?, separation_date = ?, separation_remarks = ? WHERE employee_id = ?");
-    $stmt->bind_param("sssi", $status, $separation_date, $remarks_val, $eid);
-
-    if ($stmt->execute()) {
-        $audit_detail = "Separated employee with status: $status, Effective: $separation_date" . ($remarks_val ? ", Remarks: $remarks_val" : "");
-        logAudit($conn, $_SESSION['user_id'], 'UPDATE', 'Employee', $eid, $audit_detail);
-        redirectWith($buildRedirectWithFilters('deactivate'), 'success', 'Employee separation processed successfully.');
+    try {
+        separateEmployeeAndDisableAccounts($conn, $eid, $status, $separation_date, $remarks_val, (int)$_SESSION['user_id']);
+    } catch (DomainException $error) {
+        redirectWith($buildRedirectWithFilters('deactivate'), 'danger', $error->getMessage());
+    } catch (Throwable $error) {
+        error_log('Employee separation failed: ' . $error->getMessage());
+        redirectWith($buildRedirectWithFilters('deactivate'), 'danger', 'Unable to save the separation. Please try again.');
     }
-    $stmt->close();
+    redirectWith($buildRedirectWithFilters('deactivate'), 'success', 'Employee separation processed successfully.');
 }
 if (isset($_GET['activate']) && is_numeric($_GET['activate'])) {
     $eid = (int) $_GET['activate'];
@@ -188,7 +188,7 @@ while ($r = $branches_res->fetch_assoc()) {
     $branches[] = $r['branch_name'];
 }
 
-// Build department → job titles map for dynamic front-end filtering
+// Build department â†’ job titles map for dynamic front-end filtering
 $dept_job_map_res = $conn->query("
     SELECT DISTINCT d.department_name, e.job_title
     FROM employees e
@@ -210,7 +210,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
     #empTable th:last-child,#empTable td:last-child{text-align:center}
     .employee-row-actions{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid #b7cfad;border-radius:50%;background:#edf5e9;color:#17451d;box-shadow:0 2px 5px rgba(8,46,6,.12);font-size:16px;transition:background .15s,color .15s,box-shadow .15s}
     .employee-row-actions:hover,.employee-row-actions:focus-visible,.employee-row-actions[aria-expanded="true"]{background:#17451d;color:#fff;border-color:#17451d;box-shadow:0 3px 9px rgba(8,46,6,.22)}
-    /* ── Job Title Rank Badges ───────────────────────── */
+    /* â”€â”€ Job Title Rank Badges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     .job-badge {
         display: inline-block;
         padding: 2px 9px;
@@ -406,7 +406,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
     <div class="page-hero fadeup mb-4">
         <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
             <div>
-                <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">HR Supervisor · Employees</div>
+                <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">HR Supervisor Â· Employees</div>
                 <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-users me-2" style="color:#BD9414;"></i>All Employees</h4>
                 <p class="text-white-50 small mb-0 mt-2">View, search, and manage employee records, employment status, and assigned organizational details.</p>
             </div>
@@ -487,7 +487,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                                         data-department="<?php echo e($jt['department_name'] ?? ''); ?>">
                                     <?php echo e($jt['job_title']); ?>
                                     <?php if (!empty($jt['rank_name'])): ?>
-                                        — [<?php echo e($jt['rank_name']); ?>]
+                                        â€” [<?php echo e($jt['rank_name']); ?>]
                                     <?php endif; ?>
                                     <?php if ($jt['employee_count'] > 0): ?>
                                         (<?php echo $jt['employee_count']; ?>)

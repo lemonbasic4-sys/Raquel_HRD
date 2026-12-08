@@ -410,6 +410,7 @@ CREATE TABLE evaluation_templates (
     behavior_framework_code VARCHAR(80) NULL,
     behavior_framework_version VARCHAR(40) NULL,
     evaluation_type ENUM('Initial','Final','Quarterly','Annual') DEFAULT 'Annual',
+    shared_manager_form TINYINT NOT NULL DEFAULT 0,
     individual_workflow TINYINT NOT NULL DEFAULT 0,
     assessment_from DATE NULL,
     assessment_to DATE NULL,

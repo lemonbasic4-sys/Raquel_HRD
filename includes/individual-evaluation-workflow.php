@@ -6,7 +6,7 @@ function ensureIndividualEvaluationSchema($conn, string $kind): void
     $key=spl_object_id($conn).$kind;
     if(isset($ready[$key])) return;
     if(!in_array($kind,['annual','quarterly'],true)) throw new InvalidArgumentException('Invalid workflow');
-    foreach(['individual_workflow'=>'TINYINT NOT NULL DEFAULT 0','assessment_from'=>'DATE NULL','assessment_to'=>'DATE NULL'] as $column=>$definition) {
+    foreach(['shared_manager_form'=>'TINYINT NOT NULL DEFAULT 0','individual_workflow'=>'TINYINT NOT NULL DEFAULT 0','assessment_from'=>'DATE NULL','assessment_to'=>'DATE NULL'] as $column=>$definition) {
         if(!$conn->query("SHOW COLUMNS FROM evaluation_templates LIKE '$column'")->num_rows) $conn->query("ALTER TABLE evaluation_templates ADD COLUMN $column $definition");
     }
     foreach(['head_approved_by'=>'INT NULL','head_approved_at'=>'DATETIME NULL'] as $column=>$definition) {
@@ -72,6 +72,9 @@ function individualAssessmentDates(array $employee,array $template): array
     if($from>$to) throw new DomainException('Period From must be on or before Period To.');
     if(($employee['employment_status']??'')!=='Regular') throw new DomainException('Only Regular employees can use this form.');
     if(($template['evaluation_type']??'Annual')==='Annual' && !annualIsEligibleForPeriod($employee,$to)) {
+        if (annualEmployeeEligibilityDate($employee) === null) {
+            throw new DomainException('Annual eligibility could not be verified. Ask HR to check your regularization and hire dates.');
+        }
         $evalYear=(int)substr($to,0,4);
         $nextYear=$evalYear+1;
         throw new DomainException("Not eligible for the {$evalYear} Annual evaluation. Employees regularized after June 30, {$evalYear} will take their Annual evaluation next year ({$nextYear}).");

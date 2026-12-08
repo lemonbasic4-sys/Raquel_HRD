@@ -26,6 +26,12 @@ $template_create_url = (!empty($creator_context['is_ceo']) || $is_employee_templ
     ? BASE_URL . '/employee/create-evaluation-template.php'
     : BASE_URL . '/manager/create-template.php';
 
+$sharedManagers = ($_GET['scope'] ?? '') === 'managers';
+if ($sharedManagers) {
+    if (empty($creator_context['can_create_manager_form'])) redirectWith($template_list_url,'danger','Only a regular department manager can publish this shared form.');
+    $template_create_url .= '?scope=managers';
+    $page_title = 'Create Shared Manager Form';
+}
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrfToken();
@@ -73,14 +79,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if ($sharedManagers) {
+        $target_department = $creator_context['department_name'];
+        if ($evaluation_type !== 'Annual' || $is_probationary_template) redirectWith($template_create_url,'danger','Shared manager forms use Annual evaluation.');
+    }
     $department_stmt = $conn->prepare("SELECT department_id FROM departments WHERE department_name = ? AND is_active = 1 AND deleted_at IS NULL LIMIT 1");
     $department_stmt->bind_param('s', $target_department);
     $department_stmt->execute();
     $target_department_id = (int)($department_stmt->get_result()->fetch_assoc()['department_id'] ?? 0);
     $department_stmt->close();
-    $target_positions = $is_probationary_template
+    $target_positions = $sharedManagers ? sharedManagerFormPositions($conn, $creator_context) : ($is_probationary_template
         ? getProbationaryTemplateTargetPositions($conn, $creator_context, $target_department_id)
-        : getEvaluationTemplateTargetPositions($conn, $creator_context, $target_department_id);
+        : getEvaluationTemplateTargetPositions($conn, $creator_context, $target_department_id));
     $target_position_ids = array_map(static function ($position) {
         return (int)$position['job_title_id'];
     }, $target_positions);
@@ -134,56 +144,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Insert template
-    $stmt = $conn->prepare("INSERT INTO evaluation_templates
-        (template_name, description, target_department, target_department_id, target_job_title_id,
-         behavior_framework_code, behavior_framework_version, evaluation_type, kra_weight,
-         behavior_weight, form_code, revision_date, effective_date_form, status, created_by)
-        VALUES (?, ?, ?, ?, NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, 'Active', ?)");
-    $stmt->bind_param("sssiisssddsssi", $template_name, $description, $target_department, $target_department_id,
-        $target_job_title_id, $behavior_framework_code, $behavior_framework_version, $evaluation_type,
-        $kra_weight, $behavior_weight, $form_code, $revision_date, $effective_date_form, $creator_id_nullable);
-    $stmt->execute();
-    $template_id = $stmt->insert_id;
-    $stmt->close();
-    annualQuery($conn,'UPDATE evaluation_templates SET individual_workflow=?,assessment_from=?,assessment_to=? WHERE template_id=?',
-        [in_array($evaluation_type,['Annual','Quarterly'],true) ? 1 : 0,$assessmentFrom,$assessmentTo,(int)$template_id]);
-    if (!saveEvaluationTemplateTargetPositionIds($conn, $template_id, $target_position_ids)) {
-        throw new RuntimeException('Failed to assign target positions to the evaluation form.');
-    }
-
-    // Insert KRA criteria
-    $crit_stmt = $conn->prepare("INSERT INTO evaluation_criteria (template_id, section, criterion_name, description, weight, scoring_method, sort_order) VALUES (?, 'KRA', ?, ?, ?, 'Scale_1_4', ?)");
-    for ($i = 0; $i < count($kra_names); $i++) {
-        $name = trim($kra_names[$i]);
-        $desc = trim($kra_descriptions[$i] ?? '');
-        $weight = floatval($kra_weights[$i] ?? 0);
-        $order = $i + 1;
-        if (!empty($name)) {
-            $crit_stmt->bind_param("issdi", $template_id, $name, $desc, $weight, $order);
-            $crit_stmt->execute();
+    $conn->begin_transaction();
+    try {
+        // Insert template
+        $stmt = $conn->prepare("INSERT INTO evaluation_templates
+            (template_name, description, target_department, target_department_id, target_job_title_id,
+             behavior_framework_code, behavior_framework_version, evaluation_type, kra_weight,
+             behavior_weight, form_code, revision_date, effective_date_form, status, created_by)
+            VALUES (?, ?, ?, ?, NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, ?, ?, ?, 'Active', ?)");
+        $stmt->bind_param("sssiisssddsssi", $template_name, $description, $target_department, $target_department_id,
+            $target_job_title_id, $behavior_framework_code, $behavior_framework_version, $evaluation_type,
+            $kra_weight, $behavior_weight, $form_code, $revision_date, $effective_date_form, $creator_id_nullable);
+        $stmt->execute();
+        $template_id = $stmt->insert_id;
+        $stmt->close();
+        annualQuery($conn,'UPDATE evaluation_templates SET shared_manager_form=?,individual_workflow=?,assessment_from=?,assessment_to=? WHERE template_id=?',
+            [(int)$sharedManagers,in_array($evaluation_type,['Annual','Quarterly'],true) ? 1 : 0,$assessmentFrom,$assessmentTo,(int)$template_id]);
+        if (!saveEvaluationTemplateTargetPositionIds($conn, $template_id, $target_position_ids)) {
+            throw new RuntimeException('Failed to assign target positions to the evaluation form.');
         }
-    }
-    $crit_stmt->close();
 
-    // Insert Behavior criteria
-    $beh_stmt = $conn->prepare("INSERT INTO evaluation_criteria (template_id, section, criterion_name, kpi_description, weight, scoring_method, sort_order) VALUES (?, 'Behavior', ?, ?, 0, 'Scale_1_4', ?)");
-    for ($i = 0; $i < count($beh_names); $i++) {
-        $name = trim($beh_names[$i]);
-        $kpi = trim($beh_kpis[$i] ?? '');
-        $order = $i + 1;
-        if (!empty($name)) {
-            $beh_stmt->bind_param("issi", $template_id, $name, $kpi, $order);
-            $beh_stmt->execute();
+        // Insert KRA criteria
+        $crit_stmt = $conn->prepare("INSERT INTO evaluation_criteria (template_id, section, criterion_name, description, weight, scoring_method, sort_order) VALUES (?, 'KRA', ?, ?, ?, 'Scale_1_4', ?)");
+        for ($i = 0; $i < count($kra_names); $i++) {
+            $name = trim($kra_names[$i]);
+            $desc = trim($kra_descriptions[$i] ?? '');
+            $weight = floatval($kra_weights[$i] ?? 0);
+            $order = $i + 1;
+            if (!empty($name)) {
+                $crit_stmt->bind_param("issdi", $template_id, $name, $desc, $weight, $order);
+                $crit_stmt->execute();
+            }
         }
-    }
-    $beh_stmt->close();
+        $crit_stmt->close();
 
-    $creator_position = trim((string)($creator_context['position_title'] ?? ''));
-    $creator_label = $creator_position !== '' ? " by {$creator_position}" : '';
-    logAudit($conn, $_SESSION['user_id'], 'CREATE', 'Template', $template_id, "Created evaluation form: $template_name$creator_label");
-    if(in_array($evaluation_type,['Annual','Quarterly'],true)) individualNotifyTemplateAvailability($conn,(int)$template_id);
-    notifyHrStaffOfTemplateChange($conn, $template_id, 'Published');
+        // Insert Behavior criteria
+        $beh_stmt = $conn->prepare("INSERT INTO evaluation_criteria (template_id, section, criterion_name, kpi_description, weight, scoring_method, sort_order) VALUES (?, 'Behavior', ?, ?, 0, 'Scale_1_4', ?)");
+        for ($i = 0; $i < count($beh_names); $i++) {
+            $name = trim($beh_names[$i]);
+            $kpi = trim($beh_kpis[$i] ?? '');
+            $order = $i + 1;
+            if (!empty($name)) {
+                $beh_stmt->bind_param("issi", $template_id, $name, $kpi, $order);
+                $beh_stmt->execute();
+            }
+        }
+        $beh_stmt->close();
+
+        $creator_position = trim((string)($creator_context['position_title'] ?? ''));
+        $creator_label = $creator_position !== '' ? " by {$creator_position}" : '';
+        logAudit($conn, $_SESSION['user_id'], 'CREATE', 'Template', $template_id, "Created evaluation form: $template_name$creator_label");
+        if(in_array($evaluation_type,['Annual','Quarterly'],true)) individualNotifyTemplateAvailability($conn,(int)$template_id);
+        notifyHrStaffOfTemplateChange($conn, $template_id, 'Published');
+        $conn->commit();
+    } catch (Throwable $error) {
+        $conn->rollback();
+        throw $error;
+    }
     redirectWith($template_list_url, 'success', "Form '$template_name' created successfully.");
 }
 
@@ -212,6 +229,10 @@ foreach ($departments as $department) {
     );
 }
 
+if ($sharedManagers) {
+    $departments = [$creator_context];
+    $target_positions = sharedManagerFormPositions($conn, $creator_context);
+}
 require_once '../includes/header.php';
 ?>
 
@@ -588,8 +609,8 @@ require_once '../includes/header.php';
                     <label class="form-label fw-semibold">Evaluation Type</label>
                     <select class="form-select" name="evaluation_type" id="inputEvalType">
                         <option value="Annual" selected>Annual</option>
-                        <option value="Initial">Initial</option>
-                        <option value="Final">Final</option>
+                        <?php if (!$sharedManagers): ?><option value="Initial">Initial</option>
+                        <option value="Final">Final</option><?php endif; ?>
                     </select>
                 </div>
                 <div class="col-md-3 mb-3">
@@ -615,7 +636,7 @@ require_once '../includes/header.php';
             </div>
             </div>
             <?php require __DIR__.'/../includes/individual-template-period-fields.php'; ?>
-            <div class="form-check form-switch mb-3">
+            <div class="form-check form-switch mb-3" <?= $sharedManagers ? 'hidden' : '' ?>>
                 <input class="form-check-input" type="checkbox" role="switch" id="probationaryTemplateToggle" name="probationary_template" value="1">
                 <label class="form-check-label fw-semibold" for="probationaryTemplateToggle">This template is exclusively for OJT / Trainee / Probationary / Project Based employees</label>
                 <div class="form-text">Uses 80% KRA and 20% individual Core Values for Initial or Final reviews. Core Values questions are still added in Stage 4. Every employee has a separate Period From and Period To. For Initial evaluations: Probationary uses the hire date plus three calendar months; OJT, Trainee, and Project Based use recorded contract dates. Dates are filled in on the employee form, not shared across the template.</div>
@@ -1686,7 +1707,7 @@ function doFinalSubmit() {
 // ============================================================
 // AUTO-SAVE / DRAFT PERSISTENCE (localStorage)
 // ============================================================
-const DRAFT_KEY = 'hris_template_wizard_draft';
+const DRAFT_KEY = <?= json_encode($sharedManagers ? 'hris_manager_form_draft' : 'hris_template_wizard_draft') ?>;
 let autosaveTimer = null;
 
 function collectDraft() {

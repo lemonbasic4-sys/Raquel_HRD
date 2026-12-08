@@ -75,8 +75,19 @@ if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
         redirectWith(BASE_URL . '/supervisor/departments.php', 'danger', "Cannot delete department \"$dname\" — it still has $emp_check employee(s) assigned to it.");
     }
 
-    // Safe to delete
-    $conn->query("DELETE FROM departments WHERE department_id = $did");
+    $titleCount = (int)$conn->query("SELECT COUNT(*) FROM job_titles WHERE department_id = $did")->fetch_row()[0];
+    if ($titleCount > 0) {
+        redirectWith(BASE_URL . '/supervisor/departments.php', 'danger', "Cannot delete $dname because it has $titleCount linked job title(s). You can mark the department inactive under Edit.");
+    }
+    try {
+        $conn->query("DELETE FROM departments WHERE department_id = $did");
+    } catch (mysqli_sql_exception $error) {
+        if ($error->getCode() !== 1451) throw $error;
+        redirectWith(BASE_URL . '/supervisor/departments.php', 'danger', "Cannot delete $dname because other records still reference it. You can mark the department inactive under Edit.");
+    }
+    if ($conn->affected_rows !== 1) {
+        redirectWith(BASE_URL . '/supervisor/departments.php', 'danger', 'Department not found.');
+    }
     logAudit($conn, $_SESSION['user_id'], 'DELETE', 'Department', $did, "Deleted department: $dname");
     redirectWith(BASE_URL . '/supervisor/departments.php', 'success', 'Department deleted successfully.');
 }

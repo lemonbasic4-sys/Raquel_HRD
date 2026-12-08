@@ -1015,6 +1015,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
             </div>
         </div>
 
+        <?php require __DIR__ . '/../includes/demographics-birthdays.php'; ?>
         <?php require __DIR__ . '/../includes/demographics-civil-hover.php'; ?>
         <?php require __DIR__ . '/../includes/demographics-gender-by-department.php'; ?>
         <?php require __DIR__ . '/../includes/demographics-separation-analytics.php'; ?>

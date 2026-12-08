@@ -1505,10 +1505,10 @@ function getPerformanceLevel($score)
 
 /**
  * Return the hex color for a given performance level.
- * Outstanding        → #198754 (Green)
- * Exceeds Expectations → #0DCAF0 (Cyan/Info)
- * Meets Expectations → #FFC107 (Yellow/Warning)
- * Needs Improvement  → #DC3545 (Red/Danger)
+ * Outstanding        â†’ #198754 (Green)
+ * Exceeds Expectations â†’ #0DCAF0 (Cyan/Info)
+ * Meets Expectations â†’ #FFC107 (Yellow/Warning)
+ * Needs Improvement  â†’ #DC3545 (Red/Danger)
  */
 function getPerformanceLevelColor(string $level): string
 {
@@ -1830,7 +1830,7 @@ function applyEmployeeChangeRequest($conn, $request_id)
     $changes    = json_decode($req['changes_json'], true);
     if (!$changes || !is_array($changes)) return false;
 
-    // ── 1. Main employees table flat fields ──────────────────────────────────
+    // â”€â”€ 1. Main employees table flat fields â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     $emp_fields = [
         'employee_code','first_name','last_name','middle_name','name_extension',
         'date_of_birth','place_of_birth','gender','civil_status',
@@ -1853,7 +1853,7 @@ function applyEmployeeChangeRequest($conn, $request_id)
         $u->execute(); $u->close();
     }
 
-    // ── 2. employee_details ──────────────────────────────────────────────────
+    // â”€â”€ 2. employee_details â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     $det_fields = ['height_m','weight_kg','blood_type','citizenship'];
     $det_vals = [];
     foreach ($det_fields as $f) {
@@ -1870,7 +1870,7 @@ function applyEmployeeChangeRequest($conn, $request_id)
         $u->bind_param("iddss", $eid, $h, $w, $b, $c); $u->execute(); $u->close();
     }
 
-    // ── 3. employee_government_ids ───────────────────────────────────────────
+    // â”€â”€ 3. employee_government_ids â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     $gov_fields = ['sss_number','philhealth_number','pagibig_number','tin_number'];
     if (array_intersect_key($changes, array_flip($gov_fields))) {
         $cur = $conn->query("SELECT * FROM employee_government_ids WHERE employee_id=$eid")->fetch_assoc() ?? [];
@@ -1882,7 +1882,7 @@ function applyEmployeeChangeRequest($conn, $request_id)
         $u->bind_param("issss", $eid, $s, $p, $g, $t); $u->execute(); $u->close();
     }
 
-    // ── 4. employee_contacts ─────────────────────────────────────────────────
+    // â”€â”€ 4. employee_contacts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     $con_fields = ['telephone_number','mobile_number','personal_email'];
     if (array_intersect_key($changes, array_flip($con_fields))) {
         $cur = $conn->query("SELECT * FROM employee_contacts WHERE employee_id=$eid")->fetch_assoc() ?? [];
@@ -1893,7 +1893,7 @@ function applyEmployeeChangeRequest($conn, $request_id)
         $u->bind_param("isss", $eid, $tel, $mob, $eml); $u->execute(); $u->close();
     }
 
-    // ── 5. employee_addresses (residential + permanent) ──────────────────────
+    // â”€â”€ 5. employee_addresses (residential + permanent) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     $addr_pfxs = ['res_','perm_'];
     $addr_types = ['res_' => 'Residential', 'perm_' => 'Permanent'];
     $addr_subs  = ['region','house_no','street','subdivision','barangay','city','province','zip_code'];
@@ -1916,7 +1916,7 @@ function applyEmployeeChangeRequest($conn, $request_id)
         }
     }
 
-    // ── 6. emergency contact ─────────────────────────────────────────────────
+    // â”€â”€ 6. emergency contact â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     $emg_fields = ['emergency_contact_name','emergency_contact_relationship','emergency_contact_number'];
     if (array_intersect_key($changes, array_flip($emg_fields))) {
         $cur = $conn->query("SELECT * FROM employee_emergency_contacts WHERE employee_id=$eid AND is_primary=1 LIMIT 1")->fetch_assoc() ?? [];
@@ -2046,7 +2046,7 @@ function executeCareerMovementApplication($conn, array $movement, int $movement_
         $pending_package_assignments = getEmployeePendingPackageReviewAssignments($conn, $eid);
     }
 
-    // ── 1. Update employee position/branch ───────────────────────────────────
+    // â”€â”€ 1. Update employee position/branch â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // Only update job_title if a new position was actually specified
     $has_new_position = $new_position !== '';
 
@@ -2082,7 +2082,7 @@ function executeCareerMovementApplication($conn, array $movement, int $movement_
             $eu->execute(); $eu->close();
         }
     } elseif ($new_bid) {
-        // No new position but branch is changing — only update branch_id
+        // No new position but branch is changing â€” only update branch_id
         $eu = $conn->prepare("UPDATE employees SET branch_id=? WHERE employee_id=?");
         $eu->bind_param("ii", $new_bid, $eid);
         $eu->execute(); $eu->close();
@@ -2100,7 +2100,7 @@ function executeCareerMovementApplication($conn, array $movement, int $movement_
     $department_snapshot->execute();
     $department_snapshot->close();
 
-    // ── 2. RBAC: Update users.role and users.branch_id ─────────────────────
+    // â”€â”€ 2. RBAC: Update users.role and users.branch_id â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     if (($movement['movement_type'] ?? '') === 'Transfer') {
         $department_stmt = $conn->prepare('SELECT department_id FROM employees WHERE employee_id = ? LIMIT 1');
         $department_stmt->bind_param('i', $eid);
@@ -2206,11 +2206,11 @@ function executeCareerMovementApplication($conn, array $movement, int $movement_
         }
         $account_summary = implode('; ', $account_summary_parts);
         $summary = "Employee: {$name} (ID {$eid}). "
-            . "Position: " . ($before['job_title'] ?? '—') . " → " . ($after['job_title'] ?? $new_position ?: '—') . ". "
-            . "Department: " . ($before['department_name'] ?? '—') . " → " . ($after['department_name'] ?? '—') . ". "
-            . "Branch: " . ($before['branch_name'] ?? '—') . " → " . ($after['branch_name'] ?? '—') . ". "
-            . "System role: {$old_role} → {$new_role}. "
-            . "Effective date: " . ($movement['effective_date'] ?? '—') . ". "
+            . "Position: " . ($before['job_title'] ?? 'â€”') . " â†’ " . ($after['job_title'] ?? $new_position ?: 'â€”') . ". "
+            . "Department: " . ($before['department_name'] ?? 'â€”') . " â†’ " . ($after['department_name'] ?? 'â€”') . ". "
+            . "Branch: " . ($before['branch_name'] ?? 'â€”') . " â†’ " . ($after['branch_name'] ?? 'â€”') . ". "
+            . "System role: {$old_role} â†’ {$new_role}. "
+            . "Effective date: " . ($movement['effective_date'] ?? 'â€”') . ". "
             . "{$account_summary}. Historical records remain attached to employee ID {$eid}.";
 
         $admin_res = $conn->query("SELECT user_id FROM users WHERE role = 'Admin' AND is_active = 1 AND account_hold = 0");
@@ -2226,14 +2226,14 @@ function executeCareerMovementApplication($conn, array $movement, int $movement_
             }
         }
 
-        // ── 3. Audit log for role change ───────────────────────────────────
+        // â”€â”€ 3. Audit log for role change â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         if ($old_role !== $new_role) {
-            $audit_detail = "Role changed from '{$old_role}' to '{$new_role}' via Career Movement (ID: {$movement_id}) — {$movement['movement_type']} to '{$new_position}'";
+            $audit_detail = "Role changed from '{$old_role}' to '{$new_role}' via Career Movement (ID: {$movement_id}) â€” {$movement['movement_type']} to '{$new_position}'";
             $al = $conn->prepare("INSERT INTO audit_logs (user_id, action_type, entity_type, entity_id, details) VALUES (?, 'ROLE_CHANGE', 'User', ?, ?)");
             $al->bind_param("iis", $linked_uid, $linked_uid, $audit_detail);
             $al->execute(); $al->close();
 
-            // ── 4. In-app notification to the employee ─────────────────────
+            // â”€â”€ 4. In-app notification to the employee â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             $notif_title = 'Your Position & System Access Has Been Updated';
             $notif_msg   = "Congratulations! Your career movement ({$movement['movement_type']}) to '{$new_position}' has taken effect. Your system role has been updated to '{$new_role}'. Please re-login to apply your new access permissions.";
             $notif_link  = BASE_URL . '/employee/my-employment.php';
@@ -2249,7 +2249,7 @@ function executeCareerMovementApplication($conn, array $movement, int $movement_
         );
     }
 
-    // ── 5. Mark movement as applied ────────────────────────────────────────
+    // â”€â”€ 5. Mark movement as applied â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     $mark = $conn->prepare("UPDATE career_movements SET is_applied = 1 WHERE movement_id = ?");
     $mark->bind_param("i", $movement_id);
     $mark->execute();
@@ -2340,7 +2340,7 @@ function renderFlashPopup($type, $message)
     echo '<strong class="flash-message-title">' . e($title) . '</strong>';
     echo '<span class="flash-message-text">' . $message . '</span>';
     echo '</div>';
-    echo '<button type="button" class="flash-message-close" aria-label="Close notification" title="Close">×</button>';
+    echo '<button type="button" class="flash-message-close" aria-label="Close notification" title="Close">Ã—</button>';
     echo '</div>';
 
 }
@@ -2745,7 +2745,7 @@ function isBranchLeaderless($conn, $branch_id)
 {
     $branch_id = (int) $branch_id;
     if ($branch_id <= 0) {
-        return true; // no branch assigned → treat as leaderless
+        return true; // no branch assigned â†’ treat as leaderless
     }
 
     $stmt = $conn->prepare("
@@ -3207,7 +3207,7 @@ function ensureOrganizationEvaluationPackageSchema($conn)
                 ADD COLUMN IF NOT EXISTS employee_id INT NULL AFTER department_id,
                 MODIFY user_id INT NULL,
                 MODIFY governance_type ENUM('Board of Directors','Audit Committee','President','Division VP') NOT NULL");
-        } catch (mysqli_sql_exception $e) { /* Already migrated or unsupported — safe to ignore. */ }
+        } catch (mysqli_sql_exception $e) { /* Already migrated or unsupported â€” safe to ignore. */ }
         try {
             $conn->query("ALTER TABLE evaluation_governance_approvers ADD CONSTRAINT fk_governance_employee FOREIGN KEY (employee_id) REFERENCES employees(employee_id) ON DELETE CASCADE");
         } catch (mysqli_sql_exception $e) { /* Key already updated. */ }
@@ -3272,7 +3272,7 @@ function ensureOrganizationEvaluationPackageSchema($conn)
                 ADD COLUMN IF NOT EXISTS eligible_role VARCHAR(50) NULL AFTER step_type,
                 ADD COLUMN IF NOT EXISTS eligible_rank_category_id INT NULL AFTER eligible_role,
                 ADD COLUMN IF NOT EXISTS claimed_at DATETIME NULL AFTER action_status");
-        } catch (mysqli_sql_exception $e) { /* Already migrated or unsupported — safe to ignore. */ }
+        } catch (mysqli_sql_exception $e) { /* Already migrated or unsupported â€” safe to ignore. */ }
         $conn->query("CREATE TABLE IF NOT EXISTS evaluation_package_audit (
             package_audit_id INT AUTO_INCREMENT PRIMARY KEY,
             package_id INT NOT NULL,
@@ -3290,7 +3290,7 @@ function ensureOrganizationEvaluationPackageSchema($conn)
                 ADD COLUMN IF NOT EXISTS member_status ENUM('Normal','Late Rejoined','Pending Supervisor Catchup','Pending HR Catchup','Catchup Endorsed','Catchup Complete') NOT NULL DEFAULT 'Normal',
                 ADD COLUMN IF NOT EXISTS joined_at_step INT NULL COMMENT 'Package step_order when this member joined (NULL = normal, joined at Step 1 or before)'");
         } catch (mysqli_sql_exception $e) {
-            // Column already exists or table unavailable — ignore silently.
+            // Column already exists or table unavailable â€” ignore silently.
         }
         try {
             $conn->query("ALTER TABLE evaluation_package_members
@@ -3831,7 +3831,9 @@ function ensureHierarchicalEvaluationSchema($conn)
 function getEvaluationTemplateCreatorContext($conn, $user_id)
 {
     $stmt = $conn->prepare("SELECT u.role, e.employee_id, e.department_id, e.job_title_id, e.rank_category_id,
-            jt.job_title AS position_title, d.department_name
+            jt.job_title AS position_title, d.department_name, jt.rank_category_id AS position_rank,
+            jt.is_active AS position_active, e.is_active AS employee_active, e.deleted_at AS employee_deleted,
+            e.employment_status, jt.department_id AS position_department
         FROM users u
         LEFT JOIN employees e ON e.employee_id = u.employee_id
         LEFT JOIN job_titles jt ON jt.job_title_id = e.job_title_id
@@ -3859,7 +3861,12 @@ function getEvaluationTemplateCreatorContext($conn, $user_id)
             $has_direct_report_positions = (bool)$conn->query("SELECT 1 FROM job_titles WHERE reports_to IN ($position_ids) AND is_active = 1 LIMIT 1")->fetch_row();
         }
     }
-    $can_create = $is_ceo || $has_direct_report_positions;
+    $context['can_create_manager_form'] = !$is_ceo && in_array($role, ['Employee','HR Manager'], true)
+        && (int)$context['position_rank'] === 3 && (int)$context['rank_category_id'] === 3
+        && $context['employee_active'] && !$context['employee_deleted'] && $context['position_active']
+        && $context['employment_status'] === 'Regular' && (int)$context['department_id'] > 0
+        && (int)$context['position_department'] === (int)$context['department_id'];
+    $can_create = !$is_ceo && ($has_direct_report_positions || $context['can_create_manager_form']);
     $context['is_ceo'] = $is_ceo;
     $context['can_create_templates'] = $can_create;
     return $context;
@@ -3899,6 +3906,7 @@ function getEvaluationTemplateCreatorPositionIds($conn, $context): array
 function canViewEvaluationTemplates($context)
 {
     if (!$context) return false;
+    if (!empty($context['is_ceo'])) return true;
     return in_array((string)($context['role'] ?? ''), [
         'President and CEO',
         'HR Manager',
@@ -3946,19 +3954,11 @@ function canManageEvaluationTemplate($conn, $template_id, $user_id)
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
     if (!$row) return false;
-    if ((int)$row['created_by'] === $user_id) return true;
-
     $viewer_is_ceo = $row['viewer_role'] === 'President and CEO'
         || (in_array((int)($row['viewer_rank'] ?? 0), [1, 2], true)
             && preg_match('/president|chief executive officer|\\bceo\\b/i', (string)($row['viewer_position_title'] ?? '')));
-    $creator_is_ceo = $row['creator_role'] === 'President and CEO'
-        || (in_array((int)($row['creator_rank'] ?? 0), [1, 2], true)
-            && preg_match('/president|chief executive officer|\\bceo\\b/i', (string)($row['creator_position_title'] ?? '')));
-    if ($viewer_is_ceo && $creator_is_ceo
-        && (int)($row['viewer_employee_id'] ?? 0) > 0
-        && (int)$row['viewer_employee_id'] === (int)($row['creator_employee_id'] ?? 0)) {
-        return true;
-    }
+    if ($viewer_is_ceo) return false;
+    if ((int)$row['created_by'] === $user_id) return true;
     $peer_roles = ['Employee', 'HR Manager', 'HR Supervisor'];
     $viewer_rank = (int)($row['viewer_rank'] ?? 0);
     $creator_rank = (int)($row['creator_rank'] ?? 0);
@@ -3972,6 +3972,14 @@ function canManageEvaluationTemplate($conn, $template_id, $user_id)
         && !empty($row['creator_employee_active']) && empty($row['creator_employee_deleted_at'])
         && !empty($row['creator_user_active']) && empty($row['creator_account_hold'])
         && empty($row['creator_user_deleted_at']);
+}
+
+function sharedManagerFormPositions($conn, array $context): array
+{
+    if (empty($context['can_create_manager_form'])) return [];
+    return annualQuery($conn, "SELECT job_title_id,job_title,department_id FROM job_titles
+        WHERE department_id=? AND rank_category_id=3 AND is_active=1 ORDER BY job_title",
+        [(int)$context['department_id']]);
 }
 
 function getEvaluationTemplateTargetPositions($conn, $context, $department_id = 0)
@@ -4573,7 +4581,7 @@ function checkNextPackageStepIsAssigned($conn, $package_id, $current_step_order)
         return ['ok' => false, 'message' => 'Current evaluation review step could not be found.'];
     }
 
-    // If current step is the Board of Directors, it's the final lock step — no next step needed.
+    // If current step is the Board of Directors, it's the final lock step â€” no next step needed.
     if ($current_step['step_type'] === 'Governance' && stripos($current_step['step_label'], 'Board') !== false) {
         return ['ok' => true, 'message' => ''];
     }
@@ -4960,21 +4968,21 @@ function getOrganizationPackagePipelineLabel($conn, $package_id)
     }
     if (($row['status'] ?? '') === 'Returned') {
         $name = getOrganizationPackageReviewerDisplayName($conn, (int) ($row['reviewer_user_id'] ?? 0), (int) ($row['reviewer_employee_id'] ?? 0));
-        return 'Returned for revision — ' . $name;
+        return 'Returned for revision â€” ' . $name;
     }
     if (empty($row['claimed_at']) && !empty($row['eligible_role'])) {
-        return 'Pending ' . $row['step_label'] . ' — Available to ' . $row['eligible_role'];
+        return 'Pending ' . $row['step_label'] . ' â€” Available to ' . $row['eligible_role'];
     }
     if (empty($row['claimed_at']) && !empty($row['eligible_rank_category_id'])) {
         $group_name = in_array($row['evaluation_type'] ?? '', ['Initial', 'Final'], true)
             && (int)$row['eligible_rank_category_id'] === 4
             ? 'Department Managers or Supervisors'
             : ((int)$row['eligible_rank_category_id'] === 4 ? 'Department Supervisors' : 'Department Managers');
-        return 'Pending ' . $row['step_label'] . ' — Available to ' . $group_name;
+        return 'Pending ' . $row['step_label'] . ' â€” Available to ' . $group_name;
     }
     $name = getOrganizationPackageReviewerDisplayName($conn, (int) ($row['reviewer_user_id'] ?? 0), (int) ($row['reviewer_employee_id'] ?? 0));
     $label = trim((string) ($row['step_label'] ?? 'Review'));
-    return 'Pending ' . $label . ' — ' . $name;
+    return 'Pending ' . $label . ' â€” ' . $name;
 }
 
 function renderOrganizationPipelineBadge($conn, $package_id, $extra_classes = '', $evaluation_id = 0)
@@ -5124,11 +5132,11 @@ function renderOrganizationPackageAuditTrail($conn, $package_id)
         $remark_text = (string)($a['remarks'] ?? '');
         $details_html = '';
 
-        if ($a['action'] === 'MEMBER_SCORES_ADJUSTED' && strpos($remark_text, '→') !== false) {
+        if ($a['action'] === 'MEMBER_SCORES_ADJUSTED' && strpos($remark_text, 'â†’') !== false) {
             $prefix = '';
             $changes_str = $remark_text;
-            if (strpos($remark_text, ' — ') !== false) {
-                list($prefix, $changes_str) = explode(' — ', $remark_text, 2);
+            if (strpos($remark_text, ' â€” ') !== false) {
+                list($prefix, $changes_str) = explode(' â€” ', $remark_text, 2);
             } elseif (strpos($remark_text, 'Adjusted ') === 0) {
                 $changes_str = preg_replace('/^Adjusted\s+/', '', $remark_text);
             }
@@ -5138,9 +5146,9 @@ function renderOrganizationPackageAuditTrail($conn, $package_id)
             foreach ($items as $item) {
                 $item = trim($item);
                 if (!$item) continue;
-                if (strpos($item, '→') !== false && strpos($item, ':') !== false) {
+                if (strpos($item, 'â†’') !== false && strpos($item, ':') !== false) {
                     list($crit_name, $vals) = explode(':', $item, 2);
-                    list($old_v, $new_v) = explode('→', $vals, 2);
+                    list($old_v, $new_v) = explode('â†’', $vals, 2);
                     $chips[] = '<div class="d-inline-flex align-items-center me-2 mb-1 p-1 px-2 rounded border bg-light" style="font-size:0.83rem;">'
                         . '<strong class="me-1 text-dark">' . e(trim($crit_name)) . ':</strong> '
                         . '<span class="text-muted text-decoration-line-through me-1">' . e(trim($old_v)) . '</span>'
@@ -5357,8 +5365,8 @@ function createOrganizationPackageRoute($conn, $package_id, $consolidator_employ
                 return;
             }
         } else {
-            $steps = [['Department Supervisor — Immediate Head Review', null, $direct_head_employee_id ? null : 4, $direct_head_employee_id, $direct_head_user_id],
-                ['Department Manager — Final Approval', null, 3, 0, 0]];
+            $steps = [['Department Supervisor â€” Immediate Head Review', null, $direct_head_employee_id ? null : 4, $direct_head_employee_id, $direct_head_user_id],
+                ['Department Manager â€” Final Approval', null, 3, 0, 0]];
         }
         if (!$is_hr_probationary) {
             // Executive VPs use rank 2 in employee records even when their
@@ -5413,10 +5421,10 @@ function createOrganizationPackageRoute($conn, $package_id, $consolidator_employ
             VALUES (?, ?, ?, ?, ?, 'Waiting')");
         $role_stages = [];
         if ($target_rank >= 5) {
-            $role_stages[] = [1, 'Team consolidation — HR Supervisor', 'Consolidation', 'HR Supervisor'];
-            $role_stages[] = [2, 'Final HR review — HR Manager', 'Review', 'HR Manager'];
+            $role_stages[] = [1, 'Team consolidation â€” HR Supervisor', 'Consolidation', 'HR Supervisor'];
+            $role_stages[] = [2, 'Final HR review â€” HR Manager', 'Review', 'HR Manager'];
         } elseif ($target_rank === 4) {
-            $role_stages[] = [1, 'HR Manager review — HR Manager', 'Review', 'HR Manager'];
+            $role_stages[] = [1, 'HR Manager review â€” HR Manager', 'Review', 'HR Manager'];
         }
         foreach ($role_stages as [$step_order, $step_label, $step_type, $eligible_role]) {
             $group_step->bind_param('iisss', $package_id, $step_order, $step_label, $step_type, $eligible_role);
@@ -5428,11 +5436,11 @@ function createOrganizationPackageRoute($conn, $package_id, $consolidator_employ
         $order = count($role_stages) + 1;
         $div_vp = getDepartmentDesignatedOfficial($conn, 'Division VP', $package_department_id);
         if ($div_vp) {
-            $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Division VP', 'Division VP Review — ' . $div_vp['job_title'], $package_department_id);
+            $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Division VP', 'Division VP Review â€” ' . $div_vp['job_title'], $package_department_id);
         }
         $president_label = $target_rank === 3
-            ? 'Manager Evaluation Review — President & CEO'
-            : 'Executive Approval — President & CEO';
+            ? 'Manager Evaluation Review â€” President & CEO'
+            : 'Executive Approval â€” President & CEO';
         $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'President', $president_label);
         $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Audit Committee', 'Audit Committee approval');
         appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Board of Directors', 'Board of Directors approval');
@@ -5450,7 +5458,7 @@ function createOrganizationPackageRoute($conn, $package_id, $consolidator_employ
             $group_step = $conn->prepare("INSERT INTO evaluation_package_route_steps
                 (package_id, step_order, step_label, step_type, eligible_rank_category_id, action_status)
                 VALUES (?, ?, ?, ?, ?, 'Waiting')");
-            $step_label = $first_rank === 4 ? 'Team consolidation — Department Supervisor' : 'Team consolidation — Department Manager';
+            $step_label = $first_rank === 4 ? 'Team consolidation â€” Department Supervisor' : 'Team consolidation â€” Department Manager';
             $step_type = 'Consolidation';
             $step_order = 1;
             $group_step->bind_param('iissi', $package_id, $step_order, $step_label, $step_type, $first_rank);
@@ -5462,7 +5470,7 @@ function createOrganizationPackageRoute($conn, $package_id, $consolidator_employ
                 $group_step = $conn->prepare("INSERT INTO evaluation_package_route_steps
                     (package_id, step_order, step_label, step_type, eligible_rank_category_id, action_status)
                     VALUES (?, ?, ?, ?, 3, 'Waiting')");
-                $step_label = 'Final department review — Department Manager';
+                $step_label = 'Final department review â€” Department Manager';
                 $step_type = 'Review';
                 $step_order = 2;
                 $group_step->bind_param('iiss', $package_id, $step_order, $step_label, $step_type);
@@ -5473,9 +5481,9 @@ function createOrganizationPackageRoute($conn, $package_id, $consolidator_employ
 
             $div_vp = getDepartmentDesignatedOfficial($conn, 'Division VP', $package_department_id);
             if ($div_vp) {
-                $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Division VP', 'Division VP Review — ' . $div_vp['job_title'], $package_department_id);
+                $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Division VP', 'Division VP Review â€” ' . $div_vp['job_title'], $package_department_id);
             }
-            $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'President', 'Executive Approval — President & CEO');
+            $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'President', 'Executive Approval â€” President & CEO');
             $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Audit Committee', 'Audit Committee approval');
             appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Board of Directors', 'Board of Directors approval');
             return;
@@ -5510,7 +5518,7 @@ function createOrganizationPackageRoute($conn, $package_id, $consolidator_employ
         $type = $order === 1 ? 'Consolidation' : 'Review';
         $state = 'Waiting';
         $route = $conn->prepare('INSERT INTO evaluation_package_route_steps (package_id, step_order, reviewer_employee_id, reviewer_user_id, step_label, step_type, action_status) VALUES (?, ?, ?, ?, ?, ?, ?)');
-        $label = $order === 1 ? 'Team consolidation — ' . $person['job_title'] : 'Review — ' . $person['job_title'];
+        $label = $order === 1 ? 'Team consolidation â€” ' . $person['job_title'] : 'Review â€” ' . $person['job_title'];
         $route->bind_param('iiiisss', $package_id, $order, $employee_id, $user_id, $label, $type, $state);
         $route->execute();
         $route->close();
@@ -5540,13 +5548,13 @@ function createOrganizationPackageRoute($conn, $package_id, $consolidator_employ
             $vp_employee_id = !empty($div_vp['employee_id']) ? (int) $div_vp['employee_id'] : null;
             $already_in_chain = $vp_employee_id && in_array($vp_employee_id, $chain_employee_ids, true);
             if (!$already_in_chain) {
-                $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Division VP', 'Division VP Review — ' . $div_vp['job_title'], $package_department_id);
+                $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Division VP', 'Division VP Review â€” ' . $div_vp['job_title'], $package_department_id);
             }
         }
     }
 
     // --- President step (company-wide) ---
-    $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'President', 'Executive Approval — President & CEO');
+    $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'President', 'Executive Approval â€” President & CEO');
 
     // --- Audit Committee (optional, before Board) ---
     $order = appendOrganizationGovernanceRouteStep($conn, $package_id, $order, 'Audit Committee', 'Audit Committee approval');
@@ -5865,7 +5873,7 @@ function mergeOrganizationPackageAtPendingStage($conn, $package_id, $just_approv
 
     $main_id = (int) $sibling['package_id'];
 
-    // ── Move all members of the standalone package into the main package ──
+    // â”€â”€ Move all members of the standalone package into the main package â”€â”€
     $members_res = $conn->query("SELECT evaluation_id, member_status FROM evaluation_package_members WHERE package_id = $package_id");
     $moved = 0;
     $main_step = (int) ($sibling['current_step_order'] ?? 1);
@@ -5887,16 +5895,16 @@ function mergeOrganizationPackageAtPendingStage($conn, $package_id, $just_approv
     }
     if ($moved === 0) return $package_id; // Nothing to move.
 
-    // ── Recalculate the main package's shared behavior score ──
+    // â”€â”€ Recalculate the main package's shared behavior score â”€â”€
     recalculateOrganizationPackageBehaviorScore($conn, $main_id);
 
-    // ── Cancel & skip the now-merged standalone package ──
+    // â”€â”€ Cancel & skip the now-merged standalone package â”€â”€
     $conn->query("UPDATE evaluation_packages SET status = 'Cancelled', current_step_order = NULL WHERE package_id = $package_id");
     $conn->query("UPDATE evaluation_package_route_steps
         SET action_status = 'Skipped'
         WHERE package_id = $package_id AND action_status IN ('Waiting', 'Pending')");
 
-    // ── Audit trail ──
+    // â”€â”€ Audit trail â”€â”€
     $conn->query("INSERT INTO evaluation_package_audit (package_id, action, remarks)
         VALUES ($package_id, 'MERGED',
             'Evaluation review merged into Review #$main_id at the same pending approval stage. Original membership and review history retained.')");
@@ -5914,9 +5922,9 @@ function mergeOrganizationPackageAtPendingStage($conn, $package_id, $just_approv
         $rev_emp_id = (int) ($pending_step['reviewer_employee_id'] ?? 0);
         $msg = 'Additional team members reached this approval stage and joined this evaluation review. Please review the complete team before approving.';
         if ($rev_uid > 0) {
-            createNotification($conn, $rev_uid, 'Team Evaluation Review Updated — Late Member Joined', $msg, BASE_URL . '/employee/team-evaluation-packages.php');
+            createNotification($conn, $rev_uid, 'Team Evaluation Review Updated â€” Late Member Joined', $msg, BASE_URL . '/employee/team-evaluation-packages.php');
         } elseif ($rev_emp_id > 0) {
-            notifyUsersForEmployee($conn, $rev_emp_id, 'Team Evaluation Review Updated — Late Member Joined', $msg, BASE_URL . '/employee/team-evaluation-packages.php');
+            notifyUsersForEmployee($conn, $rev_emp_id, 'Team Evaluation Review Updated â€” Late Member Joined', $msg, BASE_URL . '/employee/team-evaluation-packages.php');
         }
     }
 
@@ -6008,7 +6016,7 @@ function syncEvaluationToOrganizationPackage($conn, $evaluation_id)
         $package = $find->get_result()->fetch_assoc(); $find->close();
     }
     if (!$package) {
-        // Check if a cancelled package exists for the same period — reactivate it instead of inserting (avoids UNIQUE KEY duplicate error)
+        // Check if a cancelled package exists for the same period â€” reactivate it instead of inserting (avoids UNIQUE KEY duplicate error)
         $find_cancelled = $conn->prepare("SELECT package_id, consolidator_employee_id FROM evaluation_packages WHERE department_id = ? AND template_id = ? AND period_start = ? AND period_end = ? AND evaluation_type = ? AND status = 'Cancelled'
             AND NOT EXISTS (SELECT 1 FROM evaluation_package_audit a WHERE a.package_id = evaluation_packages.package_id AND a.action = 'MERGED') LIMIT 1");
         $find_cancelled->bind_param('iisss', $department_id, $template_id, $start, $end, $type); $find_cancelled->execute();
@@ -6019,7 +6027,7 @@ function syncEvaluationToOrganizationPackage($conn, $evaluation_id)
             $package_id = (int) $cancelled_pkg['package_id'];
             $consolidator_id = $is_group_routed_package ? 0 : (!empty($cancelled_pkg['consolidator_employee_id']) ? (int)$cancelled_pkg['consolidator_employee_id'] : 0);
             $conn->query("UPDATE evaluation_packages SET status = 'Pending Self-Ratings', current_step_order = NULL WHERE package_id = $package_id");
-            // Reset route steps — handle blank/empty action_status as well as 'Cancelled'
+            // Reset route steps â€” handle blank/empty action_status as well as 'Cancelled'
             $conn->query("UPDATE evaluation_package_route_steps SET action_status = 'Waiting', acted_at = NULL, comments = NULL WHERE package_id = $package_id");
             if ($is_hr_package) {
                 $conn->query("UPDATE evaluation_package_route_steps
@@ -6042,10 +6050,10 @@ function syncEvaluationToOrganizationPackage($conn, $evaluation_id)
             if ($step_count === 0 && ($consolidator_id > 0 || $is_group_routed_package)) {
                 createOrganizationPackageRoute($conn, $package_id, $consolidator_id, in_array($type, ['Initial', 'Final'], true) ? $evaluation_id : 0);
             }
-            $audit = $conn->prepare("INSERT INTO evaluation_package_audit (package_id, action, remarks) VALUES (?, 'REACTIVATED', 'Evaluation review reactivated after cancellation — new self-rating submission received.')");
+            $audit = $conn->prepare("INSERT INTO evaluation_package_audit (package_id, action, remarks) VALUES (?, 'REACTIVATED', 'Evaluation review reactivated after cancellation â€” new self-rating submission received.')");
             $audit->bind_param('i', $package_id); $audit->execute(); $audit->close();
         } else {
-            // No package at all — create a fresh one
+            // No package at all â€” create a fresh one
             $consolidator = getOrganizationPackageConsolidator($conn, $department_id);
             $consolidator_id = !$is_group_routed_package && $consolidator ? (int) $consolidator['employee_id'] : 0;
             $insert = $conn->prepare('INSERT INTO evaluation_packages (department_id, template_id, evaluation_type, period_start, period_end, consolidator_employee_id) VALUES (?, ?, ?, ?, ?, NULLIF(?, 0))');
@@ -6074,23 +6082,23 @@ function syncEvaluationToOrganizationPackage($conn, $evaluation_id)
     $tmpl_name = $evaluation['template_name'] ?? 'Evaluation';
     $dept_name = $evaluation['department_name'] ?? 'Department';
 
-    // ── Determine whether this is a "normal" or "late rejoining" submission ──
+    // â”€â”€ Determine whether this is a "normal" or "late rejoining" submission â”€â”€
     $is_normal = ($pkg_status === 'Pending Self-Ratings')
                || ($pkg_status === 'Pending Consolidation' && $step1_status === 'Pending');
     $is_approved_and_applied = ($pkg_status === 'Approved and Applied');
 
-    // ── Step-1 already consolidated/approved? ──────────────────────────────────
+    // â”€â”€ Step-1 already consolidated/approved? â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // If the package has already passed the supervisor's consolidation step (Step 1 = 'Approved'),
     // the late member must NOT rewind the in-progress package (which would drag already-reviewed
     // evaluations back to Step 1). Instead, create a brand-new standalone package just like we do
     // for 'Approved and Applied'.
     $step1_already_approved = ($step1_status === 'Approved');
     if ($step1_already_approved && !$is_approved_and_applied) {
-        $is_approved_and_applied = true; // treat identically — spawn a new package
+        $is_approved_and_applied = true; // treat identically â€” spawn a new package
     }
 
     if ($is_approved_and_applied) {
-        // ── Package is fully finalized OR has already passed Step 1: create a brand-new standalone package ──
+        // â”€â”€ Package is fully finalized OR has already passed Step 1: create a brand-new standalone package â”€â”€
         $new_consolidator = getOrganizationPackageConsolidator($conn, $department_id);
         $new_consolidator_id = $is_group_routed_package ? 0 : ($new_consolidator ? (int)$new_consolidator['employee_id'] : $consolidator_id);
         $insert_new = $conn->prepare('INSERT INTO evaluation_packages (department_id, template_id, evaluation_type, period_start, period_end, consolidator_employee_id) VALUES (?, ?, ?, ?, ?, NULLIF(?, 0))');
@@ -6109,28 +6117,28 @@ function syncEvaluationToOrganizationPackage($conn, $evaluation_id)
         $conn->query("UPDATE evaluation_packages SET status = 'Pending Consolidation', current_step_order = 1 WHERE package_id = $new_package_id AND status = 'Pending Self-Ratings'");
         recalculateOrganizationPackageBehaviorScore($conn, $new_package_id);
         $audit_new = $conn->prepare("INSERT INTO evaluation_package_audit (package_id, action, remarks) VALUES (?, 'CREATED', ?)");
-        $audit_remark_new = "Late submission by $emp_fullname — standalone evaluation review created because the original review had already passed Step 1 consolidation.";
+        $audit_remark_new = "Late submission by $emp_fullname â€” standalone evaluation review created because the original review had already passed Step 1 consolidation.";
         $audit_new->bind_param('is', $new_package_id, $audit_remark_new); $audit_new->execute(); $audit_new->close();
         // Notify the consolidator
         if ($new_consolidator_id > 0) {
             notifyUsersForEmployee($conn, $new_consolidator_id,
-                'Late Member Self-Rating — New Evaluation Review Created',
+                'Late Member Self-Rating â€” New Evaluation Review Created',
                 "$emp_fullname submitted their self-rating for $tmpl_name ($dept_name). A new consolidation review has been created for you (the original evaluation review is still progressing through approvals).",
                 BASE_URL . '/employee/team-evaluation-packages.php');
         } elseif ($is_group_routed_package) {
             notifyOrganizationPackageStepAssignees($conn, $new_package_id, 1,
-                'Late Member Self-Rating — New Evaluation Review Created',
+                'Late Member Self-Rating â€” New Evaluation Review Created',
                 "$emp_fullname submitted their self-rating for $tmpl_name ($dept_name). An eligible department reviewer can claim the evaluation review and begin consolidation.");
         }
         return $new_package_id;
     }
 
     if ($is_normal) {
-        // ── Standard path: member joins a package that is still at step 1 ──
+        // â”€â”€ Standard path: member joins a package that is still at step 1 â”€â”€
         $member_status = 'Normal';
         $joined_step   = 1;
     } else {
-        // ── Late path: package has already advanced past step 1 consolidation.
+        // â”€â”€ Late path: package has already advanced past step 1 consolidation.
         //    Re-open step 1 so the supervisor can review this member through the normal interface.
         $member_status = 'Late Rejoined';
         $joined_step   = 1;
@@ -6145,7 +6153,7 @@ function syncEvaluationToOrganizationPackage($conn, $evaluation_id)
     recalculateOrganizationPackageBehaviorScore($conn, $package_id);
 
     if (!$is_normal) {
-        // ── Re-open the package to step 1 so the supervisor reviews via the normal consolidation UI ──
+        // â”€â”€ Re-open the package to step 1 so the supervisor reviews via the normal consolidation UI â”€â”€
         // Reset all steps above step 1 back to 'Waiting' (they will be re-approved in sequence).
         $conn->query("UPDATE evaluation_package_route_steps SET action_status = 'Waiting', acted_at = NULL WHERE package_id = $package_id AND step_order > 1");
         // Reset step 1 to 'Pending' (it may be 'Approved' or 'Waiting').
@@ -6158,7 +6166,7 @@ function syncEvaluationToOrganizationPackage($conn, $evaluation_id)
         $audit->bind_param('is', $package_id, $remark); $audit->execute(); $audit->close();
 
         // Notify the consolidator that the package was re-opened for a late member.
-        $notif_title = 'Evaluation Review Re-Opened — Late Member Submitted Self-Rating';
+        $notif_title = 'Evaluation Review Re-Opened â€” Late Member Submitted Self-Rating';
         $notif_body  = $emp_fullname . ($emp_job_title ? ' (' . $emp_job_title . ')' : '') .
             ' submitted their self-evaluation for ' . $tmpl_name . ' after the evaluation review had already advanced. ' .
             'The review has been returned to Step 1 (Consolidation). Please adjust scores as needed and re-endorse.';
@@ -6183,7 +6191,7 @@ function syncEvaluationToOrganizationPackage($conn, $evaluation_id)
             notifyOrganizationPackageStepAssignees($conn, $package_id, 1, $notif_title, $notif_body);
         }
         if ($step1_status === 'Waiting') {
-            // First submission for this package — open its configured first review stage.
+            // First submission for this package â€” open its configured first review stage.
             $open = $conn->prepare("UPDATE evaluation_package_route_steps SET action_status = 'Pending' WHERE package_id = ? AND step_order = 1 AND action_status = 'Waiting'");
             $open->bind_param('i', $package_id); $open->execute(); $open->close();
             $status_upd = $conn->prepare("UPDATE evaluation_packages SET status = 'Pending Consolidation', current_step_order = 1 WHERE package_id = ? AND status = 'Pending Self-Ratings'");
@@ -6191,7 +6199,7 @@ function syncEvaluationToOrganizationPackage($conn, $evaluation_id)
             if ($step1_type === 'Consolidation') {
                 notifyOrganizationPackageStepAssignees($conn, $package_id, 1,
                     'Performance Evaluation Consolidation Started',
-                    "$emp_fullname ($dept_name) submitted their self-rating for $tmpl_name. Consolidation can begin — other team members can still submit and will be included automatically."
+                    "$emp_fullname ($dept_name) submitted their self-rating for $tmpl_name. Consolidation can begin â€” other team members can still submit and will be included automatically."
                 );
             } else {
                 notifyOrganizationPackageStepAssignees($conn, $package_id, 1,
@@ -6200,7 +6208,7 @@ function syncEvaluationToOrganizationPackage($conn, $evaluation_id)
                 );
             }
         } else {
-            // Step 1 already Pending or active — notify consolidator of the new member.
+            // Step 1 already Pending or active â€” notify consolidator of the new member.
             notifyOrganizationPackageStepAssignees($conn, $package_id, 1,
                 'New Evaluation Self-Rating Submitted',
                 "$emp_fullname ($dept_name) submitted their self-rating for $tmpl_name and has been added to the ongoing consolidation."
@@ -6490,7 +6498,7 @@ function reassignTransferredEmployeePackageReviews($conn, array $assignments, $e
 
         $replacement_employee_id = (int) $replacement['employee_id'];
         $replacement_user_id = (int) $replacement['user_id'];
-        $label_prefix = $step_type === 'Consolidation' ? 'Team consolidation — ' : 'Review — ';
+        $label_prefix = $step_type === 'Consolidation' ? 'Team consolidation â€” ' : 'Review â€” ';
         $step_label = $label_prefix . (string) $replacement['job_title'];
         $update_step = $conn->prepare("UPDATE evaluation_package_route_steps
             SET reviewer_employee_id = ?, reviewer_user_id = ?, step_label = ?
@@ -6660,7 +6668,7 @@ function syncWaitingOrganizationPackages($conn)
             continue;
         }
         $summary = getOrganizationPackageSubmissionSummary($conn, $pkg);
-        // Unlock as soon as at least 1 member has submitted — no need to wait for the whole team.
+        // Unlock as soon as at least 1 member has submitted â€” no need to wait for the whole team.
         if ($summary['submitted'] >= 1) {
             $conn->query("UPDATE evaluation_package_route_steps SET action_status = 'Pending' WHERE package_id = $pkg_id AND step_order = 1 AND action_status = 'Waiting'");
             $conn->query("UPDATE evaluation_packages SET status = 'Pending Consolidation', current_step_order = 1 WHERE package_id = $pkg_id AND status = 'Pending Self-Ratings'");
@@ -6778,7 +6786,7 @@ function getLatePackageMembersForCurrentReviewer($conn, $reviewer_employee_id)
 
 /**
  * Advances a late catch-up member one step in the chain:
- *   Supervisor → 'Pending HR Catchup' → HR Manager (or current active package reviewer) → 'Catchup Endorsed'
+ *   Supervisor â†’ 'Pending HR Catchup' â†’ HR Manager (or current active package reviewer) â†’ 'Catchup Endorsed'
  *
  * @param string $endorser_role  'supervisor' | 'hr_manager' | 'package_reviewer'
  */
@@ -6819,7 +6827,7 @@ function endorseLatePackageMember($conn, $package_id, $evaluation_id, $endorser_
         $hr_mgrs = $conn->query("SELECT user_id FROM users WHERE role = 'HR Manager' AND is_active = 1 AND deleted_at IS NULL");
         while ($hr = $hr_mgrs->fetch_assoc()) {
             createNotification($conn, (int)$hr['user_id'],
-                'Late Member Catch-Up — HR Review Required',
+                'Late Member Catch-Up â€” HR Review Required',
                 "$member_name submitted their evaluation for $tmpl_name ($dept_name). The Supervisor has endorsed them. Please review and endorse to allow them to join the active evaluation review.",
                 BASE_URL . '/employee/team-evaluation-packages.php');
         }
@@ -6831,7 +6839,7 @@ function endorseLatePackageMember($conn, $package_id, $evaluation_id, $endorser_
     }
 
     if (in_array($endorser_role, ['hr_manager', 'package_reviewer'], true) && $current_status === 'Pending HR Catchup') {
-        // Final catch-up endorsement — member is now part of the active pipeline
+        // Final catch-up endorsement â€” member is now part of the active pipeline
         $conn->query("UPDATE evaluation_package_members SET member_status = 'Catchup Endorsed' WHERE package_id = $package_id AND evaluation_id = $evaluation_id");
 
         // Recalculate shared score to include the late member
@@ -6849,10 +6857,10 @@ function endorseLatePackageMember($conn, $package_id, $evaluation_id, $endorser_
             $notif_msg = "$member_name has completed Supervisor and $endorser_label catch-up review for $tmpl_name ($dept_name). They have been added to your active evaluation review. The shared Behavior score has been updated.";
             if (!empty($active_step['reviewer_employee_id'])) {
                 notifyUsersForEmployee($conn, (int)$active_step['reviewer_employee_id'],
-                    'Late Member Added — Verified', $notif_msg, BASE_URL . '/employee/team-evaluation-packages.php');
+                    'Late Member Added â€” Verified', $notif_msg, BASE_URL . '/employee/team-evaluation-packages.php');
             } elseif (!empty($active_step['reviewer_user_id'])) {
                 createNotification($conn, (int)$active_step['reviewer_user_id'],
-                    'Late Member Added — Verified', $notif_msg, BASE_URL . '/employee/team-evaluation-packages.php');
+                    'Late Member Added â€” Verified', $notif_msg, BASE_URL . '/employee/team-evaluation-packages.php');
             }
         }
 
@@ -7222,7 +7230,7 @@ function ensureOrganizationPackageGovernanceSteps($conn, $package_id)
 
             if (!$has_vp_step) {
                 $max_order++;
-                $new_order = appendOrganizationGovernanceRouteStep($conn, $package_id, $max_order, 'Division VP', 'Division VP Review — ' . $div_vp['job_title'], $package_department_id);
+                $new_order = appendOrganizationGovernanceRouteStep($conn, $package_id, $max_order, 'Division VP', 'Division VP Review â€” ' . $div_vp['job_title'], $package_department_id);
                 if ($new_order > $max_order) $max_order = $new_order - 1;
             }
         }
@@ -7232,7 +7240,7 @@ function ensureOrganizationPackageGovernanceSteps($conn, $package_id)
     $has_president = (int)($conn->query("SELECT COUNT(*) AS c FROM evaluation_package_route_steps WHERE package_id = $package_id AND step_label LIKE '%President%'")->fetch_assoc()['c'] ?? 0);
     if (!$has_president) {
         $max_order++;
-        $new_order = appendOrganizationGovernanceRouteStep($conn, $package_id, $max_order, 'President', 'Executive Approval — President & CEO');
+        $new_order = appendOrganizationGovernanceRouteStep($conn, $package_id, $max_order, 'President', 'Executive Approval â€” President & CEO');
         if ($new_order > $max_order) $max_order = $new_order - 1;
     }
 
@@ -7291,7 +7299,7 @@ function syncPendingOrganizationPackageGovernanceApprovers($conn)
 
     $updated = 0;
 
-    // Sync company-wide governance roles (Board, Audit, President) — department_id IS NULL.
+    // Sync company-wide governance roles (Board, Audit, President) â€” department_id IS NULL.
     $global_groups = [
         'Board of Directors' => [
             'label_match' => 'Board of Directors approval',
@@ -7304,7 +7312,7 @@ function syncPendingOrganizationPackageGovernanceApprovers($conn)
             'notify_body'  => 'You are now the Audit Committee approver for a team evaluation review.',
         ],
         'President' => [
-            'label_match' => 'Executive Approval — President & CEO',
+            'label_match' => 'Executive Approval â€” President & CEO',
             'notify_title' => 'Executive approval assignment updated',
             'notify_body'  => 'You are now the President & CEO approver for a team evaluation review.',
         ],
@@ -7361,7 +7369,7 @@ function syncPendingOrganizationPackageGovernanceApprovers($conn)
     }
 
 
-    // Sync Division VP steps — one approver per department.
+    // Sync Division VP steps â€” one approver per department.
     $vp_stmt = $conn->query("SELECT DISTINCT ega.department_id FROM evaluation_governance_approvers ega WHERE ega.governance_type = 'Division VP' AND ega.is_active = 1 AND ega.department_id IS NOT NULL");
     if ($vp_stmt) {
         while ($vp_dept = $vp_stmt->fetch_assoc()) {
@@ -7753,7 +7761,7 @@ function getDeptSupervisorOfEmployee($conn, $employee_id)
         $chk->close();
     }
 
-    // Step 2: Fallback — any active rank-4 in same branch + department
+    // Step 2: Fallback â€” any active rank-4 in same branch + department
     if ($supervisor_employee_id <= 0 && $branch_id > 0) {
         $sup_stmt = $conn->prepare("
             SELECT employee_id FROM employees
@@ -7773,7 +7781,7 @@ function getDeptSupervisorOfEmployee($conn, $employee_id)
         $sup_stmt->close();
     }
 
-    // No genuine supervisor found — do NOT fall back to a manager
+    // No genuine supervisor found â€” do NOT fall back to a manager
     if ($supervisor_employee_id <= 0) {
         return null;
     }
@@ -8760,7 +8768,7 @@ function getOriginalSelfRatingScore($conn, $evaluation_id)
 }
 
 // ============================================
-// Employee Portal — Career Movement Helpers
+// Employee Portal â€” Career Movement Helpers
 // ============================================
 
 /**
@@ -8790,7 +8798,7 @@ function buildAllowedMovementTypes(int $rank_category_id, bool $has_subordinates
  * @param mysqli $conn
  * @param int    $sup_employee_id  The supervisor's employee_id (excluded from results)
  * @param int    $branch_id        The branch to query
- * @param int    $department_id    Optional — when > 0, further restricts to same department
+ * @param int    $department_id    Optional â€” when > 0, further restricts to same department
  * @return array  Rows with keys: employee_id, first_name, last_name, job_title
  */
 function getBranchEmployeesForDropdown($conn, $sup_employee_id, $branch_id, int $department_id = 0): array
@@ -8843,11 +8851,11 @@ function getBranchEmployeesForDropdown($conn, $sup_employee_id, $branch_id, int 
  * Return a human-readable label for a portal_workflow_stage ENUM value.
  *
  * Valid ENUM values and their labels:
- *   Pending_Branch_Manager  → "Pending Branch Manager"
- *   Pending_HR_Supervisor   → "Pending HR Supervisor"
- *   Pending_HR_Manager      → "Pending HR Manager"
- *   Approved                → "Approved"
- *   Rejected                → "Rejected"
+ *   Pending_Branch_Manager  â†’ "Pending Branch Manager"
+ *   Pending_HR_Supervisor   â†’ "Pending HR Supervisor"
+ *   Pending_HR_Manager      â†’ "Pending HR Manager"
+ *   Approved                â†’ "Approved"
+ *   Rejected                â†’ "Rejected"
  *
  * @param  string|null $stage  A portal_workflow_stage ENUM value.
  * @return string              Human-readable label, or '' for unknown/invalid values.
@@ -8871,15 +8879,15 @@ function getPortalStageLabel($stage): string
  * Apply a stage transition for a Portal_Request approval workflow.
  *
  * Encodes the six valid transitions across the three-approver chain:
- *   Pending_Branch_Manager  + approve → Pending_HR_Supervisor
- *   Pending_Branch_Manager  + reject  → Rejected
- *   Pending_HR_Supervisor   + approve → Pending_HR_Manager
- *   Pending_HR_Supervisor   + reject  → Rejected
- *   Pending_HR_Manager      + approve → Approved
- *   Pending_HR_Manager      + reject  → Rejected
+ *   Pending_Branch_Manager  + approve â†’ Pending_HR_Supervisor
+ *   Pending_Branch_Manager  + reject  â†’ Rejected
+ *   Pending_HR_Supervisor   + approve â†’ Pending_HR_Manager
+ *   Pending_HR_Supervisor   + reject  â†’ Rejected
+ *   Pending_HR_Manager      + approve â†’ Approved
+ *   Pending_HR_Manager      + reject  â†’ Rejected
  *
  * Terminal states (Approved, Rejected) and any unrecognised stage/action combination
- * return null — callers must treat null as an authorization/logic error and abort.
+ * return null â€” callers must treat null as an authorization/logic error and abort.
  *
  * @param  string $current_stage  The current portal_workflow_stage value.
  * @param  string $action         The action being taken: 'approve' or 'reject'.
@@ -8981,10 +8989,10 @@ function validateTransferSubmission($conn, $submitter_branch_id, $submitter_emp_
  * Determine whether an actor is authorised to take an approval action on a Portal_Request.
  *
  * All three guards must pass for the function to return true:
- *   1. Stage match  — the movement's current portal_workflow_stage equals $required_stage.
- *   2. Branch match — when the required stage is 'Pending_Branch_Manager', the movement's
+ *   1. Stage match  â€” the movement's current portal_workflow_stage equals $required_stage.
+ *   2. Branch match â€” when the required stage is 'Pending_Branch_Manager', the movement's
  *                     previous_branch_id must equal the actor's own branch_id.
- *   3. Self-approval — the actor must NOT be the user who originally logged the request
+ *   3. Self-approval â€” the actor must NOT be the user who originally logged the request
  *                      (logged_by field).
  *
  * @param  array  $movement        Associative array of the career_movements row (must include
@@ -9018,7 +9026,7 @@ function checkApprovalAuthorization(
         }
     }
 
-    // Guard 3: Prevent self-approval — the actor must not be the original submitter
+    // Guard 3: Prevent self-approval â€” the actor must not be the original submitter
     if ($actor_user_id === (int)($movement['logged_by'] ?? 0)) {
         return false;
     }
@@ -9174,6 +9182,48 @@ function ensureEmployeeEditHistorySchema($conn): bool
     } catch (Throwable $e) {
         error_log('ensureEmployeeEditHistorySchema error: ' . $e->getMessage());
         return false;
+    }
+}
+
+function separateEmployeeAndDisableAccounts($conn, int $employeeId, string $status, string $date, ?string $remarks, int $actorId): void
+{
+    ensureAuditTrailSchema($conn);
+    $conn->begin_transaction();
+    try {
+        $employee = annualQuery($conn, 'SELECT first_name,last_name,employee_code,is_active FROM employees
+            WHERE employee_id=? AND deleted_at IS NULL FOR UPDATE', [$employeeId])[0] ?? null;
+        if (!$employee) throw new DomainException('Employee not found.');
+
+        $stmt = $conn->prepare('UPDATE employees SET is_active=0, employment_status=?, separation_date=?, separation_remarks=? WHERE employee_id=?');
+        $stmt->bind_param('sssi', $status, $date, $remarks, $employeeId);
+        $stmt->execute();
+        $changed = $stmt->affected_rows > 0;
+        $stmt->close();
+
+        $accounts = annualQuery($conn, "SELECT user_id,role FROM users WHERE employee_id=?
+            AND role IN ('Employee','President and CEO','HR Manager','HR Supervisor','HR Staff')
+            AND deleted_at IS NULL AND is_active=1 FOR UPDATE", [$employeeId]);
+        $disabled = [];
+        foreach ($accounts as $account) {
+            annualQuery($conn, 'UPDATE users SET is_active=0 WHERE user_id=?', [(int)$account['user_id']]);
+            $disabled[] = $account['role'] === 'Employee' ? 'Employee Portal' : $account['role'];
+        }
+        if ($changed || $disabled) {
+            $name = trim($employee['first_name'].' '.$employee['last_name']);
+            $access = $disabled ? 'Accounts disabled: '.implode(', ', $disabled).'.' : 'No active linked portal accounts required disabling.';
+            $message = "$name ({$employee['employee_code']}): $status, effective $date. $access";
+            logAudit($conn, $actorId, 'UPDATE', 'Employee', $employeeId, $message . ($remarks ? " Remarks: $remarks" : ''));
+            $admins = annualQuery($conn, "SELECT user_id FROM users WHERE role='Admin'
+                AND is_active=1 AND deleted_at IS NULL AND COALESCE(account_hold,0)=0");
+            foreach ($admins as $admin) {
+                createNotification($conn, $admin['user_id'], 'Employee separation processed', $message,
+                    BASE_URL . '/admin/employee-accounts.php?search=' . rawurlencode($employee['employee_code'] ?: $name));
+            }
+        }
+        $conn->commit();
+    } catch (Throwable $error) {
+        $conn->rollback();
+        throw $error;
     }
 }
 

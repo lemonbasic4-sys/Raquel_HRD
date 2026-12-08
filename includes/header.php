@@ -95,9 +95,9 @@ switch ($effective_role) {
             ],
             'MANAGEMENT' => [
                 ['icon' => 'fas fa-id-badge', 'label' => 'Member List', 'url' => BASE_URL . '/admin/members.php', 'page' => 'members.php'],
-                ['icon' => 'fas fa-user-shield', 'label' => 'Access Management', 'url' => BASE_URL . '/admin/staff-access.php', 'page' => 'staff-access.php', 'related_pages' => ['consolidation-access.php']],
                 ['icon' => 'fas fa-user-lock', 'label' => 'Portal Accounts', 'url' => BASE_URL . '/admin/employee-accounts.php', 'page' => 'employee-accounts.php'],
                 ['icon' => 'fas fa-users', 'label' => 'User Management', 'url' => BASE_URL . '/admin/users.php', 'page' => 'users.php'],
+                ['icon' => 'fas fa-user-shield', 'label' => 'Access Management', 'url' => BASE_URL . '/admin/staff-access.php', 'page' => 'staff-access.php', 'related_pages' => ['consolidation-access.php']],
                 ['icon' => 'fas fa-clipboard-list', 'label' => 'Audit Trail', 'url' => BASE_URL . '/admin/audit-trail.php', 'page' => 'audit-trail.php'],
             ],
             'SYSTEM' => [
@@ -442,7 +442,7 @@ switch ($effective_role) {
         if (!$is_probationary_employee) {
             $template_creator_context = getEvaluationTemplateCreatorContext($conn, (int)($_SESSION['user_id'] ?? 0));
         }
-        if (!$is_hr_personnel && $template_creator_context && !empty($template_creator_context['can_create_templates'])) {
+        if (!$is_hr_personnel && $template_creator_context && (!empty($template_creator_context['can_create_templates']) || !empty($template_creator_context['is_ceo']))) {
             $menu_evaluations[] = [
                 'icon' => 'fas fa-file-alt',
                 'label' => 'Evaluation Forms',
