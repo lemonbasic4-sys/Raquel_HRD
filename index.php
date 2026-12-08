@@ -321,7 +321,7 @@ $sys_logo = getSetting($conn, 'system_logo', 'assets/img/logo/logo.png');
 
               <div class="optrow">
                 <label class="rmb"><input type="checkbox" name="remember" <?php echo isset($_COOKIE['remember_username']) ? 'checked' : ''; ?>> Remember me</label>
-                <a href="#" class="fgt">Forgot password?</a>
+                <a href="<?= BASE_URL ?>/forgot-password.php?portal=hris" class="fgt">Forgot password?</a>
               </div>
 
               <button type="submit" class="btn-p btn-gold">
@@ -375,7 +375,7 @@ $sys_logo = getSetting($conn, 'system_logo', 'assets/img/logo/logo.png');
 
               <div class="optrow">
                 <label class="rmb"><input type="checkbox" name="remember"> Remember me</label>
-                <a href="#" class="fgt">Forgot password?</a>
+                <a href="<?= BASE_URL ?>/forgot-password.php?portal=employee" class="fgt">Forgot password?</a>
               </div>
 
               <button type="submit" class="btn-p btn-green">

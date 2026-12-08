@@ -1017,6 +1017,7 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 
         <?php require __DIR__ . '/../includes/demographics-civil-hover.php'; ?>
         <?php require __DIR__ . '/../includes/demographics-gender-by-department.php'; ?>
+        <?php require __DIR__ . '/../includes/demographics-separation-analytics.php'; ?>
 
         <!-- ── Row 2: Employment Status | Tenure | Education ── -->
         <div class="row g-3 mb-3">

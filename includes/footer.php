@@ -256,7 +256,12 @@ if (in_array($_ft_role, ['HR Manager', 'HR Supervisor', 'HR Staff', 'Admin'])):
             <a href="<?php echo BASE_URL; ?>/staff/templates.php"><i class="fas fa-file-alt"></i>Forms</a>
             <a href="<?php echo BASE_URL; ?>/staff/performance-evaluation.php"><i class="fas fa-layer-group"></i>Performance Evaluation</a>
             <a href="<?php echo BASE_URL; ?>/staff/branches.php"><i class="fas fa-building"></i>Branches &amp; Roster</a>
+            <?php
+            require_once __DIR__ . '/staff-employee-access.php';
+            if (isset($conn) && staffCanManageEmployees($conn, (int)($_SESSION['user_id'] ?? 0))):
+            ?>
             <a href="<?php echo BASE_URL; ?>/staff/add-employee.php"><i class="fas fa-user-plus"></i>Add Employee</a>
+            <?php endif; ?>
             <a href="<?php echo BASE_URL; ?>/staff/audit-trail.php"><i class="fas fa-clipboard-list"></i>My Audit Trail</a>
             <hr>
             <a href="<?php echo BASE_URL; ?>/logout.php" class="text-danger"><i class="fas fa-sign-out-alt"></i>Logout</a>
@@ -297,6 +302,7 @@ if (in_array($_ft_role, ['HR Manager', 'HR Supervisor', 'HR Staff', 'Admin'])):
         <i class="fas fa-ellipsis-h hr-nav-icon"></i>
         <span class="hr-nav-label">System</span>
         <div class="hr-nav-more-dropdown" id="hrNavMoreMenu" role="menu">
+            <a href="<?php echo BASE_URL; ?>/admin/staff-access.php"><i class="fas fa-user-shield"></i>Access Management</a>
             <a href="<?php echo BASE_URL; ?>/admin/audit-trail.php"><i class="fas fa-clipboard-list"></i>Audit Trail</a>
             <a href="<?php echo BASE_URL; ?>/admin/backup.php"><i class="fas fa-database"></i>System Backup</a>
             <a href="<?php echo BASE_URL; ?>/admin/config.php"><i class="fas fa-cogs"></i>System Config</a>

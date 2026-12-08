@@ -3,6 +3,9 @@ $page_title = 'View Employee';
 require_once '../includes/session-check.php';
 checkRole(['HR Staff']);
 require_once '../includes/functions.php';
+require_once '../includes/staff-employee-access.php';
+
+$can_manage_employees = staffCanManageEmployees($conn, (int) ($_SESSION['user_id'] ?? 0));
 
 $eid = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 $return_to = $_GET['return'] ?? (BASE_URL . '/staff/employees.php');
@@ -1626,7 +1629,11 @@ foreach ($completionSections as $k => $done) {
         <p class="text-white-50 small mb-0">View employee information, employment details, and performance records.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
+        <?php if ($can_manage_employees): ?>
         <a href="<?php echo BASE_URL; ?>/staff/edit-employee.php?id=<?php echo $eid; ?>&return=<?php echo urlencode($return_to); ?>" class="btn btn-primary"><i class="fas fa-pen me-2"></i>Edit Profile</a>
+        <?php else: ?>
+        <span class="badge bg-light text-dark border d-inline-flex align-items-center px-3 py-2"><i class="fas fa-eye me-2 text-muted"></i>View-Only Access</span>
+        <?php endif; ?>
         <a href="<?php echo htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8'); ?>" class="btn btn-light border" title="Back to employees"><i class="fas fa-arrow-left"></i></a>
         <div class="dropdown">
             

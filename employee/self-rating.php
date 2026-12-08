@@ -70,7 +70,7 @@ if (isset($_GET['discard']) && is_numeric($_GET['discard'])) {
 
 $employee_stmt = $conn->prepare("
     SELECT e.employee_id, e.employee_code, e.first_name, e.last_name, e.job_title, e.job_title_id, e.department_id, e.branch_id,
-           e.rank_category_id, e.hire_date, e.employment_status, e.contract_start_date, e.contract_end_date, e.regularization_effective_date,
+           e.rank_category_id, e.hire_date, e.employment_status, e.contract_start_date, e.contract_end_date, e.regularization_effective_date, e.probationary_eligible_at,
            e.probationary_next_evaluation_type,
            d.department_name, b.branch_name
     FROM employees e

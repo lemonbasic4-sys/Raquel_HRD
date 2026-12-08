@@ -491,8 +491,9 @@ function annualCycleForSelfRating($conn, int $departmentId, int $employeeId): ?a
     $department=annualQuery($conn,'SELECT department_name FROM departments WHERE department_id=?',[$departmentId])[0] ?? [];
     foreach ($cycles as $cycle) {
         if (annualUsesDepartmentCycle($department) && empty($cycle['member_id'])) {
-            $eligibleDate=$cycle['regularization_effective_date'] ?: (!empty($cycle['probationary_eligible_at']) ? substr($cycle['probationary_eligible_at'],0,10) : $cycle['hire_date']);
-            if (!$eligibleDate || $eligibleDate < $cycle['period_start'] || $eligibleDate > $cycle['period_end']) continue;
+            $eligibleDate=annualEmployeeEligibilityDate($cycle);
+            $cutoffDate=min($cycle['period_end'],annualCutoffDateForPeriod($cycle['period_end']));
+            if (!$eligibleDate || $eligibleDate < $cycle['period_start'] || $eligibleDate > $cutoffDate) continue;
         }
         return $cycle;
     }
@@ -512,7 +513,7 @@ function annualSyncApCycleRoster($conn, array $cycle): int
           AND e.employment_status='Regular' AND m.member_id IS NULL
           AND (d.department_name<>'Office of the President' OR j.reports_to IS NOT NULL)
           AND COALESCE(e.regularization_effective_date,DATE(e.probationary_eligible_at),e.hire_date) BETWEEN ? AND ?",
-        [(int)$cycle['cycle_id'],(int)$cycle['department_id'],$cycle['period_start'],$cycle['period_end']]);
+        [(int)$cycle['cycle_id'],(int)$cycle['department_id'],$cycle['period_start'],min($cycle['period_end'],annualCutoffDateForPeriod($cycle['period_end']))]);
     foreach ($newMembers as $person) {
         annualQuery($conn,'INSERT INTO annual_evaluation_members
             (cycle_id,employee_id,position_id,reviewer_position_id,position_name,is_late_participant)
@@ -611,10 +612,12 @@ function annualCalculate(array $kraRows, array $self, array $peers): array
 
 function annualKraRows($conn, int $evaluationId): array
 {
+    ensureKraJustificationSchema($conn);
     return annualQuery($conn, "SELECT es.score_id, ec.criterion_name,
             COALESCE(NULLIF(TRIM(ec.description), ''), NULLIF(TRIM(ec.kpi_description), '')) AS kpi_description,
             ec.weight, es.score_value AS self_rating,
-            COALESCE(es.supervisor_override_score,es.score_value) AS rating
+            COALESCE(es.supervisor_override_score,es.score_value) AS rating,
+            es.head_justification
         FROM evaluation_scores es JOIN evaluation_criteria ec ON ec.criterion_id=es.criterion_id
         WHERE es.evaluation_id=? AND ec.section='KRA' ORDER BY ec.sort_order, ec.criterion_id", [$evaluationId]);
 }
@@ -721,8 +724,9 @@ function annualRegisterSubmission($conn, int $evaluationId): void
     if (!$member) {
         if (annualUsesDepartmentCycle(['department_name'=>$departmentName])) {
             $personDate=annualQuery($conn,'SELECT COALESCE(regularization_effective_date,DATE(probationary_eligible_at),hire_date) AS effective_date FROM employees WHERE employee_id=?',[(int)$ev['employee_id']])[0]['effective_date'] ?? null;
-            if (!$personDate || $personDate<$cycle['period_start'] || $personDate>$cycle['period_end']) {
-                throw new DomainException('Your effective regularization or hire date is outside this Annual cycle period.');
+            $cutoffDate=min($cycle['period_end'],annualCutoffDateForPeriod($cycle['period_end']));
+            if (!$personDate || $personDate<$cycle['period_start'] || $personDate>$cutoffDate) {
+                throw new DomainException('Your effective regularization or hire date is after the June 30 cut-off for this Annual cycle period. Your Annual evaluation will be next year.');
             }
         }
         $roster = annualQuery($conn, "SELECT e.employee_id,e.job_title_id,e.job_title,j.reports_to
@@ -962,7 +966,7 @@ function annualResolveReviewOverrides(array $defaults, array $overrides): array
 }
 
 /** Save the head's KRA review and their own peer rating together, or neither. */
-function annualReviewAndRate($conn, array $actor, int $evaluationId, array $ratings, string $token, array $scores, string $signature, ?array $plans = null, string $headComments = ''): void
+function annualReviewAndRate($conn, array $actor, int $evaluationId, array $ratings, string $token, array $scores, string $signature, ?array $plans = null, string $headComments = '', array $kraJustifications = []): void
 {
     if ($signature==='') throw new DomainException('Sign in the rater signature box before submitting.');
     $headComments=trim($headComments);
@@ -982,6 +986,7 @@ function annualReviewAndRate($conn, array $actor, int $evaluationId, array $rati
         if (!$departmentHead && $scores) throw new DomainException('360 ratings are restricted to the employee department.');
         if ($departmentHead) $scores=annualResolveReviewOverrides(json_decode($member['self_values_json'],true),$scores);
         annualApproveKra($conn,$actor,$evaluationId,$ratings,'',$token,false,false);
+        saveKraJustifications($conn,$evaluationId,$kraJustifications);
         if ($departmentHead) {
             $headAlreadyRated=annualQuery($conn,'SELECT 1 FROM annual_peer_submissions WHERE cycle_id=? AND target_employee_id=? AND rater_employee_id=?',[(int)$member['cycle_id'],(int)$member['employee_id'],(int)$actor['employee_id']]);
             if (!$headAlreadyRated) annualSubmitPeers($conn,$actor,$evaluationId,$scores,false,$signature);
@@ -1213,10 +1218,10 @@ function annualApplyKraRatings($conn, array $actor, int $evaluationId, array $ra
     return $changes;
 }
 
-function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, string $remarks, string $token, array $coreAdjustments = []): void
+function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, string $remarks, string $token, array $coreAdjustments = [], array $kraJustifications = [], bool $manageTransaction = true): void
 {
     ensureAuditTrailSchema($conn);
-    $conn->begin_transaction();
+    if ($manageTransaction) $conn->begin_transaction();
     try {
         $member=annualMember($conn,$evaluationId);
         if (!$member) throw new DomainException('This Annual evaluation is unavailable.');
@@ -1227,6 +1232,7 @@ function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, 
         if ((int)$member['current_version']>0 && !$member['revision_pending']) throw new DomainException('This result is already finalized.');
         if (!$token || !hash_equals(annualReviewToken($conn,$member),$token)) throw new DomainException('Ratings changed while you were reviewing. Reload the summary before finalizing.');
         $changes=annualApplyKraRatings($conn,$actor,$evaluationId,$ratings);
+        saveKraJustifications($conn,$evaluationId,$kraJustifications);
         $candidate=annualApplyCoreAdjustments(annualCandidate($conn,$member),$coreAdjustments);
         $expected=annualExpectedPeers($conn,(int)$member['cycle_id'],(int)$member['employee_id']);
         if ($candidate['peer_count']<$expected) {
@@ -1250,8 +1256,121 @@ function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, 
         annualNotifyEmployee($conn,(int)$member['employee_id'],'Annual evaluation finalized','Your immediate head finalized Annual result version '.$version.'. Final score: '.number_format($candidate['total'],2).'.', $evaluationId);
         annualNotifyHrOfApprovedResult($conn,$member,$version,(float)$candidate['total'],(int)$actor['user_id']);
         if(!empty($member['individual_evaluation_id'])) annualUpdateCycleCompletion($conn,(int)$member['cycle_id'],(int)$actor['user_id']);
+        if ($manageTransaction) $conn->commit();
+    } catch (Throwable $e) { if ($manageTransaction) $conn->rollback(); throw $e; }
+}
+
+/** Streamlined President and CEO approval: retains submitted scores, saves justification & signature, and finalizes if peers are complete. */
+function annualPresidentAgree($conn, array $actor, int $evaluationId, string $justification, string $signature, string $token): bool
+{
+    if (($actor['role'] ?? '') !== 'President and CEO') {
+        throw new DomainException('Only the President and CEO can use this approval action.');
+    }
+    $justification = trim($justification);
+    if ($justification === '') {
+        throw new DomainException('Enter your justification or approval remarks before approving.');
+    }
+    if (mb_strlen($justification) > 4000) {
+        throw new DomainException('Justification must not exceed 4,000 characters.');
+    }
+    if ($signature === '') {
+        throw new DomainException('Sign in the approver signature box before approving.');
+    }
+    $bytes = base64_decode(substr($signature, strpos($signature, ',') + 1), true);
+    $info = $bytes === false ? false : @getimagesizefromstring($bytes);
+    if (!str_starts_with($signature, 'data:image/png;base64,') || strlen($signature) > 100000 || !$info || ($info[2] ?? null) !== IMAGETYPE_PNG) {
+        throw new DomainException('Please provide a valid signature.');
+    }
+
+    ensureAuditTrailSchema($conn);
+    $conn->begin_transaction();
+    try {
+        $member = annualMember($conn, $evaluationId);
+        if (!$member || !annualCanFinalize($conn, $actor, $member)) {
+            throw new DomainException('Only the employee\'s immediate head can approve this evaluation.');
+        }
+        annualQuery($conn, 'SELECT cycle_id FROM annual_evaluation_cycles WHERE cycle_id=? FOR UPDATE', [(int)$member['cycle_id']]);
+        $member = annualMember($conn, $evaluationId);
+        annualAssertSnapshotActive($member);
+        if ((int)$member['current_version'] > 0 && !$member['revision_pending']) {
+            throw new DomainException('This result is already finalized.');
+        }
+        if (!$token || !hash_equals(annualReviewToken($conn, $member), $token)) {
+            throw new DomainException('Ratings changed while you were reviewing. Reload before approving.');
+        }
+
+        $kraDefaults = [];
+        foreach (annualKraRows($conn, $evaluationId) as $row) {
+            $kraDefaults[(int)$row['score_id']] = $row['self_rating'];
+        }
+        annualApproveKra($conn, $actor, $evaluationId, $kraDefaults, $justification, $token, false, false);
+
+        $departmentHead = (int)$actor['department_id'] === (int)$member['department_id'];
+        if ($departmentHead) {
+            $headAlreadyRated = annualQuery($conn, 'SELECT 1 FROM annual_peer_submissions WHERE cycle_id=? AND target_employee_id=? AND rater_employee_id=?',
+                [(int)$member['cycle_id'], (int)$member['employee_id'], (int)$actor['employee_id']]);
+            if (!$headAlreadyRated) {
+                annualSubmitPeers($conn, $actor, $evaluationId, [], false, $signature);
+            }
+        } else {
+            annualQuery($conn, 'UPDATE annual_kra_approvals SET rater_signature_data=?, rater_signed_at=NOW() WHERE member_id=? AND approved_by=? ORDER BY approval_id DESC LIMIT 1',
+                [$signature, (int)$member['member_id'], (int)$actor['user_id']]);
+        }
+
+        annualQuery($conn, 'UPDATE evaluations SET supervisor_comments=? WHERE evaluation_id=?', [$justification, $evaluationId]);
+        if (!empty($member['individual_evaluation_id'])) {
+            annualQuery($conn, 'UPDATE annual_evaluation_members SET head_approved_by=?, head_approved_at=NOW() WHERE member_id=?',
+                [(int)$actor['user_id'], (int)$member['member_id']]);
+        }
+
+        $refreshedMember = annualMember($conn, $evaluationId);
+        $expected = annualExpectedPeers($conn, (int)$refreshedMember['cycle_id'], (int)$refreshedMember['employee_id']);
+        $candidate = annualCandidate($conn, $refreshedMember);
+        $readyToFinalize = !empty($refreshedMember['individual_evaluation_id'])
+            ? individualApprovalReady($conn, 'annual', $refreshedMember)
+            : ($candidate['peer_count'] >= $expected && ($expected === 0 || $candidate['peer_count'] > 0));
+
+        if ($readyToFinalize) {
+            $freshToken = annualReviewToken($conn, $refreshedMember);
+            annualFinalize($conn, $actor, $evaluationId, $kraDefaults, $justification, $freshToken, [], [], false);
+        } elseif (empty($refreshedMember['individual_evaluation_id'])) {
+            annualRefreshApprovedResult($conn, $refreshedMember, (int)$actor['user_id'], true);
+        }
+
         $conn->commit();
-    } catch (Throwable $e) { $conn->rollback(); throw $e; }
+        return $readyToFinalize;
+    } catch (Throwable $e) {
+        $conn->rollback();
+        throw $e;
+    }
+}
+
+/** Finalize an Annual evaluation for President and CEO without requiring manual rating edits. */
+function annualPresidentFinalize($conn, array $actor, int $evaluationId, string $justification, string $token): void
+{
+    if (($actor['role'] ?? '') !== 'President and CEO') {
+        throw new DomainException('Only the President and CEO can use this approval action.');
+    }
+    $justification = trim($justification);
+    if ($justification === '') {
+        throw new DomainException('Enter your justification or approval remarks before finalizing.');
+    }
+    if (mb_strlen($justification) > 4000) {
+        throw new DomainException('Justification must not exceed 4,000 characters.');
+    }
+    $kraRatings = [];
+    foreach (annualKraRows($conn, $evaluationId) as $row) {
+        $kraRatings[(int)$row['score_id']] = $row['rating'];
+    }
+    $conn->begin_transaction();
+    try {
+        annualQuery($conn, 'UPDATE evaluations SET supervisor_comments=? WHERE evaluation_id=?', [$justification, $evaluationId]);
+        annualFinalize($conn, $actor, $evaluationId, $kraRatings, $justification, $token, [], [], false);
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollback();
+        throw $e;
+    }
 }
 
 /** Counts work only; rendering navigation never creates notifications or cycles. */

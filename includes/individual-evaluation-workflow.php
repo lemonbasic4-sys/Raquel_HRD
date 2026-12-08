@@ -31,6 +31,37 @@ function ensureIndividualEvaluationSchema($conn, string $kind): void
     $ready[$key]=true;
 }
 
+function annualCutoffDateForPeriod(string $periodEnd): string
+{
+    return substr($periodEnd, 0, 4) . '-06-30';
+}
+
+function annualEmployeeEligibilityDate(array $employee): ?string
+{
+    $candidates = [
+        $employee['regularization_effective_date'] ?? null,
+        !empty($employee['probationary_eligible_at']) ? substr((string) $employee['probationary_eligible_at'], 0, 10) : null,
+        $employee['hire_date'] ?? null,
+    ];
+    foreach ($candidates as $raw) {
+        $val = trim((string) $raw);
+        if ($val === '') continue;
+        $candidate = substr($val, 0, 10);
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $candidate);
+        if ($date && $date->format('Y-m-d') === $candidate) {
+            return $candidate;
+        }
+    }
+    return null;
+}
+
+function annualIsEligibleForPeriod(array $employee, string $periodEnd): bool
+{
+    $eligibleDate = annualEmployeeEligibilityDate($employee);
+    if ($eligibleDate === null) return false;
+    return $eligibleDate <= annualCutoffDateForPeriod($periodEnd);
+}
+
 function individualAssessmentDates(array $employee,array $template): array
 {
     $from=$template['assessment_from']??''; $to=$template['assessment_to']??'';
@@ -40,6 +71,11 @@ function individualAssessmentDates(array $employee,array $template): array
     }
     if($from>$to) throw new DomainException('Period From must be on or before Period To.');
     if(($employee['employment_status']??'')!=='Regular') throw new DomainException('Only Regular employees can use this form.');
+    if(($template['evaluation_type']??'Annual')==='Annual' && !annualIsEligibleForPeriod($employee,$to)) {
+        $evalYear=(int)substr($to,0,4);
+        $nextYear=$evalYear+1;
+        throw new DomainException("Not eligible for the {$evalYear} Annual evaluation. Employees regularized after June 30, {$evalYear} will take their Annual evaluation next year ({$nextYear}).");
+    }
     return [$from,$to];
 }
 
@@ -123,7 +159,7 @@ function individualNotifyTemplateAvailability($conn,int $templateId=0,int $emplo
 function individualTemplateEligibilitySql(string $alias,int $employeeId): string
 {
     if(!preg_match('/^[a-z_]+$/i',$alias)) throw new InvalidArgumentException('Invalid template alias');
-    return "($alias.individual_workflow=0 OR ($alias.assessment_from IS NOT NULL AND $alias.assessment_to IS NOT NULL AND $alias.assessment_from<=$alias.assessment_to AND EXISTS(SELECT 1 FROM employees ie WHERE ie.employee_id=$employeeId AND ie.is_active=1 AND ie.deleted_at IS NULL AND ie.employment_status='Regular' AND ie.department_id=$alias.target_department_id)))";
+    return "($alias.individual_workflow=0 OR ($alias.assessment_from IS NOT NULL AND $alias.assessment_to IS NOT NULL AND $alias.assessment_from<=$alias.assessment_to AND EXISTS(SELECT 1 FROM employees ie WHERE ie.employee_id=$employeeId AND ie.is_active=1 AND ie.deleted_at IS NULL AND ie.employment_status='Regular' AND ie.department_id=$alias.target_department_id AND ($alias.evaluation_type<>'Annual' OR COALESCE(ie.regularization_effective_date, DATE(ie.probationary_eligible_at), ie.hire_date) <= CONCAT(YEAR($alias.assessment_to), '-06-30')))))";
 }
 
 /** Count a combined head-review/peer-rating task only once per evaluation. */

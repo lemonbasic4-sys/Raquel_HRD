@@ -205,6 +205,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $changes[] = $score['criterion_name'] . ': ' . number_format($current, 2) . ' → ' . number_format($new_rating, 2);
     }
 
+    try {
+        saveKraJustifications($conn, $evaluation_id, (array) ($_POST['kra_justification'] ?? []));
+    } catch (DomainException $e) {
+        redirectWith($_SERVER['REQUEST_URI'], 'danger', $e->getMessage());
+    }
+
     if ($is_probationary_head_review && $changes) {
         $invalidate_head_signature = $conn->prepare("UPDATE probationary_evaluation_reviews
             SET immediate_head_signature_data = NULL, immediate_head_user_id = NULL, immediate_head_signed_at = NULL
@@ -282,7 +288,8 @@ $evaluation_stmt->execute();
 $evaluation = $evaluation_stmt->get_result()->fetch_assoc();
 $evaluation_stmt->close();
 
-$criteria_stmt = $conn->prepare("SELECT es.score_id, es.score_value, es.supervisor_override_score, ec.section, ec.criterion_name, ec.description, ec.weight
+ensureKraJustificationSchema($conn);
+$criteria_stmt = $conn->prepare("SELECT es.score_id, es.score_value, es.supervisor_override_score, es.head_justification, ec.section, ec.criterion_name, ec.description, ec.weight
     FROM evaluation_scores es
     JOIN evaluation_criteria ec ON ec.criterion_id = es.criterion_id
     WHERE es.evaluation_id = ?
@@ -349,6 +356,7 @@ $beh_criteria = array_values(array_filter($criteria, static fn($c) => $c['sectio
 $kra_count = count($kra_criteria);
 $beh_count = count($beh_criteria);
 $devplan_count = count($existing_dev_plans);
+$is_president_reviewer = (($_SESSION['role'] ?? '') === 'President and CEO') && !$is_peer_read_only;
 ?>
 <link rel="stylesheet" href="<?php echo BASE_URL; ?>/assets/css/probationary-review-mobile.css?v=<?php echo filemtime(__DIR__.'/../assets/css/probationary-review-mobile.css'); ?>">
 <main class="evaluation-packages container-fluid py-4 probationary-review-page">
@@ -501,6 +509,7 @@ $devplan_count = count($existing_dev_plans);
 </style>
 
     <?php if ($is_peer_read_only): ?><div class="alert alert-info" role="status"><i class="fas fa-lock me-2"></i>This probationary self-rating was accepted by <strong><?php echo e($claimed_reviewer_name); ?></strong>. This form is read only; only that reviewer can change ratings or approve it.</div><?php endif; ?>
+    <?php if ($is_president_reviewer): ?><div class="alert alert-info" role="status"><i class="fas fa-check-double me-2"></i><strong>President Summary &amp; Approval:</strong> Review the employee’s submitted score summary across the tabs, then record your justification and signature under <strong><?php echo $show_initial_rater_signature ? 'Review &amp; Decide' : 'Decision &amp; Signature'; ?></strong> to <strong>Agree &amp; Approve</strong>.</div><?php endif; ?>
     <form method="post" class="package-card p-0 shadow-sm" id="reviewForm" data-read-only="<?php echo $is_peer_read_only ? '1' : '0'; ?>" style="border-radius:12px; border:1px solid #E2E8F0; overflow:hidden;">
         <input type="hidden" name="package_id" value="<?php echo $package_id; ?>">
         <input type="hidden" name="evaluation_id" value="<?php echo $evaluation_id; ?>">
@@ -531,6 +540,7 @@ $devplan_count = count($existing_dev_plans);
         <div class="package-card__body p-4">
             <!-- TAB 1: Key Result Areas (KRA) -->
             <div id="tab-kra" class="eval-tab-content active" role="tabpanel" aria-labelledby="btn-tab-kra">
+                <?php if (!$is_president_reviewer): ?>
                 <div class="alert alert-info border border-info d-flex align-items-center gap-3 p-3 mb-4 rounded-3 shadow-sm" style="background-color: #e6f7ff; border-color: #91d5ff !important; color: #003a8c;">
                     <i class="fas fa-info-circle fa-2x text-primary"></i>
                     <div class="small">
@@ -538,6 +548,7 @@ $devplan_count = count($existing_dev_plans);
                         Enter your adjusted rating score directly in the input box under <strong>Evaluator Adjusted Rating</strong> (supports decimal values between 1.00 and 4.00). Subtotals and Estimated Final Score recalculate automatically in real time.
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <div class="eval-section-title">
                     <span><i class="fas fa-chart-pie me-2"></i>Key Result Areas (KRA)</span>
@@ -550,10 +561,11 @@ $devplan_count = count($existing_dev_plans);
                     <table class="package-table table align-middle">
                         <thead>
                             <tr>
-                                <th style="width: 42%;">Criterion</th>
-                                <th class="text-end" style="width: 12%;">Weight</th>
-                                <th class="text-end" style="width: 18%;">Employee Self-Rating</th>
-                                <th style="width: 28%;">Evaluator Adjusted Rating</th>
+                                <th style="width: 34%;">Criterion</th>
+                                <th class="text-end" style="width: 10%;">Weight</th>
+                                <th class="text-end" style="width: 14%;">Employee Self-Rating</th>
+                                <th style="width: 20%;">Evaluator Adjusted Rating</th>
+                                <th style="width: 22%;">Justification</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -579,6 +591,10 @@ $devplan_count = count($existing_dev_plans);
                                         <?php echo number_format((float)$criterion['score_value'], 2); ?>
                                     </td>
                                     <td>
+                                        <?php if ($is_president_reviewer): ?>
+                                            <input type="hidden" name="rating[<?php echo (int)$criterion['score_id']; ?>]" value="<?php echo e(number_format($effective, 2, '.', '')); ?>">
+                                            <span class="fw-bold tabular-nums" style="font-size:1.1rem;"><?php echo number_format($effective, 2); ?></span> <span class="text-muted small">/ 4.00</span>
+                                        <?php else: ?>
                                         <div class="d-flex align-items-center gap-2">
                                             <input class="form-control fw-bold text-center eval-score-input"
                                                    id="rating_<?php echo (int)$criterion['score_id']; ?>"
@@ -594,6 +610,15 @@ $devplan_count = count($existing_dev_plans);
                                                    style="width: 110px !important; height: 44px !important; font-size: 1.25rem !important; font-weight: 700 !important; color: #0f172a !important; background-color: #ffffff !important; border: 2px solid #0f5132 !important; border-radius: 8px !important; display: inline-block !important; opacity: 1 !important; visibility: visible !important;">
                                             <span class="fw-bold text-secondary" style="font-size: 1rem;">/ 4.00</span>
                                         </div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <textarea class="form-control form-control-sm"
+                                                  name="kra_justification[<?php echo (int)$criterion['score_id']; ?>]"
+                                                  rows="2"
+                                                  maxlength="1000"
+                                                  aria-label="Justification for <?php echo e($criterion['criterion_name']); ?>"
+                                                  placeholder="Justification for KRA rating…"><?php echo e($_POST['kra_justification'][$criterion['score_id']] ?? $criterion['head_justification'] ?? ''); ?></textarea>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -658,6 +683,10 @@ $devplan_count = count($existing_dev_plans);
                                         <?php echo number_format((float)$criterion['score_value'], 2); ?>
                                     </td>
                                     <td>
+                                        <?php if ($is_president_reviewer): ?>
+                                            <input type="hidden" name="rating[<?php echo (int)$criterion['score_id']; ?>]" value="<?php echo e(number_format($effective, 2, '.', '')); ?>">
+                                            <span class="fw-bold tabular-nums" style="font-size:1.1rem;"><?php echo number_format($effective, 2); ?></span> <span class="text-muted small">/ 4.00</span>
+                                        <?php else: ?>
                                         <div class="d-flex align-items-center gap-2">
                                             <input class="form-control fw-bold text-center eval-score-input"
                                                    id="rating_<?php echo (int)$criterion['score_id']; ?>"
@@ -673,6 +702,7 @@ $devplan_count = count($existing_dev_plans);
                                                    style="width: 110px !important; height: 44px !important; font-size: 1.25rem !important; font-weight: 700 !important; color: #0f172a !important; background-color: #ffffff !important; border: 2px solid #0f5132 !important; border-radius: 8px !important; display: inline-block !important; opacity: 1 !important; visibility: visible !important;">
                                             <span class="fw-bold text-secondary" style="font-size: 1rem;">/ 4.00</span>
                                         </div>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -771,17 +801,17 @@ $devplan_count = count($existing_dev_plans);
                         <label class="form-label fw-semibold" for="evaluatorComments">Evaluator's Comments <span class="text-muted fw-normal">(optional)</span></label>
                         <textarea class="form-control mb-3" id="evaluatorComments" name="comments" rows="3" placeholder="Add feedback for the printed evaluation form"><?php echo e($evaluation['supervisor_comments'] ?? ''); ?></textarea>
                         <div class="d-flex flex-wrap gap-2">
-                            <button class="btn btn-success fw-semibold" type="submit" name="package_action" value="approve" formaction="<?php echo e($package_back_url); ?>" formnovalidate><i class="fas fa-check-circle me-1"></i>Approve Evaluation</button>
+                            <button class="btn btn-success fw-semibold" type="submit" name="package_action" value="approve" formaction="<?php echo e($package_back_url); ?>" formnovalidate><i class="fas fa-check-circle me-1"></i><?php echo $is_president_reviewer ? 'Agree &amp; Approve Evaluation' : 'Approve Evaluation'; ?></button>
                             <button class="btn btn-outline-danger fw-semibold" type="button" data-bs-toggle="modal" data-bs-target="#returnRevisionModal"><i class="fas fa-undo me-1"></i>Return for Revision</button>
                         </div>
                     </div>
                     <?php else: ?>
                     <div class="col-12 border-top pt-3 mt-3">
                         <h5 class="fw-bold mb-2">Review decision</h5>
-                        <label class="form-label fw-semibold" for="initialReviewComments">Review remarks &amp; feedback <span class="text-muted fw-normal">(optional for approval, required for return)</span></label>
-                        <textarea class="form-control mb-3" id="initialReviewComments" name="comments" rows="2" placeholder="Enter endorsement remarks or return instructions"></textarea>
+                        <label class="form-label fw-semibold" for="initialReviewComments"><?php echo $is_president_reviewer ? 'Justification &amp; Review Remarks' : 'Review remarks &amp; feedback'; ?> <span class="text-muted fw-normal">(<?php echo $is_president_reviewer ? 'recommended for approval, required for return' : 'optional for approval, required for return'; ?>)</span></label>
+                        <textarea class="form-control mb-3" id="initialReviewComments" name="comments" rows="2" placeholder="<?php echo $is_president_reviewer ? 'Enter your justification for approving or return instructions' : 'Enter endorsement remarks or return instructions'; ?>"></textarea>
                         <div class="d-flex flex-wrap gap-2">
-                            <button class="btn btn-success fw-semibold" type="submit" name="package_action" value="approve" formaction="<?php echo e($package_back_url); ?>" formnovalidate><i class="fas fa-check-circle me-1"></i>Approve Evaluation</button>
+                            <button class="btn btn-success fw-semibold" type="submit" name="package_action" value="approve" formaction="<?php echo e($package_back_url); ?>" formnovalidate><i class="fas fa-check-circle me-1"></i><?php echo $is_president_reviewer ? 'Agree &amp; Approve Evaluation' : 'Approve Evaluation'; ?></button>
                             <button class="btn btn-outline-danger fw-semibold" type="submit" name="package_action" value="return_member" formaction="<?php echo e($package_back_url); ?>" formnovalidate><i class="fas fa-undo me-1"></i>Return for Revision</button>
                         </div>
                     </div>

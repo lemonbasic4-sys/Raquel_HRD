@@ -20,8 +20,11 @@ $page_title = 'Employees';
 require_once '../includes/session-check.php';
 checkRole(['HR Staff']);
 require_once '../includes/functions.php';
+require_once '../includes/staff-employee-access.php';
 
 ensureEmployeeChangeRequests($conn);
+$can_manage_employees = staffCanManageEmployees($conn, (int) ($_SESSION['user_id'] ?? 0));
+$pending_add_count = $can_manage_employees ? countPendingEmployeeAddRequests($conn, (int) ($_SESSION['user_id'] ?? 0)) : 0;
 
 // Pending change request count per employee (for badge display)
 $pending_eids = [];
@@ -113,10 +116,25 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
         <div>
             <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">HR Staff · Employees</div>
             <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-users me-2" style="color:#BD9414;"></i>All Employees</h4>
-            <p class="text-white-50 small mb-0 mt-2">View employee records and submit update requests for review through the appropriate approval process.</p>
+            <p class="text-white-50 small mb-0 mt-2">
+                <?php if ($can_manage_employees): ?>
+                    View employee records, add new employees for HR Manager approval, and submit update requests for review.
+                <?php else: ?>
+                    View employee records and profiles (view-only access).
+                <?php endif; ?>
+            </p>
         </div>
-        <div style="color:rgba(255,255,255,.6);font-size:.8rem;">
-            <i class="fas fa-sync-alt me-1"></i>Data as of <?php echo date('F d, Y'); ?>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <?php if ($can_manage_employees): ?>
+                <a href="<?php echo BASE_URL; ?>/staff/add-employee.php" class="btn btn-light btn-sm fw-semibold rounded-pill px-3 shadow-sm">
+                    <i class="fas fa-user-plus me-1 text-success"></i>Add Employee
+                </a>
+            <?php else: ?>
+                <span class="badge rounded-pill bg-light text-dark px-3 py-2"><i class="fas fa-eye me-1 text-muted"></i>View-Only Access</span>
+            <?php endif; ?>
+            <div style="color:rgba(255,255,255,.6);font-size:.8rem;">
+                <i class="fas fa-sync-alt me-1"></i>Data as of <?php echo date('F d, Y'); ?>
+            </div>
         </div>
     </div>
     <div class="row g-3">
@@ -155,11 +173,18 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
     </div>
 </div>
 
-<?php if ($pending_count > 0): ?>
+<?php if ($can_manage_employees && ($pending_count > 0 || $pending_add_count > 0)): ?>
 <div class="alert alert-warning d-flex align-items-center gap-2 fadeup mb-3">
     <i class="fas fa-clock fa-lg"></i>
-    <div>You have <strong><?php echo $pending_count; ?></strong> pending change request(s) awaiting HR Manager review.
-        <span class="text-muted small">Changes are applied only after manager approval.</span>
+    <div>
+        <?php if ($pending_add_count > 0): ?>
+            You have <strong><?php echo $pending_add_count; ?></strong> new employee request(s) awaiting HR Manager approval.
+        <?php endif; ?>
+        <?php if ($pending_count > 0): ?>
+            <?php if ($pending_add_count > 0): ?><span class="mx-1">&middot;</span><?php endif; ?>
+            There are <strong><?php echo $pending_count; ?></strong> pending edit request(s) awaiting HR Manager review.
+        <?php endif; ?>
+        <span class="text-muted small">Changes and new employees take effect only after manager approval.</span>
     </div>
 </div>
 <?php endif; ?>
@@ -300,11 +325,13 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
                                     <li>
                                     <a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>"
                                         class="dropdown-item"><i class="fas fa-eye me-2 text-info" aria-hidden="true"></i>View Details</a></li>
+                                    <?php if ($can_manage_employees): ?>
                                     <?php if ($hasPending): ?>
                                         <li><span class="dropdown-item-text text-muted"><i class="fas fa-clock me-2" aria-hidden="true"></i>Edit pending manager review</span></li>
                                     <?php else: ?>
                                         <li><a href="<?php echo BASE_URL; ?>/staff/edit-employee.php?id=<?php echo $emp['employee_id']; ?>"
                                             class="dropdown-item"><i class="fas fa-edit me-2 text-primary" aria-hidden="true"></i>Submit Edit Request</a></li>
+                                    <?php endif; ?>
                                     <?php endif; ?>
                                     </ul>
                                 </div>
@@ -337,8 +364,10 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
                         <button class="btn employee-row-actions" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for <?php echo e($emp['first_name'] . ' ' . $emp['last_name']); ?>" title="Actions"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>
                         <ul class="dropdown-menu dropdown-menu-end shadow" aria-label="Employee actions" style="z-index:1095;">
                             <li><a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item"><i class="fas fa-eye me-2 text-info" aria-hidden="true"></i>View Details</a></li>
+                            <?php if ($can_manage_employees): ?>
                             <?php if ($hasPending): ?><li><span class="dropdown-item-text text-muted"><i class="fas fa-clock me-2" aria-hidden="true"></i>Edit pending manager review</span></li>
                             <?php else: ?><li><a href="<?php echo BASE_URL; ?>/staff/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item"><i class="fas fa-edit me-2 text-primary" aria-hidden="true"></i>Submit Edit Request</a></li><?php endif; ?>
+                            <?php endif; ?>
                         </ul>
                     </div>
                 </div>
@@ -358,8 +387,10 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
                 </div>
                 <div class="d-flex align-items-center gap-2 pt-2 border-top">
                     <a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-primary flex-fill rounded-pill d-flex align-items-center justify-content-center gap-2"><i class="fas fa-id-card"></i>View Profile</a>
+                    <?php if ($can_manage_employees): ?>
                     <?php if ($hasPending): ?><span class="btn btn-sm btn-light border rounded-pill px-3 disabled" title="Edit pending manager review"><i class="fas fa-clock me-1"></i>Pending</span>
                     <?php else: ?><a href="<?php echo BASE_URL; ?>/staff/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-light border rounded-pill px-3 d-flex align-items-center gap-2"><i class="fas fa-pen text-primary"></i>Edit</a><?php endif; ?>
+                    <?php endif; ?>
                 </div>
             </div>
             <?php endwhile; ?>

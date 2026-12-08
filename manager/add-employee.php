@@ -1,8 +1,14 @@
 <?php
 $page_title = 'Add Employee';
 require_once '../includes/session-check.php';
-checkRole(['HR Manager', 'HR Supervisor']);
+checkRole(['HR Manager', 'HR Supervisor', 'HR Staff']);
 require_once '../includes/functions.php';
+require_once '../includes/staff-employee-access.php';
+
+$is_staff_actor = (($_SESSION['role'] ?? '') === 'HR Staff');
+if ($is_staff_actor && !staffCanManageEmployees($conn, (int) ($_SESSION['user_id'] ?? 0))) {
+    redirectWith(BASE_URL . '/staff/employees.php', 'danger', 'View-only access: You are not authorized by System Admin to add employee records.');
+}
 
 // The same protected creation workflow is available from each authorized portal.
 $employee_portal_base = BASE_URL . '/' . match ($_SESSION['role'] ?? '') {
@@ -20,6 +26,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['import_csv'])) {
+    if ($is_staff_actor) {
+        redirectWith($employee_portal_base . '/add-employee.php', 'danger', 'CSV bulk import requires HR Manager or HR Supervisor access. Submit new employees via the form for HR Manager approval.');
+    }
     require_once '../includes/functions.php';
 
     // The uploader's own branch — used as a safe fallback when the CSV
@@ -969,420 +978,351 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['import_csv'])) {
         redirectWith($employee_portal_base . '/add-employee.php', 'danger', 'Please fill in all required fields (Name, Hire Date, Job Title, Department).');
     }
 
-    // Strictly no duplicate employee
-    $dupCheck = $conn->prepare("SELECT employee_id FROM employees WHERE first_name = ? AND last_name = ?");
-    $dupCheck->bind_param("ss", $first_name, $last_name);
-    $dupCheck->execute();
-    if ($dupCheck->get_result()->num_rows > 0) {
-        $dupCheck->close();
-        redirectWith($employee_portal_base . '/add-employee.php', 'danger', "An employee named '$first_name $last_name' already exists in the system.");
-    }
-    $dupCheck->close();
-
-    if ($employee_code !== null) {
-        $codeCheck = $conn->prepare("SELECT employee_id FROM employees WHERE employee_code = ?");
-        $codeCheck->bind_param("s", $employee_code);
-        $codeCheck->execute();
-        if ($codeCheck->get_result()->num_rows > 0) {
-            $codeCheck->close();
-            redirectWith($employee_portal_base . '/add-employee.php', 'danger', "Employee ID '$employee_code' already exists in the system.");
+    // Collect child sections into structured payload
+    $emergency_contacts_payload = [];
+    if (!empty($_POST['emergency_contact_name'])) {
+        $primary_idx = isset($_POST['emergency_is_primary']) ? (int) $_POST['emergency_is_primary'] : 1;
+        $idx = 0;
+        foreach ($_POST['emergency_contact_name'] as $i => $name) {
+            $name = trim((string) $name);
+            if ($name === '') {
+                continue;
+            }
+            $idx++;
+            $emergency_contacts_payload[] = [
+                'contact_name' => $name,
+                'relationship' => trim((string) ($_POST['emergency_contact_relationship'][$i] ?? '')),
+                'contact_number' => formatPHMobileNumber(trim((string) ($_POST['emergency_contact_number'][$i] ?? ''))),
+                'is_primary' => ($idx === $primary_idx) ? 1 : 0,
+            ];
         }
-        $codeCheck->close();
     }
 
-    // Build address string for legacy column
-    $address = trim("$res_house_no $res_street $res_subdivision $res_barangay $res_city $res_province $res_zip_code");
+    $children_payload = [];
+    if (!empty($_POST['child_first_name'])) {
+        foreach ($_POST['child_first_name'] as $i => $cfn) {
+            $cfn = trim((string) $cfn);
+            if ($cfn === '') {
+                continue;
+            }
+            $children_payload[] = [
+                'surname' => trim((string) ($_POST['child_surname'][$i] ?? '')),
+                'first_name' => $cfn,
+                'middle_name' => trim((string) ($_POST['child_middle_name'][$i] ?? '')),
+                'date_of_birth' => !empty($_POST['child_dob'][$i]) ? $_POST['child_dob'][$i] : null,
+            ];
+        }
+    }
 
-    // Use Transaction for Normalized Tables
-    $conn->begin_transaction();
+    $siblings_payload = [];
+    if (!empty($_POST['sibling_first_name'])) {
+        foreach ($_POST['sibling_first_name'] as $i => $sfn) {
+            $sfn = trim((string) $sfn);
+            if ($sfn === '') {
+                continue;
+            }
+            $siblings_payload[] = [
+                'surname' => trim((string) ($_POST['sibling_surname'][$i] ?? '')),
+                'first_name' => $sfn,
+                'middle_name' => trim((string) ($_POST['sibling_middle_name'][$i] ?? '')),
+                'date_of_birth' => !empty($_POST['sibling_dob'][$i]) ? $_POST['sibling_dob'][$i] : null,
+            ];
+        }
+    }
+
+    $education_payload = [];
+    if (!empty($_POST['edu_level'])) {
+        foreach ($_POST['edu_level'] as $i => $lvl) {
+            $school = trim((string) ($_POST['edu_school'][$i] ?? ''));
+            if ($school === '') {
+                continue;
+            }
+            $education_payload[] = [
+                'education_level' => (string) $lvl,
+                'school_name' => $school,
+                'degree_course' => trim((string) ($_POST['edu_degree'][$i] ?? '')),
+                'period_from' => $_POST['edu_from'][$i] ?? null,
+                'period_to' => $_POST['edu_to'][$i] ?? null,
+                'highest_level_units' => trim((string) ($_POST['edu_units'][$i] ?? '')),
+                'year_graduated' => trim((string) ($_POST['edu_year_grad'][$i] ?? '')),
+                'honors_received' => trim((string) ($_POST['edu_honors'][$i] ?? '')),
+            ];
+        }
+    }
+
+    $work_payload = [];
+    if (!empty($_POST['work_title'])) {
+        foreach ($_POST['work_title'] as $i => $wt) {
+            $wt = trim((string) $wt);
+            if ($wt === '') {
+                continue;
+            }
+            $work_payload[] = [
+                'date_from' => $_POST['work_from'][$i] ?? null,
+                'date_to' => $_POST['work_to'][$i] ?? null,
+                'job_title' => $wt,
+                'company_name' => trim((string) ($_POST['work_company'][$i] ?? '')),
+                'monthly_salary' => !empty($_POST['work_salary'][$i]) ? (float) $_POST['work_salary'][$i] : null,
+                'appointment_status' => trim((string) ($_POST['work_status'][$i] ?? '')),
+                'reason_for_leaving' => trim((string) ($_POST['work_reason'][$i] ?? '')),
+            ];
+        }
+    }
+
+    $trainings_payload = [];
+    if (!empty($_POST['training_title'])) {
+        foreach ($_POST['training_title'] as $i => $tt) {
+            $tt = trim((string) $tt);
+            if ($tt === '') {
+                continue;
+            }
+            $trainings_payload[] = [
+                'date_from' => $_POST['training_from'][$i] ?? null,
+                'date_to' => $_POST['training_to'][$i] ?? null,
+                'training_title' => $tt,
+                'training_type' => trim((string) ($_POST['training_type'][$i] ?? '')),
+                'no_of_hours' => !empty($_POST['training_hours'][$i]) ? (float) $_POST['training_hours'][$i] : null,
+                'conducted_by' => trim((string) ($_POST['training_conducted'][$i] ?? '')),
+            ];
+        }
+    }
+
+    $voluntary_payload = [];
+    if (!empty($_POST['vol_org'])) {
+        foreach ($_POST['vol_org'] as $i => $vo) {
+            $vo = trim((string) $vo);
+            if ($vo === '') {
+                continue;
+            }
+            $voluntary_payload[] = [
+                'date_from' => $_POST['vol_from'][$i] ?? null,
+                'date_to' => $_POST['vol_to'][$i] ?? null,
+                'organization_name' => $vo,
+                'organization_address' => trim((string) ($_POST['vol_address'][$i] ?? '')),
+                'no_of_hours' => !empty($_POST['vol_hours'][$i]) ? (float) $_POST['vol_hours'][$i] : null,
+                'position_nature' => trim((string) ($_POST['vol_position'][$i] ?? '')),
+            ];
+        }
+    }
+
+    $eligibility_payload = [];
+    if (!empty($_POST['elig_title'])) {
+        foreach ($_POST['elig_title'] as $i => $et) {
+            $et = trim((string) $et);
+            if ($et === '') {
+                continue;
+            }
+            $eligibility_payload[] = [
+                'license_title' => $et,
+                'date_from' => $_POST['elig_from'][$i] ?? null,
+                'date_to' => $_POST['elig_to'][$i] ?? null,
+                'license_number' => trim((string) ($_POST['elig_number'][$i] ?? '')),
+                'date_of_exam' => !empty($_POST['elig_exam_date'][$i]) ? $_POST['elig_exam_date'][$i] : null,
+                'place_of_exam' => trim((string) ($_POST['elig_exam_place'][$i] ?? '')),
+            ];
+        }
+    }
+
+    $skills_payload = array_values(array_filter(array_map('trim', (array) ($_POST['skill_name'] ?? [])), fn($v) => $v !== ''));
+
+    $recognitions_payload = [];
+    if (!empty($_POST['recognition_title'])) {
+        foreach ($_POST['recognition_title'] as $i => $rc) {
+            $rt = trim((string) $rc);
+            if ($rt === '') {
+                continue;
+            }
+            $rib = trim((string) ($_POST['recognition_issued_by'][$i] ?? ''));
+            $rd = !empty($_POST['recognition_date'][$i]) ? $_POST['recognition_date'][$i] : '';
+            if ($rib || $rd) {
+                $rt .= ' - ' . $rib . ($rd ? ' (' . $rd . ')' : '');
+            }
+            $recognitions_payload[] = $rt;
+        }
+    }
+
+    $memberships_payload = array_values(array_filter(array_map('trim', (array) ($_POST['membership_org'] ?? [])), fn($v) => $v !== ''));
+
+    $real_properties_payload = [];
+    if (!empty($_POST['rprop_desc'])) {
+        foreach ($_POST['rprop_desc'] as $i => $rd) {
+            $rd = trim((string) $rd);
+            if ($rd === '') {
+                continue;
+            }
+            $real_properties_payload[] = [
+                'description' => $rd,
+                'kind' => trim((string) ($_POST['rprop_kind'][$i] ?? '')),
+                'exact_location' => trim((string) ($_POST['rprop_location'][$i] ?? '')),
+                'assessed_value' => !empty($_POST['rprop_assessed'][$i]) ? (float) $_POST['rprop_assessed'][$i] : null,
+                'market_value' => !empty($_POST['rprop_market'][$i]) ? (float) $_POST['rprop_market'][$i] : null,
+                'acquisition_year_mode' => trim((string) ($_POST['rprop_acq_mode'][$i] ?? '')),
+                'acquisition_cost' => !empty($_POST['rprop_acq_cost'][$i]) ? (float) $_POST['rprop_acq_cost'][$i] : null,
+            ];
+        }
+    }
+
+    $personal_properties_payload = [];
+    if (!empty($_POST['pprop_desc'])) {
+        foreach ($_POST['pprop_desc'] as $i => $pd) {
+            $pd = trim((string) $pd);
+            if ($pd === '') {
+                continue;
+            }
+            $personal_properties_payload[] = [
+                'description' => $pd,
+                'year_acquired' => trim((string) ($_POST['pprop_year'][$i] ?? '')),
+                'acquisition_cost' => !empty($_POST['pprop_cost'][$i]) ? (float) $_POST['pprop_cost'][$i] : null,
+            ];
+        }
+    }
+
+    $liabilities_payload = [];
+    if (!empty($_POST['liab_nature'])) {
+        foreach ($_POST['liab_nature'] as $i => $ln) {
+            $ln = trim((string) $ln);
+            if ($ln === '') {
+                continue;
+            }
+            $liabilities_payload[] = [
+                'nature_of_liability' => $ln,
+                'creditor_name' => trim((string) ($_POST['liab_creditor'][$i] ?? '')),
+                'outstanding_balance' => !empty($_POST['liab_balance'][$i]) ? (float) $_POST['liab_balance'][$i] : null,
+            ];
+        }
+    }
+
+    $references_payload = [];
+    if (!empty($_POST['ref_name'])) {
+        foreach ($_POST['ref_name'] as $i => $rn) {
+            $rn = trim((string) $rn);
+            if ($rn === '') {
+                continue;
+            }
+            $references_payload[] = [
+                'reference_name' => $rn,
+                'reference_address' => trim((string) ($_POST['ref_address'][$i] ?? '')),
+                'reference_telephone' => formatPHMobileNumber(trim((string) ($_POST['ref_telephone'][$i] ?? ''))),
+            ];
+        }
+    }
+
+    $employee_payload = [
+        'employee' => [
+            'employee_code' => $employee_code,
+            'first_name' => $first_name,
+            'last_name' => $last_name,
+            'middle_name' => $middle_name,
+            'name_extension' => $name_extension,
+            'date_of_birth' => $date_of_birth,
+            'place_of_birth' => $place_of_birth,
+            'gender' => $gender,
+            'civil_status' => $civil_status,
+            'hire_date' => $hire_date,
+            'job_title' => $job_title,
+            'job_title_id' => $job_title_id,
+            'department_id' => $department_id,
+            'rank_category_id' => $rank_category_id,
+            'branch_id' => $branch_id,
+            'employment_status' => $employment_status,
+            'employment_type' => $employment_type,
+            'contract_start_date' => $contract_start_date,
+            'contract_end_date' => $contract_end_date,
+            'profile_picture' => $profile_picture,
+        ],
+        'details' => [
+            'height_m' => $height_m,
+            'weight_kg' => $weight_kg,
+            'blood_type' => $blood_type,
+            'citizenship' => $citizenship,
+        ],
+        'government_ids' => [
+            'sss_number' => $sss_number,
+            'philhealth_number' => $philhealth_number,
+            'pagibig_number' => $pagibig_number,
+            'tin_number' => $tin_number,
+        ],
+        'contacts' => [
+            'telephone_number' => $telephone_number,
+            'mobile_number' => $contact_number,
+            'personal_email' => $email,
+        ],
+        'addresses' => [
+            'residential' => [
+                'region' => $res_region, 'house_no' => $res_house_no, 'street' => $res_street,
+                'subdivision' => $res_subdivision, 'barangay' => $res_barangay, 'city' => $res_city,
+                'province' => $res_province, 'zip_code' => $res_zip_code,
+            ],
+            'permanent' => [
+                'region' => $perm_region, 'house_no' => $perm_house_no, 'street' => $perm_street,
+                'subdivision' => $perm_subdivision, 'barangay' => $perm_barangay, 'city' => $perm_city,
+                'province' => $perm_province, 'zip_code' => $perm_zip_code,
+            ],
+        ],
+        'emergency_contacts' => $emergency_contacts_payload,
+        'disclosures' => [
+            'is_related_to_company' => $is_related_to_company, 'related_details' => $related_details,
+            'has_admin_offense' => $has_admin_offense, 'admin_offense_details' => $admin_offense_details,
+            'has_criminal_charge' => $has_criminal_charge, 'criminal_charge_details' => $criminal_charge_details,
+            'has_criminal_conviction' => $has_criminal_conviction, 'criminal_conviction_details' => $criminal_conviction_details,
+            'has_been_separated' => $has_been_separated, 'separation_details' => $separation_details,
+            'is_pwd' => $is_pwd, 'pwd_details' => $pwd_details,
+            'is_solo_parent' => $is_solo_parent, 'solo_parent_details' => $solo_parent_details,
+            'has_recent_hospital' => $has_recent_hospital, 'hospital_details' => $hospital_details,
+            'has_current_treatment' => $has_current_treatment, 'treatment_details' => $treatment_details,
+        ],
+        'family' => [
+            'spouse' => [
+                'surname' => $spouse_surname, 'first_name' => $spouse_first_name,
+                'middle_name' => $spouse_middle_name, 'name_extension' => $spouse_name_ext, 'occupation' => $spouse_occupation,
+            ],
+            'father' => [
+                'surname' => $father_surname, 'first_name' => $father_first_name,
+                'middle_name' => $father_middle_name, 'name_extension' => $father_name_ext, 'occupation' => $father_occupation,
+            ],
+            'mother' => [
+                'surname' => $mother_maiden_surname, 'first_name' => $mother_first_name,
+                'middle_name' => $mother_middle_name, 'occupation' => $mother_occupation,
+            ],
+        ],
+        'children' => $children_payload,
+        'siblings' => $siblings_payload,
+        'education' => $education_payload,
+        'work_experience' => $work_payload,
+        'trainings' => $trainings_payload,
+        'voluntary_work' => $voluntary_payload,
+        'eligibility' => $eligibility_payload,
+        'skills' => $skills_payload,
+        'recognitions' => $recognitions_payload,
+        'memberships' => $memberships_payload,
+        'real_properties' => $real_properties_payload,
+        'personal_properties' => $personal_properties_payload,
+        'liabilities' => $liabilities_payload,
+        'references' => $references_payload,
+    ];
+
     try {
-        $sql = "INSERT INTO employees (
-            employee_code, first_name, last_name, middle_name, name_extension,
-            date_of_birth, place_of_birth, gender, civil_status,
-            hire_date, job_title, job_title_id, department_id, rank_category_id, branch_id,
-            employment_status, employment_type, contract_start_date, contract_end_date, profile_picture
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
-
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param(
-            "sssssssssssiiiisssss",
-            $employee_code,
-            $first_name,
-            $last_name,
-            $middle_name,
-            $name_extension,
-            $date_of_birth,
-            $place_of_birth,
-            $gender,
-            $civil_status,
-            $hire_date,
-            $job_title,
-            $job_title_id,
-            $department_id,
-            $rank_category_id,
-            $branch_id,
-            $employment_status,
-            $employment_type,
-            $contract_start_date,
-            $contract_end_date,
-            $profile_picture
-        );
-        $stmt->execute();
-        $new_id = $stmt->insert_id;
-        $stmt->close();
-
-        // 1. Details
-        $stmt = $conn->prepare("INSERT INTO employee_details (employee_id, height_m, weight_kg, blood_type, citizenship) VALUES (?,?,?,?,?)");
-        $stmt->bind_param("iddss", $new_id, $height_m, $weight_kg, $blood_type, $citizenship);
-        $stmt->execute();
-        $stmt->close();
-
-        // 2. Gov IDs
-        $stmt = $conn->prepare("INSERT INTO employee_government_ids (employee_id, sss_number, philhealth_number, pagibig_number, tin_number) VALUES (?,?,?,?,?)");
-        $stmt->bind_param("issss", $new_id, $sss_number, $philhealth_number, $pagibig_number, $tin_number);
-        $stmt->execute();
-        $stmt->close();
-
-        // 3. Contacts
-        $stmt = $conn->prepare("INSERT INTO employee_contacts (employee_id, telephone_number, mobile_number, personal_email) VALUES (?,?,?,?)");
-        $stmt->bind_param("isss", $new_id, $telephone_number, $contact_number, $email);
-        $stmt->execute();
-        $stmt->close();
-
-        // 4. Addresses (Residential)
-        if (!empty($res_street) || !empty($res_city) || !empty($res_province)) {
-            $stmt = $conn->prepare("INSERT INTO employee_addresses (employee_id, address_type, region, house_no, street, subdivision, barangay, city, province, zip_code) VALUES (?, 'Residential', ?,?,?,?,?,?,?,?)");
-            $stmt->bind_param("issssssss", $new_id, $res_region, $res_house_no, $res_street, $res_subdivision, $res_barangay, $res_city, $res_province, $res_zip_code);
-            $stmt->execute();
-            $stmt->close();
+        if ($is_staff_actor) {
+            $req_id = submitEmployeeAddRequest($conn, $employee_payload, (int) $_SESSION['user_id']);
+            $staffName = $_SESSION['full_name'] ?? 'HR Staff';
+            notifyActiveHrManagers(
+                $conn,
+                'New Employee Approval Request',
+                "$staffName submitted a new employee record ($first_name $last_name) for HR Manager approval.",
+                BASE_URL . '/manager/pending-approvals.php?tab=additions'
+            );
+            logAudit($conn, $_SESSION['user_id'], 'CREATE', 'EmployeeAddRequest', $req_id, "Submitted new employee request for approval: $first_name $last_name");
+            redirectWith($employee_portal_base . '/employees.php', 'success', "New employee request for '$first_name $last_name' submitted for HR Manager approval.");
         }
 
-        // 5. Addresses (Permanent)
-        if (!empty($perm_street) || !empty($perm_city) || !empty($perm_province)) {
-            $stmt = $conn->prepare("INSERT INTO employee_addresses (employee_id, address_type, region, house_no, street, subdivision, barangay, city, province, zip_code) VALUES (?, 'Permanent', ?,?,?,?,?,?,?,?)");
-            $stmt->bind_param("issssssss", $new_id, $perm_region, $perm_house_no, $perm_street, $perm_subdivision, $perm_barangay, $perm_city, $perm_province, $perm_zip_code);
-            $stmt->execute();
-            $stmt->close();
-        }
-
-        // 6. Emergency Contacts
-        if (!empty($_POST['emergency_contact_name'])) {
-            $primary_idx = isset($_POST['emergency_is_primary']) ? (int)$_POST['emergency_is_primary'] : 1;
-            $idx = 0;
-            $stmt = $conn->prepare("INSERT INTO employee_emergency_contacts (employee_id, contact_name, relationship, contact_number, is_primary) VALUES (?,?,?,?,?)");
-            foreach ($_POST['emergency_contact_name'] as $i => $name) {
-                $name = trim($name);
-                if ($name === '') continue;
-                $idx++;
-                $rel = trim($_POST['emergency_contact_relationship'][$i] ?? '');
-                $num = formatPHMobileNumber(trim($_POST['emergency_contact_number'][$i] ?? ''));
-                $is_pri = ($idx === $primary_idx) ? 1 : 0;
-                $stmt->bind_param("isssi", $new_id, $name, $rel, $num, $is_pri);
-                $stmt->execute();
-            }
-            $stmt->close();
-        }
-
-        // 7. Disclosures
-        $stmt = $conn->prepare("INSERT INTO employee_disclosures (
-            employee_id, is_related_to_company, related_details, has_admin_offense, admin_offense_details,
-            has_criminal_charge, criminal_charge_details, has_criminal_conviction, criminal_conviction_details,
-            has_been_separated, separation_details, is_pwd, pwd_details, is_solo_parent, solo_parent_details,
-            has_recent_hospital, hospital_details, has_current_treatment, treatment_details
-        ) VALUES (?, ?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?)");
-        $stmt->bind_param(
-            "iisssssssssssssssss",
-            $new_id,
-            $is_related_to_company,
-            $related_details,
-            $has_admin_offense,
-            $admin_offense_details,
-            $has_criminal_charge,
-            $criminal_charge_details,
-            $has_criminal_conviction,
-            $criminal_conviction_details,
-            $has_been_separated,
-            $separation_details,
-            $is_pwd,
-            $pwd_details,
-            $is_solo_parent,
-            $solo_parent_details,
-            $has_recent_hospital,
-            $hospital_details,
-            $has_current_treatment,
-            $treatment_details
-        );
-        $stmt->execute();
-        $stmt->close();
-
-        // 8. Family (Spouse)
-        if (!empty($spouse_surname) || !empty($spouse_first_name)) {
-            $stmt = $conn->prepare("INSERT INTO employee_family (employee_id, member_type, surname, first_name, middle_name, name_extension, occupation) VALUES (?, 'Spouse', ?,?,?,?,?)");
-            $stmt->bind_param("isssss", $new_id, $spouse_surname, $spouse_first_name, $spouse_middle_name, $spouse_name_ext, $spouse_occupation);
-            $stmt->execute();
-            $stmt->close();
-        }
-
-        // 9. Family (Parents)
-        if (!empty($father_surname) || !empty($father_first_name)) {
-            $stmt = $conn->prepare("INSERT INTO employee_family (employee_id, member_type, surname, first_name, middle_name, name_extension, occupation) VALUES (?, 'Father', ?,?,?,?,?)");
-            $stmt->bind_param("isssss", $new_id, $father_surname, $father_first_name, $father_middle_name, $father_name_ext, $father_occupation);
-            $stmt->execute();
-            $stmt->close();
-        }
-        if (!empty($mother_maiden_surname) || !empty($mother_first_name)) {
-            $stmt = $conn->prepare("INSERT INTO employee_family (employee_id, member_type, surname, first_name, middle_name, occupation) VALUES (?, 'Mother', ?,?,?,?)");
-            $stmt->bind_param("issss", $new_id, $mother_maiden_surname, $mother_first_name, $mother_middle_name, $mother_occupation);
-            $stmt->execute();
-            $stmt->close();
-        }
-
-        $conn->commit();
-
-        // Save child table data
-        // Children
-        if (!empty($_POST['child_first_name'])) {
-            $cstmt = $conn->prepare("INSERT INTO employee_children (employee_id, surname, first_name, middle_name, date_of_birth) VALUES (?,?,?,?,?)");
-            foreach ($_POST['child_first_name'] as $i => $cfn) {
-                if (empty(trim($cfn)))
-                    continue;
-                $cs = trim($_POST['child_surname'][$i] ?? '');
-                $cfn = trim($cfn);
-                $cm = trim($_POST['child_middle_name'][$i] ?? '');
-                $cd = !empty($_POST['child_dob'][$i]) ? $_POST['child_dob'][$i] : null;
-                $cstmt->bind_param("issss", $new_id, $cs, $cfn, $cm, $cd);
-                $cstmt->execute();
-            }
-            $cstmt->close();
-        }
-
-        // Siblings
-        if (!empty($_POST['sibling_first_name'])) {
-            $sstmt = $conn->prepare("INSERT INTO employee_siblings (employee_id, surname, first_name, middle_name, date_of_birth) VALUES (?,?,?,?,?)");
-            foreach ($_POST['sibling_first_name'] as $i => $sfn) {
-                if (empty(trim($sfn)))
-                    continue;
-                $ss = trim($_POST['sibling_surname'][$i] ?? '');
-                $sfn = trim($sfn);
-                $sm = trim($_POST['sibling_middle_name'][$i] ?? '');
-                $sd = !empty($_POST['sibling_dob'][$i]) ? $_POST['sibling_dob'][$i] : null;
-                $sstmt->bind_param("issss", $new_id, $ss, $sfn, $sm, $sd);
-                $sstmt->execute();
-            }
-            $sstmt->close();
-        }
-
-        // Education
-        if (!empty($_POST['edu_level'])) {
-            $estmt = $conn->prepare("INSERT INTO employee_education (employee_id, education_level, school_name, degree_course, period_from, period_to, highest_level_units, year_graduated, honors_received) VALUES (?,?,?,?,?,?,?,?,?)");
-            foreach ($_POST['edu_level'] as $i => $lvl) {
-                if (empty(trim($_POST['edu_school'][$i] ?? '')))
-                    continue;
-                $school = trim($_POST['edu_school'][$i]);
-                $degree = trim($_POST['edu_degree'][$i] ?? '');
-                $pfrom = !empty($_POST['edu_from'][$i]) ? (strlen($_POST['edu_from'][$i]) == 4 ? $_POST['edu_from'][$i] . '-01-01' : $_POST['edu_from'][$i]) : null;
-                $pto = !empty($_POST['edu_to'][$i]) ? (strlen($_POST['edu_to'][$i]) == 4 ? $_POST['edu_to'][$i] . '-01-01' : $_POST['edu_to'][$i]) : null;
-                $units = trim($_POST['edu_units'][$i] ?? '');
-                $ygrad = trim($_POST['edu_year_grad'][$i] ?? '');
-                $honors = trim($_POST['edu_honors'][$i] ?? '');
-                $estmt->bind_param("issssssss", $new_id, $lvl, $school, $degree, $pfrom, $pto, $units, $ygrad, $honors);
-                $estmt->execute();
-            }
-            $estmt->close();
-        }
-
-        // Work Experience
-        if (!empty($_POST['work_title'])) {
-            $wstmt = $conn->prepare("INSERT INTO employee_work_experience (employee_id, date_from, date_to, job_title, company_name, monthly_salary, appointment_status, reason_for_leaving) VALUES (?,?,?,?,?,?,?,?)");
-            foreach ($_POST['work_title'] as $i => $wt) {
-                if (empty(trim($wt)))
-                    continue;
-                $wf = !empty($_POST['work_from'][$i]) ? (strlen($_POST['work_from'][$i]) == 4 ? $_POST['work_from'][$i] . '-01-01' : $_POST['work_from'][$i]) : null;
-                $wto = !empty($_POST['work_to'][$i]) ? (strlen($_POST['work_to'][$i]) == 4 ? $_POST['work_to'][$i] . '-01-01' : $_POST['work_to'][$i]) : null;
-                $wt = trim($wt);
-                $wc = trim($_POST['work_company'][$i] ?? '');
-                $ws = !empty($_POST['work_salary'][$i]) ? (float) $_POST['work_salary'][$i] : null;
-                $wa = trim($_POST['work_status'][$i] ?? '');
-                $wr = trim($_POST['work_reason'][$i] ?? '');
-                $wstmt->bind_param("issssdss", $new_id, $wf, $wto, $wt, $wc, $ws, $wa, $wr);
-                $wstmt->execute();
-            }
-            $wstmt->close();
-        }
-
-        // Trainings
-        if (!empty($_POST['training_title'])) {
-            $tstmt = $conn->prepare("INSERT INTO employee_trainings (employee_id, date_from, date_to, training_title, training_type, no_of_hours, conducted_by) VALUES (?,?,?,?,?,?,?)");
-            foreach ($_POST['training_title'] as $i => $tt) {
-                if (empty(trim($tt)))
-                    continue;
-                $tf = !empty($_POST['training_from'][$i]) ? (strlen($_POST['training_from'][$i]) == 4 ? $_POST['training_from'][$i] . '-01-01' : $_POST['training_from'][$i]) : null;
-                $tto = !empty($_POST['training_to'][$i]) ? (strlen($_POST['training_to'][$i]) == 4 ? $_POST['training_to'][$i] . '-01-01' : $_POST['training_to'][$i]) : null;
-                $tt = trim($tt);
-                $ttype = trim($_POST['training_type'][$i] ?? '');
-                $th = !empty($_POST['training_hours'][$i]) ? (float) $_POST['training_hours'][$i] : null;
-                $tc = trim($_POST['training_conducted'][$i] ?? '');
-                $tstmt->bind_param("issssds", $new_id, $tf, $tto, $tt, $ttype, $th, $tc);
-                $tstmt->execute();
-            }
-            $tstmt->close();
-        }
-
-        // Voluntary Work
-        if (!empty($_POST['vol_org'])) {
-            $vstmt = $conn->prepare("INSERT INTO employee_voluntary_work (employee_id, date_from, date_to, organization_name, organization_address, no_of_hours, position_nature) VALUES (?,?,?,?,?,?,?)");
-            foreach ($_POST['vol_org'] as $i => $vo) {
-                if (empty(trim($vo)))
-                    continue;
-                $vf = !empty($_POST['vol_from'][$i]) ? (strlen($_POST['vol_from'][$i]) == 4 ? $_POST['vol_from'][$i] . '-01-01' : $_POST['vol_from'][$i]) : null;
-                $vto = !empty($_POST['vol_to'][$i]) ? (strlen($_POST['vol_to'][$i]) == 4 ? $_POST['vol_to'][$i] . '-01-01' : $_POST['vol_to'][$i]) : null;
-                $vo = trim($vo);
-                $va = trim($_POST['vol_address'][$i] ?? '');
-                $vh = !empty($_POST['vol_hours'][$i]) ? (float) $_POST['vol_hours'][$i] : null;
-                $vp = trim($_POST['vol_position'][$i] ?? '');
-                $vstmt->bind_param("issssds", $new_id, $vf, $vto, $vo, $va, $vh, $vp);
-                $vstmt->execute();
-            }
-            $vstmt->close();
-        }
-
-        // Eligibility
-        if (!empty($_POST['elig_title'])) {
-            $elstmt = $conn->prepare("INSERT INTO employee_eligibility (employee_id, license_title, date_from, date_to, license_number, date_of_exam, place_of_exam) VALUES (?,?,?,?,?,?,?)");
-            foreach ($_POST['elig_title'] as $i => $et) {
-                if (empty(trim($et)))
-                    continue;
-                $ef = !empty($_POST['elig_from'][$i]) ? (strlen($_POST['elig_from'][$i]) == 4 ? $_POST['elig_from'][$i] . '-01-01' : $_POST['elig_from'][$i]) : null;
-                $eto = !empty($_POST['elig_to'][$i]) ? (strlen($_POST['elig_to'][$i]) == 4 ? $_POST['elig_to'][$i] . '-01-01' : $_POST['elig_to'][$i]) : null;
-                $en = trim($_POST['elig_number'][$i] ?? '');
-                $ed = !empty($_POST['elig_exam_date'][$i]) ? $_POST['elig_exam_date'][$i] : null;
-                $ep = trim($_POST['elig_exam_place'][$i] ?? '');
-                $elstmt->bind_param("issssss", $new_id, $et, $ef, $eto, $en, $ed, $ep);
-                $elstmt->execute();
-            }
-            $elstmt->close();
-        }
-
-        // Skills
-        if (!empty($_POST['skill_name'])) {
-            $skstmt = $conn->prepare("INSERT INTO employee_skills (employee_id, skill_name) VALUES (?,?)");
-            foreach ($_POST['skill_name'] as $sk) {
-                if (empty(trim($sk)))
-                    continue;
-                $sk = trim($sk);
-                $skstmt->bind_param("is", $new_id, $sk);
-                $skstmt->execute();
-            }
-            $skstmt->close();
-        }
-
-        // Recognitions
-        if (!empty($_POST['recognition_title'])) {
-            $rcstmt = $conn->prepare("INSERT INTO employee_recognitions (employee_id, recognition_title) VALUES (?,?)");
-            foreach ($_POST['recognition_title'] as $i => $rc) {
-                if (empty(trim($rc)))
-                    continue;
-                $rt = trim($rc);
-                $rib = trim($_POST['recognition_issued_by'][$i] ?? '');
-                $rd = !empty($_POST['recognition_date'][$i]) ? $_POST['recognition_date'][$i] : '';
-                // Append issued_by and date to title (table only has recognition_title column)
-                if ($rib || $rd) {
-                    $rt .= ' - ' . $rib . ($rd ? ' (' . $rd . ')' : '');
-                }
-                $rcstmt->bind_param("is", $new_id, $rt);
-                $rcstmt->execute();
-            }
-            $rcstmt->close();
-        }
-
-        // Memberships
-        if (!empty($_POST['membership_org'])) {
-            $mbstmt = $conn->prepare("INSERT INTO employee_memberships (employee_id, organization_name) VALUES (?,?)");
-            foreach ($_POST['membership_org'] as $mb) {
-                if (empty(trim($mb)))
-                    continue;
-                $mb = trim($mb);
-                $mbstmt->bind_param("is", $new_id, $mb);
-                $mbstmt->execute();
-            }
-            $mbstmt->close();
-        }
-
-        // Real Properties
-        if (!empty($_POST['rprop_desc'])) {
-            $rpstmt = $conn->prepare("INSERT INTO employee_real_properties (employee_id, description, kind, exact_location, assessed_value, market_value, acquisition_year_mode, acquisition_cost) VALUES (?,?,?,?,?,?,?,?)");
-            foreach ($_POST['rprop_desc'] as $i => $rd) {
-                if (empty(trim($rd)))
-                    continue;
-                $rk = trim($_POST['rprop_kind'][$i] ?? '');
-                $rl = trim($_POST['rprop_location'][$i] ?? '');
-                $rav = !empty($_POST['rprop_assessed'][$i]) ? (float) $_POST['rprop_assessed'][$i] : null;
-                $rmv = !empty($_POST['rprop_market'][$i]) ? (float) $_POST['rprop_market'][$i] : null;
-                $ram = trim($_POST['rprop_acq_mode'][$i] ?? '');
-                $rac = !empty($_POST['rprop_acq_cost'][$i]) ? (float) $_POST['rprop_acq_cost'][$i] : null;
-                $rd = trim($rd);
-                $rpstmt->bind_param("isssddsd", $new_id, $rd, $rk, $rl, $rav, $rmv, $ram, $rac);
-                $rpstmt->execute();
-            }
-            $rpstmt->close();
-        }
-
-        // Personal Properties
-        if (!empty($_POST['pprop_desc'])) {
-            $ppstmt = $conn->prepare("INSERT INTO employee_personal_properties (employee_id, description, year_acquired, acquisition_cost) VALUES (?,?,?,?)");
-            foreach ($_POST['pprop_desc'] as $i => $pd) {
-                if (empty(trim($pd)))
-                    continue;
-                $pd = trim($pd);
-                $py = trim($_POST['pprop_year'][$i] ?? '');
-                $pc = !empty($_POST['pprop_cost'][$i]) ? (float) $_POST['pprop_cost'][$i] : null;
-                $ppstmt->bind_param("issd", $new_id, $pd, $py, $pc);
-                $ppstmt->execute();
-            }
-            $ppstmt->close();
-        }
-
-        // Liabilities
-        if (!empty($_POST['liab_nature'])) {
-            $lstmt = $conn->prepare("INSERT INTO employee_liabilities (employee_id, nature_of_liability, creditor_name, outstanding_balance) VALUES (?,?,?,?)");
-            foreach ($_POST['liab_nature'] as $i => $ln) {
-                if (empty(trim($ln)))
-                    continue;
-                $ln = trim($ln);
-                $lc = trim($_POST['liab_creditor'][$i] ?? '');
-                $lb = !empty($_POST['liab_balance'][$i]) ? (float) $_POST['liab_balance'][$i] : null;
-                $lstmt->bind_param("issd", $new_id, $ln, $lc, $lb);
-                $lstmt->execute();
-            }
-            $lstmt->close();
-        }
-
-        // References
-        if (!empty($_POST['ref_name'])) {
-            $rfstmt = $conn->prepare("INSERT INTO employee_references (employee_id, reference_name, reference_address, reference_telephone) VALUES (?,?,?,?)");
-            foreach ($_POST['ref_name'] as $i => $rn) {
-                if (empty(trim($rn)))
-                    continue;
-                $rn = trim($rn);
-                $ra = trim($_POST['ref_address'][$i] ?? '');
-                $rt = formatPHMobileNumber(trim($_POST['ref_telephone'][$i] ?? ''));
-                $rfstmt->bind_param("isss", $new_id, $rn, $ra, $rt);
-                $rfstmt->execute();
-            }
-            $rfstmt->close();
-        }
-
-        // Check for governance title linkage (DO NOT auto-provision user accounts - that is Admin's job)
+        $new_id = insertEmployeeRecordFromPayload($conn, $employee_payload, true);
         autoDetectAndLinkGovernanceApprover($conn, $new_id);
 
         logAudit($conn, $_SESSION['user_id'], 'CREATE', 'Employee', $new_id, "Added employee: $first_name $last_name");
         redirectWith($employee_portal_base . '/employees.php', 'success', "Employee '$first_name $last_name' added successfully.");
-
-    } catch (Exception $e) {
-        $conn->rollback();
-        // Save information to session to prevent starting over after redirect
+    } catch (Throwable $e) {
         $_SESSION['form_draft'] = $_POST;
-        redirectWith($employee_portal_base . '/add-employee.php', 'danger', "Failed to add employee: " . $e->getMessage());
+        redirectWith($employee_portal_base . '/add-employee.php', 'danger', $e instanceof RuntimeException ? $e->getMessage() : ("Failed to add employee: " . $e->getMessage()));
     }
 }
 
@@ -1423,13 +1363,24 @@ $stepLabels = [
                 <p class="text-white-50 mb-0">Build a complete employee record with the guided Personal Data Sheet wizard.</p>
             </div>
             <div class="employee-create-hero-actions">
+                <?php if (!$is_staff_actor): ?>
                 <button type="button" class="btn btn-light fw-semibold rounded-pill px-4 shadow-sm d-flex align-items-center" data-bs-toggle="modal" data-bs-target="#importModal">
                     <i class="fas fa-file-csv me-2 text-success"></i>Import via CSV
                 </button>
                 <span class="employee-create-hero-note"><i class="fas fa-shield-halved me-1"></i>Your information is saved securely</span>
+                <?php else: ?>
+                <span class="employee-create-hero-note"><i class="fas fa-user-check me-1"></i>Subject to HR Manager approval</span>
+                <?php endif; ?>
             </div>
         </div>
     </div>
+
+    <?php if ($is_staff_actor): ?>
+    <div class="alert alert-info d-flex align-items-center gap-2 mb-3">
+        <i class="fas fa-info-circle fa-lg"></i>
+        <div><strong>HR Manager Approval Required:</strong> Your new employee submission will be queued in HR Manager Pending Approvals before becoming active in the directory.</div>
+    </div>
+    <?php endif; ?>
 
     <div class="content-card employee-create-card">
         <div class="card-header employee-create-card-header">
@@ -1513,7 +1464,7 @@ $stepLabels = [
                         Next <i class="fas fa-arrow-right ms-2"></i>
                     </button>
                     <button type="submit" id="submitBtn" class="btn btn-success px-4 shadow-sm" style="display:none;">
-                        <i class="fas fa-save me-2"></i>Save Employee
+                        <i class="fas fa-save me-2"></i><?php echo $is_staff_actor ? 'Submit for Manager Approval' : 'Save Employee'; ?>
                     </button>
                 </div>
             </div>

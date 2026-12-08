@@ -50,8 +50,9 @@ $expectedBehaviorCount=$peerEvalType === 'quarterly' ? count(quarterlyCoreValues
     : (int)(annualQuery($conn, "SELECT COUNT(*) AS count FROM evaluation_criteria WHERE template_id=? AND section='Behavior'", [(int)$evaluation['template_id']])[0]['count'] ?? 0);
 $annualPeerBreakdown=$annualResultMember && $expectedBehaviorCount > 0 && count($annualPeerSelf)===$expectedBehaviorCount
     ? ($peerEvalType === 'quarterly' ? quarterlyCandidate($conn,$annualResultMember) : annualCandidate($conn,$annualResultMember)) : null;
+ensureKraJustificationSchema($conn);
 $criteria_stmt = $conn->prepare("SELECT ec.section, ec.criterion_name, ec.description, ec.weight, es.score_value,
-        es.dept_manager_override_score, es.supervisor_override_score, es.manager_override_score,
+        es.dept_manager_override_score, es.supervisor_override_score, es.manager_override_score, es.head_justification,
         COALESCE(es.supervisor_override_score, es.dept_manager_override_score, es.manager_override_score, es.score_value) AS reviewed_score
     FROM evaluation_scores es
     JOIN evaluation_criteria ec ON ec.criterion_id = es.criterion_id
@@ -498,6 +499,12 @@ require_once '../includes/header.php';
                                 <div class="fw-bold text-dark" style="font-size:1.05rem;"><?php echo e($criterion['criterion_name']); ?></div>
                                 <?php if (!empty($criterion['description'])): ?>
                                     <div class="small text-muted mt-1"><?php echo e($criterion['description']); ?></div>
+                                <?php endif; ?>
+                                <?php if ($show_kra_review && !$is_historical_import && !empty($criterion['head_justification'])): ?>
+                                    <div class="small mt-2 p-2 rounded bg-light border">
+                                        <strong class="text-success"><i class="fas fa-comment-dots me-1"></i>Immediate Head Justification:</strong>
+                                        <span><?php echo nl2br(e($criterion['head_justification'])); ?></span>
+                                    </div>
                                 <?php endif; ?>
                             </td>
                             <td data-label="Weight" class="text-end tabular-nums fw-bold text-muted"><?php echo number_format((float)$criterion['weight'], 2); ?>%</td>

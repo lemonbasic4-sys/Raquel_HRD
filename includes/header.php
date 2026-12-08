@@ -95,7 +95,7 @@ switch ($effective_role) {
             ],
             'MANAGEMENT' => [
                 ['icon' => 'fas fa-id-badge', 'label' => 'Member List', 'url' => BASE_URL . '/admin/members.php', 'page' => 'members.php'],
-                ['icon' => 'fas fa-user-check', 'label' => 'Consolidation Access', 'url' => BASE_URL . '/admin/consolidation-access.php', 'page' => 'consolidation-access.php'],
+                ['icon' => 'fas fa-user-shield', 'label' => 'Access Management', 'url' => BASE_URL . '/admin/staff-access.php', 'page' => 'staff-access.php', 'related_pages' => ['consolidation-access.php']],
                 ['icon' => 'fas fa-user-lock', 'label' => 'Portal Accounts', 'url' => BASE_URL . '/admin/employee-accounts.php', 'page' => 'employee-accounts.php'],
                 ['icon' => 'fas fa-users', 'label' => 'User Management', 'url' => BASE_URL . '/admin/users.php', 'page' => 'users.php'],
                 ['icon' => 'fas fa-clipboard-list', 'label' => 'Audit Trail', 'url' => BASE_URL . '/admin/audit-trail.php', 'page' => 'audit-trail.php'],
@@ -214,11 +214,14 @@ switch ($effective_role) {
 
     case 'HR Staff':
         // Count pending change requests for badge
+        require_once __DIR__ . '/staff-employee-access.php';
+        $staff_has_manage_access = $conn ? staffCanManageEmployees($conn, (int)($_SESSION['user_id'] ?? 0)) : false;
         $staff_pending_ecr = 0;
         if ($conn) {
             try {
                 $ecr_res = $conn->query("SELECT COUNT(*) as c FROM employee_change_requests WHERE status = 'Pending'");
                 if ($ecr_res) $staff_pending_ecr = (int)($ecr_res->fetch_assoc()['c'] ?? 0);
+                $staff_pending_ecr = $staff_has_manage_access ? ($staff_pending_ecr + countPendingEmployeeAddRequests($conn)) : 0;
             } catch (Exception $e) {}
         }
         $sidebar_menus = [
@@ -228,6 +231,7 @@ switch ($effective_role) {
             'EMPLOYEES' => [
                 ['icon' => 'fas fa-users', 'label' => 'Employees', 'url' => BASE_URL . '/staff/employees.php', 'page' => 'employees.php',
                  'badge' => $staff_pending_ecr > 0 ? $staff_pending_ecr : null, 'badge_class' => 'bg-warning text-dark'],
+                ...($staff_has_manage_access ? [['icon' => 'fas fa-user-plus', 'label' => 'Add Employee', 'url' => BASE_URL . '/staff/add-employee.php', 'page' => 'add-employee.php']] : []),
                 ['icon' => 'fas fa-building', 'label' => 'Branches & Roster', 'url' => BASE_URL . '/staff/branches.php', 'page' => 'branches.php'],
             ],
             'EVALUATIONS & MONITORING' => [
@@ -562,7 +566,7 @@ if ($annual_nav_actor && $annual_nav_actor['employment_status'] === 'Regular'
     }
 }
 require_once __DIR__.'/consolidation-access.php';
-if (in_array($effective_role, ['Employee','HR Staff','HR Supervisor','HR Manager'], true)
+if (in_array($effective_role, ['HR Staff', 'HR Supervisor', 'HR Manager'], true)
     && consolidationGrant($conn, (int)$_SESSION['user_id'])) {
     $portal = $sidebar_preference_portals[$effective_role];
     $sidebar_menus['PERFORMANCE'][] = ['icon'=>'fas fa-clipboard-list', 'label'=>'Evaluation Consolidation',
@@ -797,7 +801,7 @@ if (in_array($effective_role, ['Employee','HR Staff','HR Supervisor','HR Manager
                 <div class="nav-label"><?php echo e($label); ?></div>
                 <?php foreach ($items as $item): ?>
                     <?php
-                    $classes = ($current_page === $item['page']) ? 'active' : '';
+                    $classes = ($current_page === $item['page'] || in_array($current_page, $item['related_pages'] ?? [], true)) ? 'active' : '';
                     if (!empty($item['class']))
                         $classes .= ($classes ? ' ' : '') . $item['class'];
                     ?>

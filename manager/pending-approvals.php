@@ -3,10 +3,71 @@ $page_title = 'Pending Approvals';
 require_once '../includes/session-check.php';
 checkRole(['HR Manager']);
 require_once '../includes/functions.php';
+require_once '../includes/staff-employee-access.php';
 
 // ── Employee Change Request: approve / reject ────────────────────────────────
 ensureEmployeeChangeRequests($conn);
+ensureStaffEmployeeAccessSchema($conn);
 ensureProbationaryEvaluationSchema($conn);
+
+// ── New Employee Add Request (HR Staff): approve / reject ────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ear_action'], $_POST['ear_request_id'])) {
+    verifyCsrfToken();
+    $ear_id     = (int) $_POST['ear_request_id'];
+    $ear_action = (string) $_POST['ear_action'];
+    $mgr_notes  = trim((string) ($_POST['manager_notes'] ?? ''));
+    $reviewer   = (int) ($_SESSION['user_id'] ?? 0);
+
+    if ($ear_action === 'approve') {
+        try {
+            $approved = approveEmployeeAddRequest($conn, $ear_id, $reviewer, $mgr_notes);
+            if ($approved['submitted_by'] > 0) {
+                createNotification(
+                    $conn,
+                    $approved['submitted_by'],
+                    'New Employee Request Approved',
+                    "Your new employee submission for {$approved['full_name']} has been approved by the HR Manager." . ($mgr_notes ? ' Notes: ' . $mgr_notes : ''),
+                    BASE_URL . '/staff/view-employee.php?id=' . $approved['employee_id']
+                );
+            }
+            if (function_exists('notifyHrSupervisorOfEmployeeRecordChange')) {
+                notifyHrSupervisorOfEmployeeRecordChange($conn, $approved['employee_id'], $approved['full_name']);
+            }
+            logAudit($conn, $reviewer, 'APPROVE', 'EmployeeAddRequest', $ear_id, "Approved new employee request for {$approved['full_name']} (employee #{$approved['employee_id']})");
+            redirectWith(BASE_URL . '/manager/pending-approvals.php?tab=additions', 'success', "New employee '{$approved['full_name']}' approved and added to the directory.");
+        } catch (Throwable $e) {
+            redirectWith(BASE_URL . '/manager/pending-approvals.php?tab=additions', 'danger', $e->getMessage());
+        }
+    } elseif ($ear_action === 'reject') {
+        $q = $conn->prepare("SELECT first_name, last_name, submitted_by FROM employee_add_requests WHERE request_id = ? AND status = 'Pending' LIMIT 1");
+        $q->bind_param('i', $ear_id);
+        $q->execute();
+        $ear_row = $q->get_result()->fetch_assoc();
+        $q->close();
+
+        if (!$ear_row) {
+            redirectWith(BASE_URL . '/manager/pending-approvals.php?tab=additions', 'danger', 'New employee request not found or already processed.');
+        }
+
+        $upd = $conn->prepare("UPDATE employee_add_requests SET status='Rejected', reviewed_by=?, reviewed_at=NOW(), manager_notes=? WHERE request_id=? AND status='Pending'");
+        $upd->bind_param('isi', $reviewer, $mgr_notes, $ear_id);
+        $upd->execute();
+        $upd->close();
+
+        $fullName = trim(($ear_row['first_name'] ?? '') . ' ' . ($ear_row['last_name'] ?? ''));
+        if (!empty($ear_row['submitted_by'])) {
+            createNotification(
+                $conn,
+                (int) $ear_row['submitted_by'],
+                'New Employee Request Rejected',
+                "Your new employee request for {$fullName} was rejected." . ($mgr_notes ? ' Reason: ' . $mgr_notes : ''),
+                BASE_URL . '/staff/employees.php'
+            );
+        }
+        logAudit($conn, $reviewer, 'REJECT', 'EmployeeAddRequest', $ear_id, "Rejected new employee request for {$fullName}");
+        redirectWith(BASE_URL . '/manager/pending-approvals.php?tab=additions', 'warning', "New employee request for {$fullName} rejected.");
+    }
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['regularization_action'])) {
     verifyCsrfToken();
     $request_id = (int)($_POST['regularization_request_id'] ?? 0);
@@ -515,6 +576,18 @@ $ecr_pending = $conn->query("
 $ecr_pending_count = $ecr_pending ? (int)$ecr_pending->num_rows : 0;
 $ecr_all_pending = [];
 if ($ecr_pending) { while ($r = $ecr_pending->fetch_assoc()) $ecr_all_pending[] = $r; }
+$ear_pending = $conn->query("
+    SELECT ear.*, b.branch_name, d.department_name, u.full_name AS staff_name
+    FROM employee_add_requests ear
+    LEFT JOIN branches b ON ear.branch_id = b.branch_id
+    LEFT JOIN departments d ON ear.department_id = d.department_id
+    LEFT JOIN users u ON ear.submitted_by = u.user_id
+    WHERE ear.status = 'Pending'
+    ORDER BY ear.created_at DESC
+");
+$ear_pending_count = $ear_pending ? (int) $ear_pending->num_rows : 0;
+$ear_all_pending = [];
+if ($ear_pending) { while ($r = $ear_pending->fetch_assoc()) $ear_all_pending[] = $r; }
 $regularization_result = $conn->query("SELECT rr.*, ev.total_score, ev.performance_level,
         CONCAT(e.first_name, ' ', e.last_name) AS employee_name, e.employee_code,
         e.job_title, e.employment_status, u.full_name AS supervisor_name
@@ -624,6 +697,14 @@ $regularization_pending_count = count($regularization_pending);
         <i class="fas fa-user-edit me-1"></i>Employee Edit Requests
         <?php if ($ecr_pending_count > 0): ?>
             <span class="badge rounded-pill bg-warning text-dark ms-1"><?php echo $ecr_pending_count > 9 ? '9+' : $ecr_pending_count; ?></span>
+        <?php endif; ?>
+    </a>
+    <a href="#" data-pa-tab="additions"
+       class="btn btn-sm fw-semibold rounded-0 border-0 border-bottom pb-2 px-3"
+       style="margin-bottom:-2px;border-bottom-width:2px !important;">
+        <i class="fas fa-user-plus me-1"></i>New Employee Requests
+        <?php if ($ear_pending_count > 0): ?>
+            <span class="badge rounded-pill bg-warning text-dark ms-1"><?php echo $ear_pending_count > 9 ? '9+' : $ear_pending_count; ?></span>
         <?php endif; ?>
     </a>
     <a href="#" data-pa-tab="regularization"
@@ -2215,6 +2296,89 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 
 </div><!-- end changes pane -->
+
+<!-- ── PANE: New Employee Requests (HR Staff) ────────────────────────────── -->
+<div data-pa-pane data-pa-pane-id="additions">
+<div class="chart-card fadeup">
+    <div class="cc-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0"><i class="fas fa-user-plus me-2"></i>Pending New Employee Requests
+            <?php if ($ear_pending_count > 0): ?>
+                <span class="badge rounded-pill bg-warning text-dark ms-2"><?php echo $ear_pending_count; ?></span>
+            <?php endif; ?>
+        </h5>
+        <small class="text-muted">New employees submitted by authorized HR Staff require HR Manager approval before activation.</small>
+    </div>
+    <div class="cc-body">
+        <?php if (empty($ear_all_pending)): ?>
+            <div class="ecr-empty">
+                <i class="fas fa-user-plus"></i>
+                <p class="mb-0 fw-semibold">No pending new employee requests</p>
+                <p class="small mt-1">When authorized HR Staff submits a new employee record, it will appear here for approval.</p>
+            </div>
+        <?php else: ?>
+            <?php foreach ($ear_all_pending as $ear):
+                $earPayload = json_decode((string) ($ear['payload_json'] ?? '{}'), true);
+                $earEmp = is_array($earPayload['employee'] ?? null) ? $earPayload['employee'] : [];
+                $earContacts = is_array($earPayload['contacts'] ?? null) ? $earPayload['contacts'] : [];
+                $earFullName = trim(((string) ($ear['first_name'] ?? '')) . ' ' . ((string) ($earEmp['middle_name'] ?? '')) . ' ' . ((string) ($ear['last_name'] ?? '')));
+            ?>
+            <div class="ecr-card">
+                <div class="ecr-card-header">
+                    <img src="<?php echo getEmployeeAvatar($earEmp['profile_picture'] ?? null); ?>" alt="Avatar" class="ecr-emp-avatar">
+                    <div class="ecr-emp-info">
+                        <div class="emp-name"><?php echo e($earFullName); ?></div>
+                        <div class="emp-meta">
+                            <?php echo e($ear['job_title'] ?: 'Unassigned Position'); ?>
+                            <?php if (!empty($ear['department_name'])): ?> · <?php echo e($ear['department_name']); ?><?php endif; ?>
+                            <?php if (!empty($ear['branch_name'])): ?> · <?php echo e($ear['branch_name']); ?><?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="ecr-submitted-by">
+                        <div><i class="fas fa-user-plus me-1"></i><?php echo e($ear['staff_name'] ?? 'HR Staff'); ?></div>
+                        <div class="text-muted" style="font-size:.7rem;"><?php echo !empty($ear['created_at']) ? formatDate($ear['created_at']) : ''; ?></div>
+                        <div class="mt-1"><span class="badge bg-warning text-dark" style="font-size:.65rem;">New Hire Approval</span></div>
+                    </div>
+                </div>
+                <div class="ecr-card-body">
+                    <div class="row g-2 small mb-2">
+                        <div class="col-md-3"><strong>Company ID:</strong> <?php echo e($ear['employee_code'] ?: 'Auto / None'); ?></div>
+                        <div class="col-md-3"><strong>Hire Date:</strong> <?php echo !empty($earEmp['hire_date']) ? e(formatDate($earEmp['hire_date'])) : 'N/A'; ?></div>
+                        <div class="col-md-3"><strong>Status / Type:</strong> <?php echo e(($earEmp['employment_status'] ?? 'Regular') . ' / ' . ($earEmp['employment_type'] ?? 'Full-time')); ?></div>
+                        <div class="col-md-3"><strong>Contact:</strong> <?php echo e($earContacts['mobile_number'] ?: ($earContacts['personal_email'] ?: 'N/A')); ?></div>
+                    </div>
+                    <?php if (!empty($ear['summary_text'])): ?>
+                        <p class="text-muted small mb-0"><i class="fas fa-info-circle me-1"></i><?php echo e($ear['summary_text']); ?></p>
+                    <?php endif; ?>
+
+                    <div class="ecr-actions">
+                        <form method="POST" action="?tab=additions" class="d-flex gap-2 align-items-center flex-wrap">
+                            <?php echo csrfField(); ?>
+                            <input type="hidden" name="ear_request_id" value="<?php echo (int) $ear['request_id']; ?>">
+                            <input type="hidden" name="ear_action" value="approve">
+                            <input type="text" name="manager_notes" class="form-control form-control-sm" placeholder="Optional approval note..." style="max-width:220px;">
+                            <button type="submit" class="btn btn-sm btn-success px-4"
+                                onclick="return confirm('Approve and add <?php echo e($earFullName); ?> to the live employee directory?')">
+                                <i class="fas fa-check me-1"></i>Approve &amp; Add Employee
+                            </button>
+                        </form>
+                        <form method="POST" action="?tab=additions" class="d-flex gap-2 align-items-center flex-wrap">
+                            <?php echo csrfField(); ?>
+                            <input type="hidden" name="ear_request_id" value="<?php echo (int) $ear['request_id']; ?>">
+                            <input type="hidden" name="ear_action" value="reject">
+                            <input type="text" name="manager_notes" class="form-control form-control-sm" placeholder="Reason for rejection..." style="max-width:220px;">
+                            <button type="submit" class="btn btn-sm btn-outline-danger px-4"
+                                onclick="return confirm('Reject this new employee request?')">
+                                <i class="fas fa-times me-1"></i>Reject
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        <?php endif; ?>
+    </div>
+</div>
+</div><!-- end additions pane -->
 
 <style>
     #regularization-pane { --reg-ink:#16341c; --reg-green:#0b4a24; --reg-gold:#bd9414; }

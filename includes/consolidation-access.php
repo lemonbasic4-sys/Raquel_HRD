@@ -6,17 +6,13 @@ function consolidationPositionGroup(string $title): string
 
 function consolidationGrant($conn, int $userId): ?array
 {
-    try {
-        return annualQuery($conn, "SELECT e.employee_id,e.department_id,j.job_title
-            FROM users u JOIN employees e ON e.employee_id=u.employee_id
-            JOIN annual_consolidation_access a ON a.employee_id=e.employee_id
-                AND a.department_id=e.department_id AND a.job_title_id=e.job_title_id
-            JOIN job_titles j ON j.job_title_id=e.job_title_id
-            WHERE u.user_id=? AND u.role IN ('Employee','HR Staff','HR Supervisor','HR Manager')
-              AND u.is_active=1 AND u.deleted_at IS NULL AND COALESCE(u.account_hold,0)=0
-              AND e.is_active=1 AND e.deleted_at IS NULL",[$userId])[0] ?? null;
-    } catch (mysqli_sql_exception $error) {
-        if ($error->getCode() !== 1146) throw $error;
-        return null;
-    }
+    require_once __DIR__ . '/staff-employee-access.php';
+    ensureStaffEmployeeAccessSchema($conn);
+    return annualQuery($conn, "SELECT e.employee_id,e.department_id,COALESCE(j.job_title,'') AS job_title
+        FROM staff_employee_access a JOIN users u ON u.user_id=a.user_id
+        LEFT JOIN employees e ON e.employee_id=u.employee_id
+        LEFT JOIN job_titles j ON j.job_title_id=e.job_title_id
+        WHERE a.user_id=? AND u.role IN ('HR Staff','HR Supervisor','HR Manager')
+          AND u.is_active=1 AND u.deleted_at IS NULL AND COALESCE(u.account_hold,0)=0
+          AND (u.employee_id IS NULL OR (e.is_active=1 AND e.deleted_at IS NULL))", [$userId])[0] ?? null;
 }

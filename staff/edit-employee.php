@@ -8,6 +8,11 @@ $page_title = 'Submit Edit Request';
 require_once '../includes/session-check.php';
 checkRole(['HR Staff']);
 require_once '../includes/functions.php';
+require_once '../includes/staff-employee-access.php';
+
+if (!staffCanManageEmployees($conn, (int) ($_SESSION['user_id'] ?? 0))) {
+    redirectWith(BASE_URL . '/staff/employees.php', 'danger', 'View-only access: You are not authorized by System Admin to edit employee records.');
+}
 
 ensureEmployeeChangeRequests($conn);
 

@@ -417,6 +417,7 @@ function countManagerPendingApprovals($conn): int
 {
     $queries = [
         "SELECT COUNT(*) AS c FROM employee_change_requests WHERE status = 'Pending'",
+        "SELECT COUNT(*) AS c FROM employee_add_requests WHERE status = 'Pending'",
         "SELECT COUNT(*) AS c FROM evaluations ev JOIN employees e ON e.employee_id = ev.employee_id WHERE ev.status = 'Pending Manager' AND e.is_active = 1",
         "SELECT COUNT(*) AS c
          FROM regularization_requests rr
@@ -9531,5 +9532,57 @@ function formatPHMobileNumber($number): string
 
     // Otherwise return cleaned digits or string
     return $digits;
+}
+
+/**
+ * Ensures evaluation_scores has a head_justification column for immediate-head KRA explanations.
+ */
+function ensureKraJustificationSchema(mysqli $conn): void
+{
+    static $ready = [];
+    $key = spl_object_id($conn);
+    if (isset($ready[$key])) {
+        return;
+    }
+    $col = $conn->query("SHOW COLUMNS FROM evaluation_scores LIKE 'head_justification'");
+    if ($col && $col->num_rows === 0) {
+        $conn->query("ALTER TABLE evaluation_scores ADD COLUMN head_justification TEXT NULL AFTER manager_override_at");
+    }
+    $ready[$key] = true;
+}
+
+/**
+ * Saves immediate-head justifications for KRA items only (up to 1,000 characters each).
+ */
+function saveKraJustifications(mysqli $conn, int $evaluationId, array $justifications): void
+{
+    if ($evaluationId <= 0 || empty($justifications)) {
+        return;
+    }
+    ensureKraJustificationSchema($conn);
+    $stmt = $conn->prepare("
+        UPDATE evaluation_scores es
+        JOIN evaluation_criteria ec ON ec.criterion_id = es.criterion_id
+        SET es.head_justification = ?
+        WHERE es.score_id = ? AND es.evaluation_id = ? AND ec.section = 'KRA'
+    ");
+    if (!$stmt) {
+        return;
+    }
+    foreach ($justifications as $scoreId => $rawText) {
+        $id = (int) $scoreId;
+        if ($id <= 0 || !is_scalar($rawText)) {
+            continue;
+        }
+        $text = trim((string) $rawText);
+        if (mb_strlen($text) > 1000) {
+            $stmt->close();
+            throw new DomainException('KRA justification must not exceed 1,000 characters per item.');
+        }
+        $val = $text === '' ? null : $text;
+        $stmt->bind_param('sii', $val, $id, $evaluationId);
+        $stmt->execute();
+    }
+    $stmt->close();
 }
 ?>
