@@ -380,7 +380,7 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
         <?php endif; ?>
         <?php if ($can_create_templates): ?>
         <?php if (!empty($creator_context['can_create_manager_form'])): ?>
-        <a href="<?= e($template_create_url) ?>?scope=managers" class="btn btn-outline-light btn-sm">Create Shared Manager Form</a>
+        <a href="<?= e($template_create_url) ?>?scope=managers" class="btn btn-outline-light btn-sm">Create Manager Form</a>
         <?php endif; ?>
         <a href="<?php echo $template_create_url; ?>" class="btn btn-primary btn-sm">
             <i class="fas fa-plus me-1"></i>Create Form
