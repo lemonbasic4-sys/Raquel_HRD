@@ -24,13 +24,16 @@ $department_options = $conn->query("
     ORDER BY department_name
 ");
 
-$portalRoster = "e.is_active = 1 AND e.deleted_at IS NULL AND ua.user_id IS NULL";
+$portalRoster = "e.deleted_at IS NULL AND ua.user_id IS NULL";
+$positionRoster = $portalRoster . ($selected_account_status === 'disabled'
+    ? " AND EXISTS (SELECT 1 FROM users p WHERE p.employee_id=e.employee_id AND p.role='Employee' AND p.is_active=0)"
+    : ' AND e.is_active=1');
 $position_options = $conn->query("
     SELECT DISTINCT e.job_title
     FROM employees e
     LEFT JOIN users ua ON ua.employee_id = e.employee_id AND ua.role = 'Admin'
     WHERE e.job_title IS NOT NULL AND e.job_title <> ''
-      AND $portalRoster
+      AND $positionRoster
     ORDER BY e.job_title
 ");
 
@@ -41,7 +44,7 @@ $positions_by_dept_result = $conn->query("
     LEFT JOIN users ua ON ua.employee_id = e.employee_id AND ua.role = 'Admin'
     WHERE e.job_title IS NOT NULL AND e.job_title <> ''
       AND e.department_id IS NOT NULL
-      AND $portalRoster
+      AND $positionRoster
     ORDER BY e.department_id, e.job_title
 ");
 $positions_by_dept = [];
@@ -84,8 +87,8 @@ $portal_account_join = "LEFT JOIN users uportal ON uportal.employee_id = e.emplo
     AND uportal.user_id = (SELECT MIN(u2.user_id) FROM users u2
                            WHERE u2.employee_id = e.employee_id AND u2.role = 'Employee')";
 $account_counts_result = $conn->query("
-    SELECT COUNT(CASE WHEN uportal.is_active = 1 THEN 1 END) AS has_account,
-           COUNT(*) - COUNT(uportal.user_id) AS no_account,
+    SELECT COUNT(CASE WHEN e.is_active = 1 AND uportal.is_active = 1 THEN 1 END) AS has_account,
+           COUNT(CASE WHEN e.is_active = 1 AND uportal.user_id IS NULL THEN 1 END) AS no_account,
            SUM(CASE WHEN uportal.user_id IS NOT NULL AND uportal.is_active = 0 THEN 1 ELSE 0 END) AS disabled
     FROM employees e
     LEFT JOIN users ua ON ua.employee_id = e.employee_id AND ua.role = 'Admin'
@@ -94,6 +97,9 @@ $account_counts_result = $conn->query("
 ");
 $account_counts = $account_counts_result->fetch_assoc();
 
+if ($selected_account_status !== 'disabled') {
+    $base_where_conditions .= ' AND e.is_active = 1';
+}
 if ($selected_account_status === 'has') {
     $base_where_conditions .= ' AND uportal.is_active = 1';
 } elseif ($selected_account_status === 'none') {
