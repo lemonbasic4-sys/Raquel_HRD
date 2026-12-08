@@ -24,12 +24,13 @@ $department_options = $conn->query("
     ORDER BY department_name
 ");
 
+$portalRoster = "e.is_active = 1 AND e.deleted_at IS NULL AND ua.user_id IS NULL";
 $position_options = $conn->query("
     SELECT DISTINCT e.job_title
     FROM employees e
     LEFT JOIN users ua ON ua.employee_id = e.employee_id AND ua.role = 'Admin'
     WHERE e.job_title IS NOT NULL AND e.job_title <> ''
-      AND ua.user_id IS NULL
+      AND $portalRoster
     ORDER BY e.job_title
 ");
 
@@ -40,7 +41,7 @@ $positions_by_dept_result = $conn->query("
     LEFT JOIN users ua ON ua.employee_id = e.employee_id AND ua.role = 'Admin'
     WHERE e.job_title IS NOT NULL AND e.job_title <> ''
       AND e.department_id IS NOT NULL
-      AND ua.user_id IS NULL
+      AND $portalRoster
     ORDER BY e.department_id, e.job_title
 ");
 $positions_by_dept = [];
@@ -50,7 +51,7 @@ while ($row = $positions_by_dept_result->fetch_assoc()) {
 $positions_by_dept_json = json_encode($positions_by_dept, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT);
 
 // Build WHERE conditions
-$base_where_conditions = "ua.user_id IS NULL";
+$base_where_conditions = $portalRoster;
 
 if ($selected_department > 0) {
     $base_where_conditions .= " AND e.department_id = $selected_department";
