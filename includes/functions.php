@@ -2340,7 +2340,7 @@ function renderFlashPopup($type, $message)
     echo '<strong class="flash-message-title">' . e($title) . '</strong>';
     echo '<span class="flash-message-text">' . $message . '</span>';
     echo '</div>';
-    echo '<button type="button" class="flash-message-close" aria-label="Close notification" title="Close">Ã—</button>';
+    echo '<button type="button" class="flash-message-close" aria-label="Close notification" title="Close">&times;</button>';
     echo '</div>';
 
 }
