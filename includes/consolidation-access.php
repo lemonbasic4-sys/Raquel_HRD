@@ -22,9 +22,9 @@ function consolidationMinVisibleRank(string $role): int
 function consolidationScopeDescription(string $role): string
 {
     return match ($role) {
-        'HR Manager' => 'Full HR Department access · HR Manager, HR Supervisors & HR Staff evaluations, KRAs, 360 ratings & justifications',
-        'HR Supervisor' => 'Supervisor & Staff access · HR Supervisors & HR Staff evaluations, KRAs, 360 ratings & justifications (HR Manager excluded)',
-        default => 'HR Staff access · HR Staff peer evaluations only (HR Supervisors & HR Manager excluded)',
+        'HR Manager' => 'Full HR Department access Â· HR Manager, HR Supervisors & HR Staff evaluations, KRAs, 360 ratings & justifications',
+        'HR Supervisor' => 'Supervisor & Staff access Â· HR Supervisors & HR Staff evaluations, KRAs, 360 ratings & justifications (HR Manager excluded)',
+        default => 'HR Staff access Â· HR Staff peer evaluations only (HR Supervisors & HR Manager excluded)',
     };
 }
 
@@ -308,7 +308,12 @@ function consolidationFetchPeerSubmissionsGiven($conn, int $departmentId, int $m
             te.first_name AS target_first_name, te.last_name AS target_last_name, te.employee_code AS target_code,
             COALESCE(tj.job_title, te.job_title, '') AS target_title,
             COALESCE(tj.rank_category_id, te.rank_category_id, 5) AS target_rank,
-            m.self_values_json, m.evaluation_id, ev.template_id
+            m.self_values_json, m.evaluation_id, ev.template_id,
+            (SELECT ka.ratings_json FROM annual_kra_approvals ka
+             JOIN users ku ON ku.user_id=ka.approved_by
+             WHERE ka.member_id=m.member_id AND ku.employee_id=s.rater_employee_id
+             AND ka.approved_at<=s.submitted_at
+             ORDER BY ka.approved_at DESC, ka.approval_id DESC LIMIT 1) AS rater_kra_json
         FROM annual_peer_submissions s
         JOIN annual_evaluation_cycles c ON c.cycle_id = s.cycle_id
         JOIN employees re ON re.employee_id = s.rater_employee_id

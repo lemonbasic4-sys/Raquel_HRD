@@ -124,6 +124,14 @@ $filteredEvaluations = array_values(array_filter($allEvaluations, static functio
     return true;
 }));
 
+$visibleTargets = array_column($allEvaluations, null, 'evaluation_id');
+$ratingsGiven = [];
+foreach (consolidationFetchPeerSubmissionsGiven($conn, $departmentId, $minRank) as $submission) {
+    if (!isset($visibleTargets[$submission['evaluation_id']])) continue;
+    $periodKey = $submission['period_start'] . '_' . $submission['period_end'];
+    $ratingsGiven[$submission['rater_employee_id']][$periodKey][] = $submission;
+}
+
 $visibleEmployeesCount = $selectedEmployee > 0
     ? 1
     : count(array_filter($roster, static fn($p) => $selectedPosition === 'All' || $p['job_title'] === $selectedPosition));
@@ -349,6 +357,8 @@ require __DIR__ . '/header.php';
 
     <?php foreach ($filteredEvaluations as $ev):
         $evalId = (int)$ev['evaluation_id'];
+        $given = $ev['evaluation_type'] === 'Annual'
+            ? ($ratingsGiven[$ev['employee_id']][$ev['period_start'].'_'.$ev['period_end']] ?? []) : [];
     ?>
     <template id="consol-detail-tpl-<?php echo $evalId; ?>" data-title="<?php echo e($ev['first_name'] . ' ' . $ev['last_name'] . ' · ' . $ev['job_title']); ?>" data-subtitle="<?php echo e($ev['template_name'] . ' · ' . $ev['period_start'] . ' to ' . $ev['period_end']); ?>">
         <div class="consolidation-modal-summary">
@@ -377,6 +387,11 @@ require __DIR__ . '/header.php';
             <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#consolModalBeh-<?php echo $evalId; ?>" aria-selected="false">
                 <i class="fas fa-users me-2" aria-hidden="true"></i>Core Behaviors &amp; 360 <span><?php echo count($ev['behavior_criteria']); ?></span>
             </button>
+            <?php if ($ev['evaluation_type'] === 'Annual'): ?>
+            <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#consolModalGiven-<?= $evalId ?>" aria-selected="false">
+                <i class="fas fa-user-check me-2" aria-hidden="true"></i>360 Ratings Given <span><?= count($given) ?></span>
+            </button>
+            <?php endif; ?>
             <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#consolModalRemarks-<?php echo $evalId; ?>" aria-selected="false">
                 <i class="fas fa-comment-alt me-2" aria-hidden="true"></i>Remarks <span><?php echo count($ev['comments_list']); ?></span>
             </button>
@@ -505,6 +520,40 @@ require __DIR__ . '/header.php';
                 <?php endif; ?>
             </div>
 
+            <?php if ($ev['evaluation_type'] === 'Annual'): ?>
+            <div class="tab-pane" id="consolModalGiven-<?= $evalId ?>" role="tabpanel">
+                <?php if (!$given): ?>
+                    <p class="text-muted">No submitted 360 ratings for employees in your scope during this evaluation period.</p>
+                <?php endif; ?>
+                <?php foreach ($given as $submission):
+                    $target = $visibleTargets[$submission['evaluation_id']];
+                    $kraReview = json_decode((string)$submission['rater_kra_json'], true) ?: [];
+                    $raterName = trim($ev['first_name'].' '.$ev['last_name']);
+                ?>
+                    <details class="border rounded p-3 mb-2">
+                        <summary><strong><?= e($target['first_name'].' '.$target['last_name']) ?></strong> &middot; <?= e($target['job_title']) ?></summary>
+                        <p class="small text-muted mt-2"><?= e($target['template_name']) ?> &middot; Submitted <?= e($submission['submitted_at']) ?></p>
+                        <h6>Key Result Areas</h6>
+                        <?php if (!$kraReview): ?><p class="small text-muted">No KRA review by <?= e($raterName) ?> recorded with this submission.</p><?php endif; ?>
+                        <div class="table-responsive"><table class="table annual-score-table">
+                            <thead><tr><th>Criterion</th><th class="text-end">Employee self-rating</th><?php if ($kraReview): ?><th class="text-end">Reviewed by <?= e($raterName) ?></th><?php endif; ?></tr></thead>
+                            <tbody><?php foreach (($kraReview ?: $target['kra_rows']) as $kra): ?>
+                                <tr><td><?= e($kra['criterion_name']) ?></td><td class="text-end"><?= isset($kra['self_rating']) ? number_format((float)$kra['self_rating'],2) : '&mdash;' ?></td>
+                                <?php if ($kraReview): ?><td class="text-end"><?= isset($kra['rating']) ? number_format((float)$kra['rating'],2) : '&mdash;' ?></td><?php endif; ?></tr>
+                            <?php endforeach; ?></tbody>
+                        </table></div>
+                        <h6>Core Behaviors</h6>
+                        <p class="small text-muted">Behavior average <?= $submission['average_score'] === null ? '&mdash;' : number_format($submission['average_score'], 2) ?></p>
+                        <div class="table-responsive"><table class="table annual-score-table mb-0">
+                            <thead><tr><th>Criterion</th><th class="text-end">Rated by <?= e($raterName) ?></th></tr></thead>
+                            <tbody><?php foreach ($submission['scores'] as $i => $score): ?>
+                                <tr><td><?= e($submission['behavior_criteria'][$i]['name'] ?? ('Behavior '.((int)$i+1))) ?></td><td class="text-end"><?= number_format((float)$score, 2) ?></td></tr>
+                            <?php endforeach; ?></tbody>
+                        </table></div>
+                    </details>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
             <div class="tab-pane" id="consolModalRemarks-<?php echo $evalId; ?>" role="tabpanel">
                 <?php if (!$ev['comments_list']): ?>
                     <p class="small text-muted mb-0">No remarks recorded for this evaluation.</p>
