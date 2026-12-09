@@ -125,6 +125,7 @@ $filteredEvaluations = array_values(array_filter($allEvaluations, static functio
 }));
 
 $visibleTargets = array_column($allEvaluations, null, 'evaluation_id');
+$viewerEmployeeId = (int)($grant['employee_id'] ?? 0);
 $ratingsGiven = [];
 foreach (consolidationFetchPeerSubmissionsGiven($conn, $departmentId, $minRank) as $submission) {
     if (!isset($visibleTargets[$submission['evaluation_id']])) continue;
@@ -357,8 +358,11 @@ require __DIR__ . '/header.php';
 
     <?php foreach ($filteredEvaluations as $ev):
         $evalId = (int)$ev['evaluation_id'];
-        $given = $ev['evaluation_type'] === 'Annual'
+        $ownRatings = $viewerEmployeeId === (int)$ev['employee_id'];
+        $showRatingsGiven = $ev['evaluation_type'] === 'Annual';
+        $given = $showRatingsGiven
             ? ($ratingsGiven[$ev['employee_id']][$ev['period_start'].'_'.$ev['period_end']] ?? []) : [];
+        if (!$ownRatings) shuffle($given);
     ?>
     <template id="consol-detail-tpl-<?php echo $evalId; ?>" data-title="<?php echo e($ev['first_name'] . ' ' . $ev['last_name'] . ' · ' . $ev['job_title']); ?>" data-subtitle="<?php echo e($ev['template_name'] . ' · ' . $ev['period_start'] . ' to ' . $ev['period_end']); ?>">
         <div class="consolidation-modal-summary">
@@ -387,9 +391,9 @@ require __DIR__ . '/header.php';
             <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#consolModalBeh-<?php echo $evalId; ?>" aria-selected="false">
                 <i class="fas fa-users me-2" aria-hidden="true"></i>Core Behaviors &amp; 360 <span><?php echo count($ev['behavior_criteria']); ?></span>
             </button>
-            <?php if ($ev['evaluation_type'] === 'Annual'): ?>
+            <?php if ($showRatingsGiven): ?>
             <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#consolModalGiven-<?= $evalId ?>" aria-selected="false">
-                <i class="fas fa-user-check me-2" aria-hidden="true"></i>360 Ratings Given <span><?= count($given) ?></span>
+                <i class="fas fa-user-check me-2" aria-hidden="true"></i><?= $ownRatings ? 'My 360 Ratings Given' : '360 Ratings Given' ?> <span><?= count($given) ?></span>
             </button>
             <?php endif; ?>
             <button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#consolModalRemarks-<?php echo $evalId; ?>" aria-selected="false">
@@ -520,36 +524,85 @@ require __DIR__ . '/header.php';
                 <?php endif; ?>
             </div>
 
-            <?php if ($ev['evaluation_type'] === 'Annual'): ?>
+            <?php if ($showRatingsGiven): ?>
             <div class="tab-pane" id="consolModalGiven-<?= $evalId ?>" role="tabpanel">
                 <?php if (!$given): ?>
                     <p class="text-muted">No submitted 360 ratings for employees in your scope during this evaluation period.</p>
                 <?php endif; ?>
-                <?php foreach ($given as $submission):
+                <?php foreach ($given as $entryIndex => $submission):
                     $target = $visibleTargets[$submission['evaluation_id']];
                     $kraReview = json_decode((string)$submission['rater_kra_json'], true) ?: [];
+                    $weightedReview = 0.0;
+                    $reviewWeight = 0;
+                    foreach ($kraReview as $item) {
+                        $rating = $item['rating'] ?? null;
+                        $weight = $item['weight'] ?? null;
+                        if (!is_numeric($rating) || $rating < 1 || $rating > 4 || !is_numeric($weight) || $weight <= 0) {
+                            break;
+                        }
+                        $reviewWeight += (int)round($weight * 100);
+                        $weightedReview += round($rating * ($weight / 100), 2);
+                    }
+                    $kraScore = $reviewWeight === 10000 ? number_format($weightedReview, 2).' / 4.00' : 'Unavailable';
+                    $behaviorScore = $submission['average_score'] === null ? 'Unavailable' : number_format($submission['average_score'], 2).' / 4.00';
                     $raterName = trim($ev['first_name'].' '.$ev['last_name']);
                 ?>
-                    <details class="border rounded p-3 mb-2">
-                        <summary><strong><?= e($target['first_name'].' '.$target['last_name']) ?></strong> &middot; <?= e($target['job_title']) ?></summary>
-                        <p class="small text-muted mt-2"><?= e($target['template_name']) ?> &middot; Submitted <?= e($submission['submitted_at']) ?></p>
-                        <h6>Key Result Areas</h6>
-                        <?php if (!$kraReview): ?><p class="small text-muted">No KRA review by <?= e($raterName) ?> recorded with this submission.</p><?php endif; ?>
-                        <div class="table-responsive"><table class="table annual-score-table">
-                            <thead><tr><th>Criterion</th><th class="text-end">Employee self-rating</th><?php if ($kraReview): ?><th class="text-end">Reviewed by <?= e($raterName) ?></th><?php endif; ?></tr></thead>
-                            <tbody><?php foreach (($kraReview ?: $target['kra_rows']) as $kra): ?>
-                                <tr><td><?= e($kra['criterion_name']) ?></td><td class="text-end"><?= isset($kra['self_rating']) ? number_format((float)$kra['self_rating'],2) : '&mdash;' ?></td>
-                                <?php if ($kraReview): ?><td class="text-end"><?= isset($kra['rating']) ? number_format((float)$kra['rating'],2) : '&mdash;' ?></td><?php endif; ?></tr>
-                            <?php endforeach; ?></tbody>
-                        </table></div>
-                        <h6>Core Behaviors</h6>
-                        <p class="small text-muted">Behavior average <?= $submission['average_score'] === null ? '&mdash;' : number_format($submission['average_score'], 2) ?></p>
-                        <div class="table-responsive"><table class="table annual-score-table mb-0">
-                            <thead><tr><th>Criterion</th><th class="text-end">Rated by <?= e($raterName) ?></th></tr></thead>
-                            <tbody><?php foreach ($submission['scores'] as $i => $score): ?>
-                                <tr><td><?= e($submission['behavior_criteria'][$i]['name'] ?? ('Behavior '.((int)$i+1))) ?></td><td class="text-end"><?= number_format((float)$score, 2) ?></td></tr>
-                            <?php endforeach; ?></tbody>
-                        </table></div>
+                    <details class="consol-review">
+                        <summary>
+                            <i class="fas <?= $ownRatings ? 'fa-user' : 'fa-user-shield' ?> consol-review-icon" aria-hidden="true"></i>
+                            <span><strong><?= $ownRatings ? e($target['first_name'].' '.$target['last_name']) : 'Anonymous recipient '.($entryIndex + 1) ?></strong>
+                                <small><?php if ($kraReview): ?><?= count($kraReview) ?> KRAs reviewed &middot;<?php endif; ?> <?= count($submission['scores']) ?> behaviors rated</small>
+                                <small><?php if ($kraReview): ?><b>KRA</b> <?= $kraScore ?> &middot;<?php endif; ?> <b>Core behaviors</b> <?= $behaviorScore ?></small>
+                            </span>
+                            <i class="fas fa-chevron-down consol-review-chevron" aria-hidden="true"></i>
+                        </summary>
+                        <div class="consol-review-body">
+                            <?php if ($ownRatings): ?>
+                                <p class="small text-muted"><?= e($target['job_title']) ?> &middot; <?= e($target['template_name']) ?> &middot; Submitted <?= e($submission['submitted_at']) ?></p>
+                            <?php endif; ?>
+                            <?php if ($kraReview): ?>
+                                <?php $tabId = 'given-'.$evalId.'-'.$entryIndex; ?>
+                                <div class="nav nav-tabs mb-3" role="tablist" aria-label="Rating categories">
+                                    <?php foreach (['kra' => 'Key Result Areas', 'behavior' => 'Core Behaviors'] as $key => $label): ?>
+                                        <button class="nav-link <?= $key === 'kra' ? 'active' : '' ?>" id="<?= $tabId.'-'.$key ?>-tab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#<?= $tabId.'-'.$key ?>" aria-controls="<?= $tabId.'-'.$key ?>" aria-selected="<?= $key === 'kra' ? 'true' : 'false' ?>"><?= $label ?></button>
+                                    <?php endforeach; ?>
+                                </div>
+                                <div class="tab-content">
+                                <div class="tab-pane active" id="<?= $tabId ?>-kra" role="tabpanel" aria-labelledby="<?= $tabId ?>-kra-tab" tabindex="0">
+                                <div class="table-responsive"><table class="consol-review-table">
+                                    <thead><tr><th>Criterion / KPI</th><th>Weight</th><?php if ($ownRatings): ?><th>Self-rating</th><?php endif; ?><?php if ($kraReview): ?><th>Reviewed by <?= e($raterName) ?></th><?php endif; ?></tr></thead>
+                                    <tbody><?php foreach ($kraReview as $kra): ?>
+                                        <tr><th scope="row"><?= e($kra['criterion_name']) ?>
+                                            <?php if (!empty($kra['kpi_description'])): ?><small><?= e($kra['kpi_description']) ?></small><?php endif; ?>
+                                        </th><td><?= isset($kra['weight']) ? number_format((float)$kra['weight'], 2).'%' : '&mdash;' ?></td>
+                                        <?php if ($ownRatings): ?><td><?= isset($kra['self_rating']) ? number_format((float)$kra['self_rating'],2) : '&mdash;' ?></td><?php endif; ?>
+                                        <?php if ($kraReview): ?><td><strong class="consol-review-score"><?= isset($kra['rating']) ? number_format((float)$kra['rating'],2) : '&mdash;' ?></strong></td><?php endif; ?></tr>
+                                    <?php endforeach; ?></tbody>
+                                    <?php if ($kraReview): ?>
+                                    <tfoot><tr><th scope="row" colspan="<?= $ownRatings ? 3 : 2 ?>">Weighted KRA total</th><td><?= $kraScore ?></td></tr></tfoot>
+                                    <?php endif; ?>
+                                </table></div>
+                                </div>
+                                <div class="tab-pane" id="<?= $tabId ?>-behavior" role="tabpanel" aria-labelledby="<?= $tabId ?>-behavior-tab" tabindex="0">
+                            <?php else: ?>
+                                <h6>Core Behaviors</h6>
+                            <?php endif; ?>
+                            <div class="table-responsive"><table class="consol-review-table">
+                                <thead><tr><th>Behavior / KPI</th><th>Rated by <?= e($raterName) ?></th></tr></thead>
+                                <tbody><?php foreach ($submission['scores'] as $i => $score):
+                                    $criterion = $submission['behavior_criteria'][$i] ?? [];
+                                ?>
+                                    <tr><th scope="row"><?= e($criterion['name'] ?? 'Criterion name unavailable') ?>
+                                        <?php if (!empty($criterion['kpi'])): ?><small><?= e($criterion['kpi']) ?></small><?php endif; ?>
+                                    </th><td><strong class="consol-review-score"><?= number_format((float)$score, 2) ?></strong></td></tr>
+                                <?php endforeach; ?></tbody>
+                                <tfoot><tr><th scope="row">Behavior average</th><td><?= $behaviorScore ?></td></tr></tfoot>
+                            </table></div>
+                            <?php if ($kraReview): ?>
+                                </div>
+                                </div>
+                            <?php endif; ?>
+                        </div>
                     </details>
                 <?php endforeach; ?>
             </div>

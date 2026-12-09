@@ -121,3 +121,23 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+.consol-review { margin-bottom: .8rem; border: 1px solid var(--glass-border); border-radius: var(--radius-md); overflow: hidden; background: var(--bg-white); }
+.consol-review summary { display: flex; align-items: center; gap: .85rem; padding: .95rem 1.1rem; cursor: pointer; color: var(--primary-blue); background: var(--bg-gray); list-style: none; }
+.consol-review summary::-webkit-details-marker { display: none; }
+.consol-review summary:focus-visible { outline: 3px solid var(--primary-light); outline-offset: -3px; }
+.consol-review[open] summary { background: var(--hero-from); color: white; }
+.consol-review-icon { font-size: 1.2rem; }
+.consol-review[open] .consol-review-icon { color: var(--primary-light); }
+.consol-review summary small, .consol-review-table small { display: block; font-weight: 400; margin-top: .2rem; }
+.consol-review-chevron { margin-left: auto; font-size: .85rem; }
+.consol-review[open] .consol-review-chevron { transform: rotate(180deg); }
+.consol-review-body { padding: clamp(.75rem, 2vw, 1.4rem); }
+.consol-review-body h6 { font-weight: 700; border-left: 3px solid var(--primary-light); padding-left: .6rem; margin: .3rem 0 .75rem; }
+.consol-review-body .table-responsive + h6 { margin-top: 1.5rem; }
+.consol-review-table { width: 100%; font-variant-numeric: tabular-nums; }
+.consol-review-table :is(th,td) { padding: .65rem .75rem; border-bottom: 1px solid var(--glass-border); text-align: right; }
+.consol-review-table th:first-child { text-align: left; width: 65%; overflow-wrap: anywhere; }
+.consol-review-table thead, .consol-review-table tfoot { background: var(--bg-gray); color: var(--primary-blue); font-size: .85rem; }
+.consol-review-table small { color: var(--text-muted); }
+.consol-review-score { display: inline-block; padding: .15rem .55rem; border-radius: .4rem; background: var(--bg-gray); color: var(--primary-blue); }
