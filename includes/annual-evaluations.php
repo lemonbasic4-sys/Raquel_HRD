@@ -59,6 +59,7 @@ function ensureAnnualEvaluationSchema($conn): void
     foreach ([
         'rater_signature_data' => 'LONGTEXT NULL',
         'rater_signed_at' => 'DATETIME NULL',
+        'behavior_justifications_json' => 'LONGTEXT NULL',
     ] as $column => $definition) {
         if (!$conn->query("SHOW COLUMNS FROM annual_peer_submissions LIKE '{$column}'")->num_rows) {
             $conn->query("ALTER TABLE annual_peer_submissions ADD COLUMN {$column} {$definition}");
@@ -130,12 +131,21 @@ function annualUsesPeerWorkflow($conn, int $evaluationId): bool
 function annualActor($conn, int $userId): ?array
 {
     return annualQuery($conn, "SELECT u.user_id, u.role, e.employee_id, e.department_id, e.job_title_id,
+            e.rank_category_id, COALESCE(j.job_title, e.job_title) AS position_title,
             e.employment_status, d.department_name, j.department_id AS position_department_id
         FROM users u JOIN employees e ON e.employee_id=u.employee_id
         LEFT JOIN departments d ON d.department_id=e.department_id
         LEFT JOIN job_titles j ON j.job_title_id=e.job_title_id
         WHERE u.user_id=? AND u.is_active=1 AND u.deleted_at IS NULL AND COALESCE(u.account_hold,0)=0
           AND e.is_active=1 AND e.deleted_at IS NULL", [$userId])[0] ?? null;
+}
+
+function annualIsPresidentActor(?array $actor): bool
+{
+    if (!$actor) return false;
+    if (($actor['role'] ?? '') === 'President and CEO') return true;
+    return in_array((int)($actor['rank_category_id'] ?? 0), [1, 2], true)
+        && (bool)preg_match('/president|chief executive officer|\bceo\b/i', (string)($actor['position_title'] ?? $actor['job_title'] ?? ''));
 }
 
 function annualIsHrDepartment(array $actor): bool
@@ -622,14 +632,36 @@ function annualKraRows($conn, int $evaluationId): array
         WHERE es.evaluation_id=? AND ec.section='KRA' ORDER BY ec.sort_order, ec.criterion_id", [$evaluationId]);
 }
 
-function annualPeers($conn, array $member, bool $named = false): array
+function annualPeers($conn, array $member, bool $named = false, bool $includeRaterId = false): array
 {
     // Names are not fetched at all in the employee's result response.
     $names = $named ? ", CONCAT(e.first_name,' ',e.last_name) AS rater_name" : '';
+    $raterCol = $includeRaterId ? ', s.rater_employee_id' : '';
     $join = ' JOIN employees e ON e.employee_id=s.rater_employee_id JOIN annual_evaluation_cycles c ON c.cycle_id=s.cycle_id';
-    return annualQuery($conn, "SELECT s.submission_id, s.scores_json, s.submitted_at, s.is_late $names
+    return annualQuery($conn, "SELECT s.submission_id{$raterCol}, s.scores_json, s.behavior_justifications_json, s.submitted_at, s.is_late $names
         FROM annual_peer_submissions s $join WHERE s.cycle_id=? AND s.target_employee_id=? AND e.department_id=c.department_id ORDER BY s.submission_id",
         [(int)$member['cycle_id'], (int)$member['employee_id']]);
+}
+
+/**
+ * Return 360 peer behavior notes visible to the current viewer (only the target employee or the rater who entered the note).
+ */
+function annualVisiblePeerNotes(array $peers, int $itemIndex, int $actorEmployeeId, int $targetEmployeeId): array
+{
+    $isTargetEmployee = $actorEmployeeId > 0 && $actorEmployeeId === $targetEmployeeId;
+    $notes = [];
+    foreach ($peers as $peer) {
+        $raterId = (int)($peer['rater_employee_id'] ?? 0);
+        if (!$isTargetEmployee && ($actorEmployeeId <= 0 || $raterId !== $actorEmployeeId)) {
+            continue;
+        }
+        $justifs = json_decode((string)($peer['behavior_justifications_json'] ?? ''), true) ?: [];
+        $note = trim((string)($justifs[$itemIndex] ?? ''));
+        if ($note !== '') {
+            $notes[] = $note;
+        }
+    }
+    return $notes;
 }
 
 function annualCandidate($conn, array $member): array
@@ -856,7 +888,7 @@ function annualNotifyHeads($conn, array $member, string $title, string $message)
     }
 }
 
-function annualSubmitPeers($conn, array $actor, int $evaluationId, array $scores, bool $manageTransaction = true, string $signature = ''): void
+function annualSubmitPeers($conn, array $actor, int $evaluationId, array $scores, bool $manageTransaction = true, string $signature = '', array $behaviorJustifications = []): void
 {
     ensureAuditTrailSchema($conn);
     if ($signature !== '' && (!preg_match('/^data:image\/png;base64,/', $signature) || strlen($signature) > 100000)) {
@@ -898,9 +930,11 @@ function annualSubmitPeers($conn, array $actor, int $evaluationId, array $scores
         // Resolve omitted peer ratings from the employee submission, never from browser defaults.
         $selfScores = annualValidateScores(json_decode($member['self_values_json'] ?? '[]', true) ?: []);
         $scores = annualValidateScores(annualResolveReviewOverrides($selfScores, $scores), count($selfScores));
+        $behaviorJustifications = annualResolveBehaviorJustifications($selfScores, $scores, $behaviorJustifications);
         $late=!empty($member['is_late_participant']) || !empty($rater['is_late_participant']) ? 1 : 0;
-        annualQuery($conn,'INSERT INTO annual_peer_submissions (cycle_id,rater_employee_id,target_employee_id,submitted_by,scores_json,rater_signature_data,rater_signed_at,is_late) VALUES (?,?,?,?,?,?,?,?)',
-            [(int)$member['cycle_id'],(int)$actor['employee_id'],(int)$member['employee_id'],(int)$actor['user_id'],json_encode($scores),$signature !== '' ? $signature : null,$signature !== '' ? date('Y-m-d H:i:s') : null,$late]);
+        $justifJson = $behaviorJustifications ? json_encode($behaviorJustifications) : null;
+        annualQuery($conn,'INSERT INTO annual_peer_submissions (cycle_id,rater_employee_id,target_employee_id,submitted_by,scores_json,behavior_justifications_json,rater_signature_data,rater_signed_at,is_late) VALUES (?,?,?,?,?,?,?,?,?)',
+            [(int)$member['cycle_id'],(int)$actor['employee_id'],(int)$member['employee_id'],(int)$actor['user_id'],json_encode($scores),$justifJson,$signature !== '' ? $signature : null,$signature !== '' ? date('Y-m-d H:i:s') : null,$late]);
         annualQuery($conn,'UPDATE notifications SET needs_action=0 WHERE user_id=? AND link=?',
             [(int)$actor['user_id'],annualUrl($actor,'?view=rate&evaluation_id='.$evaluationId)]);
         $remaining=(int)annualQuery($conn,"SELECT COUNT(*) AS n FROM annual_evaluation_members m
@@ -925,7 +959,7 @@ function annualSubmitPeers($conn, array $actor, int $evaluationId, array $scores
 }
 
 /** Approve KRAs independently of the pending department peer-rating phase. */
-function annualApproveKra($conn, array $actor, int $evaluationId, array $ratings, string $remarks, string $token, bool $manageTransaction = true, bool $requireRemarks = true): void
+function annualApproveKra($conn, array $actor, int $evaluationId, array $ratings, string $remarks, string $token, bool $manageTransaction = true, bool $requireRemarks = true, array $kraJustifications = []): void
 {
     ensureAuditTrailSchema($conn);
     if ($manageTransaction) $conn->begin_transaction();
@@ -939,6 +973,7 @@ function annualApproveKra($conn, array $actor, int $evaluationId, array $ratings
         if ((int)$member['current_version']>0 && !$member['revision_pending']) throw new DomainException('This result is already finalized.');
         if (!$token || !hash_equals(annualReviewToken($conn,$member),$token)) throw new DomainException('Ratings changed while you were reviewing. Reload before approving KRA.');
         $changes=annualApplyKraRatings($conn,$actor,$evaluationId,$ratings);
+        saveKraJustifications($conn,$evaluationId,$kraJustifications);
         if ($requireRemarks && $changes && $remarks==='') throw new DomainException('Explain your KRA adjustments before approving.');
         annualQuery($conn,'INSERT INTO annual_kra_approvals (member_id,approved_by,remarks,ratings_json) VALUES (?,?,?,?)',
             [(int)$member['member_id'],(int)$actor['user_id'],$remarks,json_encode(annualKraRows($conn,$evaluationId))]);
@@ -965,8 +1000,55 @@ function annualResolveReviewOverrides(array $defaults, array $overrides): array
     return $defaults;
 }
 
+/** Keep Core Behavior justifications only for items whose rating differs from the baseline. */
+function annualResolveBehaviorJustifications(array $baselineScores, array $submittedScores, array $rawJustifications): array
+{
+    $resolved = [];
+    foreach ($baselineScores as $index => $baseline) {
+        if (!isset($submittedScores[$index]) || abs((float)$submittedScores[$index] - (float)$baseline) < 0.005) {
+            continue;
+        }
+        $raw = $rawJustifications[$index] ?? '';
+        if (!is_scalar($raw)) continue;
+        $text = trim((string)$raw);
+        if (mb_strlen($text) > 1000) {
+            throw new DomainException('Core Behavior justification must not exceed 1,000 characters per item.');
+        }
+        if ($text !== '') {
+            $resolved[(int)$index] = $text;
+        }
+    }
+    return $resolved;
+}
+
+function annualSaveBehaviorScoreJustifications(mysqli $conn, int $evaluationId, array $resolvedJustifications, bool $clearUnaltered = true): void
+{
+    if ($evaluationId <= 0) return;
+    ensureKraJustificationSchema($conn);
+    $rows = annualQuery($conn, "SELECT es.score_id
+        FROM evaluation_scores es
+        JOIN evaluation_criteria ec ON ec.criterion_id = es.criterion_id
+        WHERE es.evaluation_id = ? AND ec.section = 'Behavior'
+        ORDER BY ec.sort_order, ec.criterion_id", [$evaluationId]);
+    $stmt = $conn->prepare('UPDATE evaluation_scores SET head_justification = ? WHERE score_id = ? AND evaluation_id = ?');
+    if (!$stmt) return;
+    foreach ($rows as $index => $row) {
+        $scoreId = (int)$row['score_id'];
+        if (isset($resolvedJustifications[$index])) {
+            $val = $resolvedJustifications[$index];
+            $stmt->bind_param('sii', $val, $scoreId, $evaluationId);
+            $stmt->execute();
+        } elseif ($clearUnaltered) {
+            $null = null;
+            $stmt->bind_param('sii', $null, $scoreId, $evaluationId);
+            $stmt->execute();
+        }
+    }
+    $stmt->close();
+}
+
 /** Save the head's KRA review and their own peer rating together, or neither. */
-function annualReviewAndRate($conn, array $actor, int $evaluationId, array $ratings, string $token, array $scores, string $signature, ?array $plans = null, string $headComments = '', array $kraJustifications = []): void
+function annualReviewAndRate($conn, array $actor, int $evaluationId, array $ratings, string $token, array $scores, string $signature, ?array $plans = null, string $headComments = '', array $kraJustifications = [], array $behaviorJustifications = []): void
 {
     if ($signature==='') throw new DomainException('Sign in the rater signature box before submitting.');
     $headComments=trim($headComments);
@@ -984,12 +1066,17 @@ function annualReviewAndRate($conn, array $actor, int $evaluationId, array $rati
         $ratings=annualResolveReviewOverrides($kraDefaults,$ratings);
         $departmentHead=(int)$actor['department_id']===(int)$member['department_id'];
         if (!$departmentHead && $scores) throw new DomainException('360 ratings are restricted to the employee department.');
-        if ($departmentHead) $scores=annualResolveReviewOverrides(json_decode($member['self_values_json'],true),$scores);
-        annualApproveKra($conn,$actor,$evaluationId,$ratings,'',$token,false,false);
-        saveKraJustifications($conn,$evaluationId,$kraJustifications);
+        $resolvedBehaviorJustifications = [];
         if ($departmentHead) {
+            $selfBehaviorScores = json_decode($member['self_values_json'], true);
+            $scores = annualResolveReviewOverrides($selfBehaviorScores, $scores);
+            $resolvedBehaviorJustifications = annualResolveBehaviorJustifications($selfBehaviorScores, $scores, $behaviorJustifications);
+        }
+        annualApproveKra($conn,$actor,$evaluationId,$ratings,'',$token,false,false,$kraJustifications);
+        if ($departmentHead) {
+            annualSaveBehaviorScoreJustifications($conn, $evaluationId, $resolvedBehaviorJustifications, true);
             $headAlreadyRated=annualQuery($conn,'SELECT 1 FROM annual_peer_submissions WHERE cycle_id=? AND target_employee_id=? AND rater_employee_id=?',[(int)$member['cycle_id'],(int)$member['employee_id'],(int)$actor['employee_id']]);
-            if (!$headAlreadyRated) annualSubmitPeers($conn,$actor,$evaluationId,$scores,false,$signature);
+            if (!$headAlreadyRated) annualSubmitPeers($conn,$actor,$evaluationId,$scores,false,$signature,$resolvedBehaviorJustifications);
         }
         else {
             $bytes=base64_decode(substr($signature,strpos($signature,',')+1),true);
@@ -1218,7 +1305,7 @@ function annualApplyKraRatings($conn, array $actor, int $evaluationId, array $ra
     return $changes;
 }
 
-function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, string $remarks, string $token, array $coreAdjustments = [], array $kraJustifications = [], bool $manageTransaction = true): void
+function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, string $remarks, string $token, array $coreAdjustments = [], array $kraJustifications = [], bool $manageTransaction = true, array $behaviorJustifications = []): void
 {
     ensureAuditTrailSchema($conn);
     if ($manageTransaction) $conn->begin_transaction();
@@ -1233,7 +1320,14 @@ function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, 
         if (!$token || !hash_equals(annualReviewToken($conn,$member),$token)) throw new DomainException('Ratings changed while you were reviewing. Reload the summary before finalizing.');
         $changes=annualApplyKraRatings($conn,$actor,$evaluationId,$ratings);
         saveKraJustifications($conn,$evaluationId,$kraJustifications);
-        $candidate=annualApplyCoreAdjustments(annualCandidate($conn,$member),$coreAdjustments);
+        $baseCandidate = annualCandidate($conn,$member);
+        $candidate=annualApplyCoreAdjustments($baseCandidate,$coreAdjustments);
+        $resolvedBehaviorJustifications = $coreAdjustments
+            ? annualResolveBehaviorJustifications($baseCandidate['item_averages'], $candidate['item_averages'], $behaviorJustifications)
+            : [];
+        if ($resolvedBehaviorJustifications) {
+            annualSaveBehaviorScoreJustifications($conn, $evaluationId, $resolvedBehaviorJustifications, false);
+        }
         $expected=annualExpectedPeers($conn,(int)$member['cycle_id'],(int)$member['employee_id']);
         if ($candidate['peer_count']<$expected) {
             throw new DomainException('Finalization is unavailable until all expected raters have submitted their 360 ratings.');
@@ -1243,7 +1337,7 @@ function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, 
         }
         if ($expected>0 && $candidate['peer_count']===0) throw new DomainException('At least one submitted peer rating is needed before finalization.');
         $version=(int)(annualQuery($conn,'SELECT COALESCE(MAX(version_number),0)+1 AS next_version FROM annual_evaluation_versions WHERE member_id=?',[(int)$member['member_id']])[0]['next_version'] ?? 1);
-        $snapshot=$candidate+['core_adjustments'=>$coreAdjustments ? array_map(static fn($score)=>round((float)$score,2),$coreAdjustments) : null,'kra_rows'=>annualKraRows($conn,$evaluationId),'self_values'=>json_decode($member['self_values_json'],true),
+        $snapshot=$candidate+['core_adjustments'=>$coreAdjustments ? array_map(static fn($score)=>round((float)$score,2),$coreAdjustments) : null,'behavior_justifications'=>$resolvedBehaviorJustifications ?: null,'kra_rows'=>annualKraRows($conn,$evaluationId),'self_values'=>json_decode($member['self_values_json'],true),
             'peers'=>annualPeers($conn,$member), 'expected_peers'=>$expected,'previous_score'=>$member['official_score']];
         annualQuery($conn,'INSERT INTO annual_evaluation_versions (member_id,version_number,finalized_by,remarks,snapshot_json) VALUES (?,?,?,?,?)',
             [(int)$member['member_id'],$version,(int)$actor['user_id'],$remarks,json_encode($snapshot)]);
@@ -1263,7 +1357,7 @@ function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, 
 /** Streamlined President and CEO approval: retains submitted scores, saves justification & signature, and finalizes if peers are complete. */
 function annualPresidentAgree($conn, array $actor, int $evaluationId, string $justification, string $signature, string $token): bool
 {
-    if (($actor['role'] ?? '') !== 'President and CEO') {
+    if (!annualIsPresidentActor($actor)) {
         throw new DomainException('Only the President and CEO can use this approval action.');
     }
     $justification = trim($justification);
@@ -1348,7 +1442,7 @@ function annualPresidentAgree($conn, array $actor, int $evaluationId, string $ju
 /** Finalize an Annual evaluation for President and CEO without requiring manual rating edits. */
 function annualPresidentFinalize($conn, array $actor, int $evaluationId, string $justification, string $token): void
 {
-    if (($actor['role'] ?? '') !== 'President and CEO') {
+    if (!annualIsPresidentActor($actor)) {
         throw new DomainException('Only the President and CEO can use this approval action.');
     }
     $justification = trim($justification);

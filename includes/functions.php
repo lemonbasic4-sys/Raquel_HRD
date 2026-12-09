@@ -3828,6 +3828,26 @@ function ensureHierarchicalEvaluationSchema($conn)
     }
 }
 
+function isPresidentUserAccount(mysqli $conn, int $userId): bool
+{
+    if ($userId <= 0) return false;
+    $stmt = $conn->prepare("SELECT u.role, e.rank_category_id, COALESCE(jt.job_title, e.job_title) AS position_title
+        FROM users u
+        LEFT JOIN employees e ON e.employee_id = u.employee_id
+        LEFT JOIN job_titles jt ON jt.job_title_id = e.job_title_id
+        WHERE u.user_id = ? AND u.is_active = 1 AND COALESCE(u.account_hold, 0) = 0 AND u.deleted_at IS NULL
+        LIMIT 1");
+    if (!$stmt) return false;
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$row) return false;
+    if (($row['role'] ?? '') === 'President and CEO') return true;
+    return in_array((int)($row['rank_category_id'] ?? 0), [1, 2], true)
+        && (bool)preg_match('/president|chief executive officer|\bceo\b/i', (string)($row['position_title'] ?? ''));
+}
+
 function getEvaluationTemplateCreatorContext($conn, $user_id)
 {
     $stmt = $conn->prepare("SELECT u.role, e.employee_id, e.department_id, e.job_title_id, e.rank_category_id,
@@ -9602,23 +9622,49 @@ function ensureKraJustificationSchema(mysqli $conn): void
 }
 
 /**
- * Saves immediate-head justifications for KRA items only (up to 1,000 characters each).
+ * Saves immediate-head justifications for altered evaluation items in a given section
+ * ('KRA' or 'Behavior', up to 1,000 characters each), and clears justifications on
+ * unaltered items whose rating matches the employee self-rating.
  */
-function saveKraJustifications(mysqli $conn, int $evaluationId, array $justifications): void
+function saveScoreSectionJustifications(mysqli $conn, int $evaluationId, string $section, array $justifications): void
 {
-    if ($evaluationId <= 0 || empty($justifications)) {
+    if ($evaluationId <= 0 || !in_array($section, ['KRA', 'Behavior'], true)) {
         return;
     }
     ensureKraJustificationSchema($conn);
+
+    $clearStmt = $conn->prepare("
+        UPDATE evaluation_scores es
+        JOIN evaluation_criteria ec ON ec.criterion_id = es.criterion_id
+        SET es.head_justification = NULL
+        WHERE es.evaluation_id = ?
+          AND ec.section = ?
+          AND (es.supervisor_override_score IS NULL OR ABS(es.supervisor_override_score - es.score_value) < 0.005)
+    ");
+    if ($clearStmt) {
+        $clearStmt->bind_param('is', $evaluationId, $section);
+        $clearStmt->execute();
+        $clearStmt->close();
+    }
+
+    if (empty($justifications)) {
+        return;
+    }
+
     $stmt = $conn->prepare("
         UPDATE evaluation_scores es
         JOIN evaluation_criteria ec ON ec.criterion_id = es.criterion_id
         SET es.head_justification = ?
-        WHERE es.score_id = ? AND es.evaluation_id = ? AND ec.section = 'KRA'
+        WHERE es.score_id = ?
+          AND es.evaluation_id = ?
+          AND ec.section = ?
+          AND es.supervisor_override_score IS NOT NULL
+          AND ABS(es.supervisor_override_score - es.score_value) >= 0.005
     ");
     if (!$stmt) {
         return;
     }
+    $label = $section === 'Behavior' ? 'Core Behavior' : 'KRA';
     foreach ($justifications as $scoreId => $rawText) {
         $id = (int) $scoreId;
         if ($id <= 0 || !is_scalar($rawText)) {
@@ -9627,12 +9673,22 @@ function saveKraJustifications(mysqli $conn, int $evaluationId, array $justifica
         $text = trim((string) $rawText);
         if (mb_strlen($text) > 1000) {
             $stmt->close();
-            throw new DomainException('KRA justification must not exceed 1,000 characters per item.');
+            throw new DomainException($label . ' justification must not exceed 1,000 characters per item.');
         }
         $val = $text === '' ? null : $text;
-        $stmt->bind_param('sii', $val, $id, $evaluationId);
+        $stmt->bind_param('siis', $val, $id, $evaluationId, $section);
         $stmt->execute();
     }
     $stmt->close();
+}
+
+function saveKraJustifications(mysqli $conn, int $evaluationId, array $justifications): void
+{
+    saveScoreSectionJustifications($conn, $evaluationId, 'KRA', $justifications);
+}
+
+function saveBehaviorJustifications(mysqli $conn, int $evaluationId, array $justifications): void
+{
+    saveScoreSectionJustifications($conn, $evaluationId, 'Behavior', $justifications);
 }
 ?>

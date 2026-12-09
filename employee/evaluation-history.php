@@ -53,11 +53,67 @@ $selected_type = (string) ($_GET['type'] ?? 'All');
 if ($selected_type !== 'All' && !in_array($selected_type, $evaluation_types, true)) {
     $selected_type = 'All';
 }
-$filtered_evaluations = $selected_type === 'All'
-    ? $evaluations
-    : array_values(array_filter($evaluations, static function (array $evaluation) use ($selected_type): bool {
-        return ($evaluation['evaluation_type'] ?? '') === $selected_type;
-    }));
+
+$available_years = [];
+foreach ($evaluations as $evRow) {
+    $yearSource = (string)($evRow['evaluation_period_end'] ?: $evRow['evaluation_period_start'] ?: $evRow['submitted_date'] ?: '');
+    $yr = substr($yearSource, 0, 4);
+    if (preg_match('/^\d{4}$/', $yr)) {
+        $available_years[$yr] = $yr;
+    }
+}
+$available_years = array_values($available_years);
+rsort($available_years, SORT_STRING);
+
+$selected_year = (string) ($_GET['year'] ?? 'All');
+if ($selected_year !== 'All' && !in_array($selected_year, $available_years, true)) {
+    $selected_year = 'All';
+}
+
+$status_options = ['Approved', 'In Progress', 'Returned', 'Rejected', 'Imported'];
+$selected_status = (string) ($_GET['status'] ?? 'All');
+if ($selected_status !== 'All' && !in_array($selected_status, $status_options, true)) {
+    $selected_status = 'All';
+}
+
+$search_query = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 120);
+$has_active_filters = $selected_type !== 'All' || $selected_year !== 'All' || $selected_status !== 'All' || $search_query !== '';
+
+$filtered_evaluations = array_values(array_filter($evaluations, static function (array $evaluation) use ($selected_type, $selected_year, $selected_status, $search_query): bool {
+    if ($selected_type !== 'All' && ($evaluation['evaluation_type'] ?? '') !== $selected_type) {
+        return false;
+    }
+    if ($selected_year !== 'All') {
+        $yearSource = (string)($evaluation['evaluation_period_end'] ?: $evaluation['evaluation_period_start'] ?: $evaluation['submitted_date'] ?: '');
+        if (substr($yearSource, 0, 4) !== $selected_year) {
+            return false;
+        }
+    }
+    if ($selected_status !== 'All') {
+        $evStatus = (string)($evaluation['status'] ?? '');
+        if ($selected_status === 'In Progress') {
+            if (in_array($evStatus, ['Approved', 'Imported', 'Rejected', 'Returned'], true)) {
+                return false;
+            }
+        } elseif ($evStatus !== $selected_status) {
+            return false;
+        }
+    }
+    if ($search_query !== '') {
+        $haystack = mb_strtolower(implode(' ', [
+            (string)($evaluation['template_name'] ?? ''),
+            (string)($evaluation['evaluation_type'] ?? ''),
+            (string)($evaluation['evaluation_period_start'] ?? ''),
+            (string)($evaluation['evaluation_period_end'] ?? ''),
+            (string)($evaluation['status'] ?? ''),
+            (string)($evaluation['legacy_reference'] ?? ''),
+        ]));
+        if (mb_strpos($haystack, mb_strtolower($search_query)) === false) {
+            return false;
+        }
+    }
+    return true;
+}));
 
 require_once '../includes/header.php';
 ?>
@@ -247,21 +303,57 @@ require_once '../includes/header.php';
         </a>
     </div>
 
-    <form method="get" action="evaluation-history.php" class="d-flex flex-wrap align-items-center gap-2 mt-3 mb-3">
-        <label for="evaluation-type-filter" class="fw-semibold mb-0">Evaluation type</label>
-        <select id="evaluation-type-filter" name="type" class="form-select form-select-sm" style="width: auto; min-width: 170px;" onchange="this.form.submit()">
-            <option value="All" <?php echo $selected_type === 'All' ? 'selected' : ''; ?>>All types</option>
-            <?php foreach ($evaluation_types as $type): ?>
-                <option value="<?php echo e($type); ?>" <?php echo $selected_type === $type ? 'selected' : ''; ?>><?php echo e($type); ?></option>
-            <?php endforeach; ?>
-        </select>
+    <form method="get" action="evaluation-history.php" class="bg-white border rounded-3 p-3 mt-3 mb-3 d-flex flex-wrap align-items-end gap-2 shadow-sm">
+        <?php if ($available_years): ?>
+        <div>
+            <label for="evaluation-year-filter" class="form-label small fw-semibold text-muted mb-1">Year</label>
+            <select id="evaluation-year-filter" name="year" class="form-select form-select-sm" style="min-width: 120px;" onchange="this.form.submit()">
+                <option value="All" <?php echo $selected_year === 'All' ? 'selected' : ''; ?>>All years</option>
+                <?php foreach ($available_years as $yr): ?>
+                    <option value="<?php echo e($yr); ?>" <?php echo $selected_year === $yr ? 'selected' : ''; ?>><?php echo e($yr); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <?php endif; ?>
+        <div>
+            <label for="evaluation-type-filter" class="form-label small fw-semibold text-muted mb-1">Evaluation type</label>
+            <select id="evaluation-type-filter" name="type" class="form-select form-select-sm" style="min-width: 145px;" onchange="this.form.submit()">
+                <option value="All" <?php echo $selected_type === 'All' ? 'selected' : ''; ?>>All types</option>
+                <?php foreach ($evaluation_types as $type): ?>
+                    <option value="<?php echo e($type); ?>" <?php echo $selected_type === $type ? 'selected' : ''; ?>><?php echo e($type); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div>
+            <label for="evaluation-status-filter" class="form-label small fw-semibold text-muted mb-1">Status</label>
+            <select id="evaluation-status-filter" name="status" class="form-select form-select-sm" style="min-width: 145px;" onchange="this.form.submit()">
+                <option value="All" <?php echo $selected_status === 'All' ? 'selected' : ''; ?>>All statuses</option>
+                <?php foreach ($status_options as $stOpt): ?>
+                    <option value="<?php echo e($stOpt); ?>" <?php echo $selected_status === $stOpt ? 'selected' : ''; ?>><?php echo e($stOpt); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="flex-grow-1" style="min-width: 190px;">
+            <label for="evaluation-search-filter" class="form-label small fw-semibold text-muted mb-1">Search</label>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search" aria-hidden="true"></i></span>
+                <input id="evaluation-search-filter" type="search" name="q" class="form-control border-start-0 ps-0" value="<?php echo e($search_query); ?>" placeholder="Form name, period, or reference…">
+                <button class="btn btn-success" type="submit">Apply</button>
+            </div>
+        </div>
+        <?php if ($has_active_filters): ?>
+        <div>
+            <a href="evaluation-history.php" class="btn btn-sm btn-outline-secondary">Reset</a>
+        </div>
+        <?php endif; ?>
     </form>
 
     <?php if (!$filtered_evaluations): ?>
         <section class="package-empty">
             <i class="fas fa-history fa-3x text-muted mb-3" style="opacity:0.4;"></i>
             <h2 class="h5 fw-bold">No evaluation history found</h2>
-            <p class="mb-0 text-muted"><?php echo $evaluations ? 'No ' . e($selected_type) . ' evaluations found. Choose another type or All types.' : 'Your submitted evaluations and audit logs will appear here.'; ?></p>
+            <p class="mb-0 text-muted"><?php echo $evaluations ? 'No evaluations match your selected filters. Try choosing All years/types or resetting your search.' : 'Your submitted evaluations and audit logs will appear here.'; ?></p>
+            <?php if ($evaluations && $has_active_filters): ?><a href="evaluation-history.php" class="btn btn-sm btn-outline-success mt-3">Clear filters</a><?php endif; ?>
         </section>
     <?php else: ?>
         <section class="package-card" role="region" aria-label="Evaluation History Audit List">

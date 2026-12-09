@@ -207,6 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         saveKraJustifications($conn, $evaluation_id, (array) ($_POST['kra_justification'] ?? []));
+        saveBehaviorJustifications($conn, $evaluation_id, (array) ($_POST['behavior_justification'] ?? []));
     } catch (DomainException $e) {
         redirectWith($_SERVER['REQUEST_URI'], 'danger', $e->getMessage());
     }
@@ -356,7 +357,7 @@ $beh_criteria = array_values(array_filter($criteria, static fn($c) => $c['sectio
 $kra_count = count($kra_criteria);
 $beh_count = count($beh_criteria);
 $devplan_count = count($existing_dev_plans);
-$is_president_reviewer = (($_SESSION['role'] ?? '') === 'President and CEO') && !$is_peer_read_only;
+$is_president_reviewer = isPresidentUserAccount($conn, $user_id) && !$is_peer_read_only;
 ?>
 <link rel="stylesheet" href="<?php echo BASE_URL; ?>/assets/css/probationary-review-mobile.css?v=<?php echo filemtime(__DIR__.'/../assets/css/probationary-review-mobile.css'); ?>">
 <main class="evaluation-packages container-fluid py-4 probationary-review-page">
@@ -506,6 +507,11 @@ $is_president_reviewer = (($_SESSION['role'] ?? '') === 'President and CEO') && 
 .review-decision-details { border:1px solid #cbdfe5; border-radius:8px; background:#f3f9fb; color:#285260; padding:10px 12px; }
 .review-decision-details summary { cursor:pointer; font-weight:700; }
 .review-decision-details p { padding-top:8px; }
+.package-table .kra-justification-col { width:210px; min-width:190px; max-width:230px; white-space:normal !important; }
+.package-table .kra-justification-input { width:100%; min-height:38px !important; height:38px; max-height:110px; padding:7px 10px !important; font-size:.8rem !important; line-height:1.35 !important; border:1.5px solid #cbd5e1 !important; border-radius:8px !important; background:#fff !important; color:#0f172a !important; resize:none; overflow-y:hidden; box-shadow:none; transition:border-color .15s ease, box-shadow .15s ease; }
+.package-table .kra-justification-input:focus { border-color:#0f5132 !important; box-shadow:0 0 0 3px rgba(15,81,50,.12) !important; outline:none; }
+.package-table .kra-justification-input::placeholder { color:#94a3b8; font-size:.76rem; }
+.package-table .d-none, .package-table [hidden] { display:none !important; }
 </style>
 
     <?php if ($is_peer_read_only): ?><div class="alert alert-info" role="status"><i class="fas fa-lock me-2"></i>This probationary self-rating was accepted by <strong><?php echo e($claimed_reviewer_name); ?></strong>. This form is read only; only that reviewer can change ratings or approve it.</div><?php endif; ?>
@@ -557,22 +563,37 @@ $is_president_reviewer = (($_SESSION['role'] ?? '') === 'President and CEO') && 
                     </span>
                 </div>
 
+                <?php
+                $any_kra_altered = false;
+                foreach ($kra_criteria as $criterion) {
+                    $eff = $criterion['supervisor_override_score'] !== null ? (float)$criterion['supervisor_override_score'] : (float)$criterion['score_value'];
+                    $posted_rating = $_POST['rating'][$criterion['score_id']] ?? null;
+                    $check_val = (!$is_president_reviewer && $posted_rating !== null && is_numeric($posted_rating)) ? (float)$posted_rating : $eff;
+                    $row_altered = abs($check_val - (float)$criterion['score_value']) >= 0.005;
+                    if ($row_altered && (!$is_president_reviewer || !empty($criterion['head_justification']))) {
+                        $any_kra_altered = true;
+                        break;
+                    }
+                }
+                ?>
                 <div class="table-responsive mb-3">
-                    <table class="package-table table align-middle">
+                    <table class="package-table table align-middle"<?php echo !$is_president_reviewer ? ' data-kra-justification-table' : ''; ?>>
                         <thead>
                             <tr>
                                 <th style="width: 34%;">Criterion</th>
                                 <th class="text-end" style="width: 10%;">Weight</th>
                                 <th class="text-end" style="width: 14%;">Employee Self-Rating</th>
                                 <th style="width: 20%;">Evaluator Adjusted Rating</th>
-                                <th style="width: 22%;">Justification</th>
+                                <th class="kra-justification-col<?php echo $any_kra_altered ? '' : ' d-none'; ?>" style="width: 22%;"<?php echo $any_kra_altered ? '' : ' hidden'; ?>>Justification</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($kra_criteria as $criterion): ?>
                                 <?php
                                 $effective = $criterion['supervisor_override_score'] !== null ? (float)$criterion['supervisor_override_score'] : (float)$criterion['score_value'];
-                                $is_modified = ($criterion['supervisor_override_score'] !== null && abs((float)$criterion['supervisor_override_score'] - (float)$criterion['score_value']) > 0.001);
+                                $posted_rating = $_POST['rating'][$criterion['score_id']] ?? null;
+                                $display_rating = (!$is_president_reviewer && $posted_rating !== null && is_numeric($posted_rating)) ? (float)$posted_rating : $effective;
+                                $is_modified = abs($display_rating - (float)$criterion['score_value']) >= 0.005;
                                 ?>
                                 <tr>
                                     <td>
@@ -605,20 +626,26 @@ $is_president_reviewer = (($_SESSION['role'] ?? '') === 'President and CEO') && 
                                                    step="0.01"
                                                    data-section="KRA"
                                                    data-weight="<?php echo (float)$criterion['weight']; ?>"
-                                                   value="<?php echo e(number_format($effective, 2, '.', '')); ?>"
+                                                   data-submitted-rating="<?php echo e(number_format((float)$criterion['score_value'], 2, '.', '')); ?>"
+                                                   value="<?php echo e(number_format($display_rating, 2, '.', '')); ?>"
                                                    aria-label="Rating for <?php echo e($criterion['criterion_name']); ?>"
                                                    style="width: 110px !important; height: 44px !important; font-size: 1.25rem !important; font-weight: 700 !important; color: #0f172a !important; background-color: #ffffff !important; border: 2px solid #0f5132 !important; border-radius: 8px !important; display: inline-block !important; opacity: 1 !important; visibility: visible !important;">
                                             <span class="fw-bold text-secondary" style="font-size: 1rem;">/ 4.00</span>
                                         </div>
                                         <?php endif; ?>
                                     </td>
-                                    <td>
-                                        <textarea class="form-control form-control-sm"
+                                    <td class="kra-justification-col kra-justification-cell<?php echo $any_kra_altered ? '' : ' d-none'; ?>"<?php echo $any_kra_altered ? '' : ' hidden'; ?>>
+                                        <?php if ($is_president_reviewer): ?>
+                                            <?php echo ($is_modified && !empty($criterion['head_justification'])) ? nl2br(e($criterion['head_justification'])) : '<span class="text-muted">—</span>'; ?>
+                                        <?php else: ?>
+                                        <textarea class="form-control form-control-sm kra-justification-input<?php echo $is_modified ? '' : ' d-none'; ?>"
                                                   name="kra_justification[<?php echo (int)$criterion['score_id']; ?>]"
-                                                  rows="2"
+                                                  rows="1"
                                                   maxlength="1000"
                                                   aria-label="Justification for <?php echo e($criterion['criterion_name']); ?>"
-                                                  placeholder="Justification for KRA rating…"><?php echo e($_POST['kra_justification'][$criterion['score_id']] ?? $criterion['head_justification'] ?? ''); ?></textarea>
+                                                  placeholder="Reason for change…"<?php echo $is_modified ? '' : ' hidden disabled'; ?>><?php echo e($_POST['kra_justification'][$criterion['score_id']] ?? ($is_modified ? ($criterion['head_justification'] ?? '') : '')); ?></textarea>
+                                        <span class="text-muted small kra-justification-unchanged<?php echo $is_modified ? ' d-none' : ''; ?>"<?php echo $is_modified ? ' hidden' : ''; ?>>—</span>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -652,20 +679,36 @@ $is_president_reviewer = (($_SESSION['role'] ?? '') === 'President and CEO') && 
                     </span>
                 </div>
 
+                <?php
+                $any_beh_altered = false;
+                foreach ($beh_criteria as $criterion) {
+                    $eff = $criterion['supervisor_override_score'] !== null ? (float)$criterion['supervisor_override_score'] : (float)$criterion['score_value'];
+                    $posted_rating = $_POST['rating'][$criterion['score_id']] ?? null;
+                    $check_val = (!$is_president_reviewer && $posted_rating !== null && is_numeric($posted_rating)) ? (float)$posted_rating : $eff;
+                    $row_altered = abs($check_val - (float)$criterion['score_value']) >= 0.005;
+                    if ($row_altered && (!$is_president_reviewer || !empty($criterion['head_justification']))) {
+                        $any_beh_altered = true;
+                        break;
+                    }
+                }
+                ?>
                 <div class="table-responsive mb-3">
-                    <table class="package-table table align-middle">
+                    <table class="package-table table align-middle"<?php echo !$is_president_reviewer ? ' data-kra-justification-table' : ''; ?>>
                         <thead>
                             <tr>
-                                <th style="width: 48%;">Criterion</th>
-                                <th class="text-end" style="width: 22%;">Employee Self-Rating</th>
-                                <th style="width: 30%;">Evaluator Adjusted Rating</th>
+                                <th style="width: 44%;">Criterion</th>
+                                <th class="text-end" style="width: 16%;">Employee Self-Rating</th>
+                                <th style="width: 20%;">Evaluator Adjusted Rating</th>
+                                <th class="kra-justification-col<?php echo $any_beh_altered ? '' : ' d-none'; ?>"<?php echo $any_beh_altered ? '' : ' hidden'; ?>>Justification</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($beh_criteria as $criterion): ?>
                                 <?php
                                 $effective = $criterion['supervisor_override_score'] !== null ? (float)$criterion['supervisor_override_score'] : (float)$criterion['score_value'];
-                                $is_modified = ($criterion['supervisor_override_score'] !== null && abs((float)$criterion['supervisor_override_score'] - (float)$criterion['score_value']) > 0.001);
+                                $posted_rating = $_POST['rating'][$criterion['score_id']] ?? null;
+                                $display_rating = (!$is_president_reviewer && $posted_rating !== null && is_numeric($posted_rating)) ? (float)$posted_rating : $effective;
+                                $is_modified = abs($display_rating - (float)$criterion['score_value']) >= 0.005;
                                 ?>
                                 <tr>
                                     <td>
@@ -697,11 +740,25 @@ $is_president_reviewer = (($_SESSION['role'] ?? '') === 'President and CEO') && 
                                                    step="0.01"
                                                    data-section="Behavior"
                                                    data-weight="<?php echo (float)$criterion['weight']; ?>"
-                                                   value="<?php echo e(number_format($effective, 2, '.', '')); ?>"
+                                                   data-submitted-rating="<?php echo e(number_format((float)$criterion['score_value'], 2, '.', '')); ?>"
+                                                   value="<?php echo e(number_format($display_rating, 2, '.', '')); ?>"
                                                    aria-label="Rating for <?php echo e($criterion['criterion_name']); ?>"
                                                    style="width: 110px !important; height: 44px !important; font-size: 1.25rem !important; font-weight: 700 !important; color: #0f172a !important; background-color: #ffffff !important; border: 2px solid #0f5132 !important; border-radius: 8px !important; display: inline-block !important; opacity: 1 !important; visibility: visible !important;">
                                             <span class="fw-bold text-secondary" style="font-size: 1rem;">/ 4.00</span>
                                         </div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="kra-justification-col kra-justification-cell<?php echo $any_beh_altered ? '' : ' d-none'; ?>"<?php echo $any_beh_altered ? '' : ' hidden'; ?>>
+                                        <?php if ($is_president_reviewer): ?>
+                                            <?php echo ($is_modified && !empty($criterion['head_justification'])) ? nl2br(e($criterion['head_justification'])) : '<span class="text-muted">—</span>'; ?>
+                                        <?php else: ?>
+                                        <textarea class="form-control form-control-sm kra-justification-input<?php echo $is_modified ? '' : ' d-none'; ?>"
+                                                  name="behavior_justification[<?php echo (int)$criterion['score_id']; ?>]"
+                                                  rows="1"
+                                                  maxlength="1000"
+                                                  aria-label="Justification for <?php echo e($criterion['criterion_name']); ?>"
+                                                  placeholder="Reason for change…"<?php echo $is_modified ? '' : ' hidden disabled'; ?>><?php echo e($_POST['behavior_justification'][$criterion['score_id']] ?? ($is_modified ? ($criterion['head_justification'] ?? '') : '')); ?></textarea>
+                                        <span class="text-muted small kra-justification-unchanged<?php echo $is_modified ? ' d-none' : ''; ?>"<?php echo $is_modified ? ' hidden' : ''; ?>>—</span>
                                         <?php endif; ?>
                                     </td>
                                 </tr>
@@ -1063,6 +1120,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
+<script src="<?php echo BASE_URL; ?>/assets/js/kra-justification-toggle.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/kra-justification-toggle.js'); ?>"></script>
 <?php require_once '../includes/footer.php'; ?>
 
 <script>

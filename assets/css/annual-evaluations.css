@@ -34,8 +34,8 @@
 .annual-page .form-label,.annual-cycle-filter label { font-weight:600; color:#283629; }
 .annual-page .form-control,.annual-page .form-select { border:1px solid #a9b59f; border-radius:10px; padding:11px 13px; min-height:46px; background-color:#fcfdfb; color:#243126; }
 .annual-page .form-control:focus,.annual-page .form-select:focus { border-color:#647e42; box-shadow:0 0 0 3px rgba(189,148,20,.16); }
-.annual-page .annual-cycle-filter { display:grid !important; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:14px !important; min-height:0; height:auto; }
-.annual-page .annual-cycle-filter label { margin:0; }
+.annual-page .annual-cycle-filter { display:flex !important; flex-wrap:wrap; align-items:flex-end; gap:14px !important; min-height:0; height:auto; }
+.annual-page .annual-cycle-filter label { margin:0; } .annual-page .annual-cycle-filter-field { display:flex; flex-direction:column; min-width:0; } .annual-page .annual-cycle-filter-field--year { flex:0 0 180px; } .annual-page .annual-cycle-filter-field--period { flex:1 1 280px; }
 .annual-page .annual-cycle-filter .annual-cycle { min-width:0; max-width:none; width:100%; height:48px; min-height:48px; }
 .annual-page .annual-cycle-filter button { margin:0; height:48px; }
 .annual-page .annual-note-card { background:#fff; border:2px dashed #cbd9e8; border-radius:14px; color:#475569; padding:3rem 2rem; text-align:center; width:100%; box-sizing:border-box; }
@@ -129,7 +129,7 @@
 .annual-review-section small { padding:7px 12px; border:1px solid #dce3d5; background:#f8fafc; border-radius:6px; font-size:.85rem; }
 @media(max-width:767px) { .annual-review-card .tab-content { padding:16px !important; } }
 @media(max-width:767px) { .annual-hero { padding:20px; } .annual-page { padding-left:12px; padding-right:12px; } .annual-page .table { min-width:620px; } .annual-page .content-card { padding:16px !important; } }
-@media(max-width:767px) { .annual-workflow-nav .btn { flex:1 1 100%; text-align:left; } .annual-page .annual-cycle-filter { grid-template-columns:minmax(0,1fr); gap:10px !important; } .annual-cycle-filter button { width:100%; } .annual-page .table-responsive { border-radius:10px; } .annual-page .table th,.annual-page .table td { padding:12px; } }
+@media(max-width:767px) { .annual-workflow-nav .btn { flex:1 1 100%; text-align:left; } .annual-page .annual-cycle-filter { gap:10px !important; } .annual-page .annual-cycle-filter-field { flex:1 1 100%; } .annual-cycle-filter button { width:100%; } .annual-page .table-responsive { border-radius:10px; } .annual-page .table th,.annual-page .table td { padding:12px; } }
 @media(max-width:767px) {
     .annual-page .annual-rating-table { min-width:700px; display:table; }
 }
@@ -189,8 +189,15 @@
 .annual-page .annual-probation-section .annual-score-table thead th{background:#f1f5f9;color:#0f172a;border-bottom:2px solid #cbd5e1;padding:12px;font-size:.8rem;white-space:normal}
 .annual-page .annual-probation-section .annual-score-table tbody td{padding:14px 12px;vertical-align:middle}
 .annual-page .annual-probation-section .annual-score-table tbody td:first-child{width:42%}
-.annual-page .annual-probation-section .annual-score-table tbody td:last-child{width:28%;white-space:nowrap;text-align:left}
-.annual-page .annual-probation-section .annual-rating-table tbody td:first-child{width:48%}
+.annual-page .annual-probation-section .annual-score-table tbody td:nth-child(4){white-space:nowrap;text-align:left}
+.annual-page .annual-probation-section .annual-score-table tbody td:last-child{white-space:nowrap;text-align:left}
+.annual-page .annual-score-table .kra-justification-col{width:210px;min-width:190px;max-width:230px;white-space:normal !important;text-align:left}
+.annual-page .annual-score-table .kra-justification-input{width:100%;min-height:38px !important;height:38px;max-height:110px;padding:7px 10px !important;font-size:.8rem !important;line-height:1.35 !important;border:1.5px solid #cbd5e1 !important;border-radius:8px !important;background:#fff !important;color:#0f172a !important;resize:none;overflow-y:hidden;box-shadow:none;transition:border-color .15s ease,box-shadow .15s ease}
+.annual-page .annual-score-table .kra-justification-input:focus{border-color:#0f5132 !important;box-shadow:0 0 0 3px rgba(15,81,50,.12) !important}
+.annual-page .annual-score-table .kra-justification-input::placeholder{color:#94a3b8;font-size:.76rem}
+.annual-page .annual-score-table .d-none,.annual-page .annual-score-table [hidden],table.mobile-peer-detail-table .d-none,table.mobile-peer-detail-table [hidden]{display:none !important}
+.annual-page .annual-probation-section .annual-rating-table tbody td:first-child{width:42%}
+.annual-page .annual-probation-section .annual-rating-table tbody td:nth-child(3){white-space:nowrap;text-align:left}
 .annual-page .annual-probation-section .annual-score-table tbody strong{font-size:1.05rem;color:#0f172a}
 .annual-page .annual-probation-section .annual-score-table tbody td small{font-size:.8rem;line-height:1.5;color:#64748b;margin-top:4px}
 .annual-page #annualRatingForm .annual-probation-section .annual-number{display:inline-block;width:140px;min-width:140px;height:44px;padding:8px 10px;margin:0;border:2px solid #0f5132;border-radius:8px;background:#fff;color:#0f172a;font-size:1.25rem;font-weight:700;text-align:center;box-shadow:none;vertical-align:middle}
@@ -364,6 +371,8 @@
     table.mobile-peer-detail-table tbody td:first-child::before { display:none; }
     table.mobile-peer-detail-table tbody td:first-child small { display:block; margin-top:4px; font-size:11px; }
     table.mobile-peer-detail-table tbody td:last-child { background:#f3f7ef; font-weight:700; color:#244b15; }
+    table.mobile-peer-detail-table tbody td.kra-justification-cell { display:block!important; background:#fff; font-weight:400; color:#0f172a; text-align:left; }
+    table.mobile-peer-detail-table tbody td.kra-justification-cell::before { display:block; margin-bottom:6px; font-weight:600; }
     table.mobile-peer-detail-table tfoot { display:table; width:100%; }
     table.mobile-peer-detail-table tfoot th, table.mobile-peer-detail-table tfoot td { padding:10px!important; font-size:12px!important; white-space:normal!important; }
 }
@@ -375,28 +384,28 @@
 
 /* Active Rate / Rate & review inputs use the same labeled phone cards. */
 @media(max-width:650px) {
-    .annual-page #annualRatingForm .annual-score-table-wrap:has(.mobile-peer-detail-table) { min-width:0; width:100%; overflow:visible; }
-    .annual-page #annualRatingForm table.mobile-peer-detail-table { display:block!important; min-width:0!important; width:100%!important; table-layout:auto; }
-    .annual-page #annualRatingForm table.mobile-peer-detail-table tbody td { width:100%!important; min-width:0!important; font-size:12px!important; padding:10px 12px!important; }
-    .annual-page #annualRatingForm table.mobile-peer-detail-table tbody td:first-child { width:100%!important; }
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) .annual-score-table-wrap:has(.mobile-peer-detail-table) { min-width:0; width:100%; overflow:visible; }
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) table.mobile-peer-detail-table { display:block!important; min-width:0!important; width:100%!important; table-layout:auto; }
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) table.mobile-peer-detail-table tbody td { width:100%!important; min-width:0!important; font-size:12px!important; padding:10px 12px!important; }
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) table.mobile-peer-detail-table tbody td:first-child { width:100%!important; }
     .annual-page #annualRatingForm table.mobile-peer-detail-table .annual-number { width:105px!important; min-width:0!important; max-width:45%; height:42px; margin:0; font-size:16px!important; flex-shrink:0; }
-    .annual-page #annualRatingForm table.mobile-peer-detail-table td::before { min-width:0; white-space:normal; }
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) table.mobile-peer-detail-table td::before { min-width:0; white-space:normal; }
 }
 
 /* Immediate-head mobile section navigation and editable development plans. */
 @media(max-width:650px) {
-    .annual-page #annualRatingForm .annual-review-tabs {
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) .annual-review-tabs {
         display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
         width:100%; min-width:0; padding:8px; overflow:visible; white-space:normal;
     }
-    .annual-page #annualRatingForm .annual-review-tabs>button {
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) .annual-review-tabs>button {
         display:flex; align-items:center; justify-content:flex-start; gap:5px;
         min-width:0; width:100%; min-height:54px; margin:0; padding:9px 7px;
         font-size:11px; line-height:1.4; text-align:left; white-space:normal;
         word-break:normal; overflow-wrap:normal;
     }
-    .annual-page #annualRatingForm .annual-review-tabs>button>i { flex-shrink:0; margin-right:0!important; }
-    .annual-page #annualRatingForm .annual-review-tabs>button>span { flex-shrink:0; margin-left:auto; font-size:10px; }
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) .annual-review-tabs>button>i { flex-shrink:0; margin-right:0!important; }
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) .annual-review-tabs>button>span { flex-shrink:0; margin-left:auto; font-size:10px; }
     .annual-page #annualRatePlanPanel .table-responsive { overflow:visible; }
     .annual-page #annualRatePlanPanel table.annual-development-table { display:block; width:100%; min-width:0; border:0; }
     .annual-page #annualRatePlanPanel .annual-development-table thead { display:none; }
@@ -425,15 +434,15 @@
 
 /* All rating steps, including immediate-head development and review panels. */
 @media(max-width:650px) {
-    .annual-page #annualRatingForm .annual-rating-step-actions {
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) .annual-rating-step-actions {
         display:flex; flex-direction:column; align-items:stretch; gap:10px; width:100%; min-width:0;
     }
-    .annual-page #annualRatingForm .annual-rating-step-actions>.btn {
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) .annual-rating-step-actions>.btn {
         display:flex; justify-content:center; align-items:center; flex:0 0 auto;
         width:100%; max-width:100%; min-width:0; min-height:44px; height:auto;
         padding:11px 12px; font-size:13px; line-height:1.45;
         white-space:normal!important; overflow:visible; text-overflow:clip;
         word-break:normal; overflow-wrap:break-word; text-align:center;
     }
-    .annual-page #annualRatingForm .annual-rating-step-actions>.btn i { flex-shrink:0; }
+    .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) .annual-rating-step-actions>.btn i { flex-shrink:0; }
 }

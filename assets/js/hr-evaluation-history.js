@@ -4,8 +4,8 @@
     if (!state) return;
     const manager = state.role === 'HR Manager';
     const ids = manager
-        ? {branch:'histBranchFilter', department:'histDeptFilter', template:'histTemplateFilter', evaluation_type:'histEvalTypeFilter', q:'histSearchInput'}
-        : {branch:'supervisorBranchFilter', department:'supervisorDeptFilter', template:'supervisorTemplateFilter', evaluation_type:'supervisorEvalTypeFilter', q:'customSearchEval'};
+        ? {year:'histYearFilter', branch:'histBranchFilter', department:'histDeptFilter', template:'histTemplateFilter', evaluation_type:'histEvalTypeFilter', q:'histSearchInput'}
+        : {year:'supervisorYearFilter', branch:'supervisorBranchFilter', department:'supervisorDeptFilter', template:'supervisorTemplateFilter', evaluation_type:'supervisorEvalTypeFilter', q:'customSearchEval'};
     function navigate(changes, reset = false) {
         const url = new URL(location.href);
         url.search = '';
@@ -37,7 +37,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        const labels = {branch:'All Branches', department:'All Departments', template:'All Forms', evaluation_type:'All Types'};
+        const labels = {year:'All Years', branch:'All Branches', department:'All Departments', template:'All Forms', evaluation_type:'All Types'};
         for (const [key, id] of Object.entries(ids)) {
             const control = document.getElementById(id);
             if (!control) continue;

@@ -12,7 +12,7 @@
         const url = new URL(form.action || location.href);
         url.search = new URLSearchParams(new FormData(form)).toString();
         const scrollX = window.scrollX, scrollY = window.scrollY;
-        const previousValue = new URL(location.href).searchParams.get('cycle_id') || '0';
+        const previousValue = new URL(location.href).searchParams.get(select.name || 'cycle_id') || (select.name === 'year' ? '' : '0');
         let status = region.querySelector('[data-cycle-filter-status]');
         if (!status) {
             status = document.createElement('p');

@@ -500,7 +500,7 @@ require_once '../includes/header.php';
                                 <?php if (!empty($criterion['description'])): ?>
                                     <div class="small text-muted mt-1"><?php echo e($criterion['description']); ?></div>
                                 <?php endif; ?>
-                                <?php if ($show_kra_review && !$is_historical_import && !empty($criterion['head_justification'])): ?>
+                                <?php if ($show_kra_review && !$is_historical_import && $is_adj && !empty($criterion['head_justification'])): ?>
                                     <div class="small mt-2 p-2 rounded bg-light border">
                                         <strong class="text-success"><i class="fas fa-comment-dots me-1"></i>Immediate Head Justification:</strong>
                                         <span><?php echo nl2br(e($criterion['head_justification'])); ?></span>
@@ -576,6 +576,29 @@ require_once '../includes/header.php';
                                 <?php if (!empty($criterion['description'])): ?>
                                     <div class="small text-muted mt-1"><?php echo e($criterion['description']); ?></div>
                                 <?php endif; ?>
+                                <?php if ($show_reviewed_scores && !$is_historical_import && ($annualPeerBreakdown || $is_adj) && !empty($criterion['head_justification'])): ?>
+                                    <div class="small mt-2 p-2 rounded bg-light border">
+                                        <strong class="text-success"><i class="fas fa-comment-dots me-1"></i>Immediate Head Justification:</strong>
+                                        <span><?php echo nl2br(e($criterion['head_justification'])); ?></span>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if ($annualPeerBreakdown && !$is_historical_import):
+                                    $headJustifTrim = trim((string)($criterion['head_justification'] ?? ''));
+                                    $shownHeadDuplicate = false;
+                                    foreach ($annualReceivedPeers as $peerRow):
+                                        $peerJustifs = json_decode((string)($peerRow['behavior_justifications_json'] ?? ''), true) ?: [];
+                                        $peerNote = trim((string)($peerJustifs[$itemIndex] ?? ''));
+                                        if ($peerNote === '') continue;
+                                        if (!$shownHeadDuplicate && $headJustifTrim !== '' && $peerNote === $headJustifTrim) {
+                                            $shownHeadDuplicate = true;
+                                            continue;
+                                        }
+                                ?>
+                                    <div class="small mt-2 p-2 rounded bg-light border">
+                                        <strong class="text-success"><i class="fas fa-comment-dots me-1"></i>360 Rater Justification:</strong>
+                                        <span><?php echo nl2br(e($peerNote)); ?></span>
+                                    </div>
+                                <?php endforeach; endif; ?>
                             </td>
                             <td data-label="<?php echo $is_historical_import ? 'Historical rating' : ($annualPeerBreakdown ? 'Self-rating' : ($show_reviewed_scores ? 'Original Self-Rating' : 'Submitted Rating')); ?>" class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?> tabular-nums fw-semibold" style="font-size:1.05rem;"><?php echo number_format($orig, 2); ?></td>
                             <?php if ($annualPeerBreakdown): ?>

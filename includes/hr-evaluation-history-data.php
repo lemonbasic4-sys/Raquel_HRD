@@ -76,7 +76,7 @@ function hrHistoryPage($conn, string $role, array $input): array
     $filters = ['category'=>$category, 'status'=>$status];
     $filters['employee_id'] = ctype_digit((string)($input['employee_id'] ?? '')) && (int)$input['employee_id'] > 0
         ? (int)$input['employee_id'] : 0;
-    foreach (['branch', 'department', 'template', 'evaluation_type', 'q'] as $key) {
+    foreach (['year', 'branch', 'department', 'template', 'evaluation_type', 'q'] as $key) {
         $filters[$key] = is_string($input[$key] ?? null) ? mb_substr(trim($input[$key]), 0, 200) : ($key === 'q' ? '' : 'All');
     }
     $counts = ['probationary'=>0, 'regular'=>0];
@@ -94,24 +94,31 @@ function hrHistoryPage($conn, string $role, array $input): array
             $statusCounts[$row['status']] = ($statusCounts[$row['status']] ?? 0) + $n;
         }
     }
+    $yearExpr = "CAST(YEAR(COALESCE(ep.period_end, ev.evaluation_period_end, ev.submitted_date, ev.updated_at)) AS CHAR)";
     // Options come from all eligible history in this category, never just page 1.
-    $options = ['branch'=>[], 'department'=>[], 'template'=>[], 'evaluation_type'=>[]];
-    $metadata = hrHistoryRows($conn, "SELECT DISTINCT COALESCE(b.branch_name,'Unassigned') AS branch,
+    $options = ['year'=>[], 'branch'=>[], 'department'=>[], 'template'=>[], 'evaluation_type'=>[]];
+    $metadata = hrHistoryRows($conn, "SELECT DISTINCT {$yearExpr} AS year,
+        COALESCE(b.branch_name,'Unassigned') AS branch,
         COALESCE(d.department_name,'Unassigned') AS department,COALESCE(et.template_name,'Unassigned') AS template,
         {$s['type']} AS evaluation_type" . $s['from'] . " WHERE ({$s['where']}) AND ({$s['category']})=?{$employeeWhere}", [$category, ...$employeeParams]);
     foreach ($metadata as $row) foreach ($options as $key=>$_) {
         if ($row[$key] !== null && $row[$key] !== '') $options[$key][$row[$key]] = $row[$key];
     }
     foreach ($options as $key=>&$values) {
-        natcasesort($values);
-        $values = array_values($values);
+        if ($key === 'year') {
+            $values = array_values($values);
+            rsort($values, SORT_NUMERIC);
+        } else {
+            natcasesort($values);
+            $values = array_values($values);
+        }
         if (!in_array($filters[$key], $values, true)) $filters[$key] = 'All';
     }
     unset($values);
     $where = "({$s['where']}) AND ({$s['category']})=?";
     $params = [$category];
     if ($filters['employee_id']) { $where .= ' AND ev.employee_id=?'; $params[] = $filters['employee_id']; }
-    $columns = ['branch'=>"COALESCE(b.branch_name,'Unassigned')", 'department'=>"COALESCE(d.department_name,'Unassigned')", 'template'=>"COALESCE(et.template_name,'Unassigned')", 'evaluation_type'=>$s['type']];
+    $columns = ['year'=>$yearExpr, 'branch'=>"COALESCE(b.branch_name,'Unassigned')", 'department'=>"COALESCE(d.department_name,'Unassigned')", 'template'=>"COALESCE(et.template_name,'Unassigned')", 'evaluation_type'=>$s['type']];
     foreach ($columns as $key=>$column) if ($filters[$key] !== 'All') {
         $where .= " AND ($column)=?";
         $params[] = $filters[$key];

@@ -496,6 +496,10 @@ require_once '../includes/header.php';
     </div>
     <div class="history-filter-grid">
         <div class="history-filter-field">
+            <label class="text-muted small fw-semibold" for="histYearFilter"><i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>Year:</label>
+            <select class="form-select form-select-sm" id="histYearFilter"><option value="All">All Years</option></select>
+        </div>
+        <div class="history-filter-field">
             <label class="text-muted small fw-semibold" for="histBranchFilter"><i class="fas fa-code-branch me-1" aria-hidden="true"></i>Branch:</label>
             <select class="form-select form-select-sm" id="histBranchFilter"><option value="All">All Branches</option></select>
         </div>
