@@ -22,9 +22,9 @@ function consolidationMinVisibleRank(string $role): int
 function consolidationScopeDescription(string $role): string
 {
     return match ($role) {
-        'HR Manager' => 'Full HR Department access Â· HR Manager, HR Supervisors & HR Staff evaluations, KRAs, 360 ratings & justifications',
-        'HR Supervisor' => 'Supervisor & Staff access Â· HR Supervisors & HR Staff evaluations, KRAs, 360 ratings & justifications (HR Manager excluded)',
-        default => 'HR Staff access Â· HR Staff peer evaluations only (HR Supervisors & HR Manager excluded)',
+        'HR Manager' => 'Full HR Department access · HR Manager, HR Supervisors & HR Staff evaluations, KRAs, 360 ratings & justifications',
+        'HR Supervisor' => 'Supervisor & Staff access · HR Supervisors & HR Staff evaluations, KRAs, 360 ratings & justifications (HR Manager excluded)',
+        default => 'HR Staff access · HR Staff peer evaluations only (HR Supervisors & HR Manager excluded)',
     };
 }
 

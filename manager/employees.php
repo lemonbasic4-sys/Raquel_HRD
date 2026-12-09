@@ -1,11 +1,11 @@
-ï»¿<?php
+<?php
 /**
  * Returns the CSS class for a job title badge based on rank_category_id.
- *  1 = Executives      â†’ gold
- *  2 = Management Team â†’ purple
- *  3 = Manager         â†’ blue
- *  4 = Supervisor      â†’ teal
- *  5 = R&F / Staff     â†’ green
+ *  1 = Executives      → gold
+ *  2 = Management Team → purple
+ *  3 = Manager         → blue
+ *  4 = Supervisor      → teal
+ *  5 = R&F / Staff     → green
  */
 function getJobTitleBadgeClass(int $rankId): string {
     return match ($rankId) {
@@ -219,7 +219,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 ?>
 
 <style>
-    /* â”€â”€ Job Title Rank Badges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    /* ── Job Title Rank Badges ───────────────────────── */
     .job-badge {
         display: inline-block;
         max-width: 100%;
@@ -448,7 +448,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 <div class="page-hero fadeup mb-4">
     <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
         <div>
-            <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">HR Manager Â· Employees</div>
+            <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">HR Manager · Employees</div>
             <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-users me-2" style="color:#BD9414;"></i>All Employees</h4>
             <p class="text-white-50 small mb-0 mt-2">View, search, and manage employee records, employment status, and assigned organizational details.</p>
         </div>
@@ -546,7 +546,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                                     data-department="<?php echo e($jt['department_name'] ?? ''); ?>">
                                 <?php echo e($jt['job_title']); ?>
                                 <?php if (!empty($jt['rank_name'])): ?>
-                                    â€” [<?php echo e($jt['rank_name']); ?>]
+                                    — [<?php echo e($jt['rank_name']); ?>]
                                 <?php endif; ?>
                                 <?php if ($jt['employee_count'] > 0): ?>
                                     (<?php echo $jt['employee_count']; ?>)
@@ -963,7 +963,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                                     data-department="<?php echo e($jt['department_name'] ?? ''); ?>">
                                 <?php echo e($jt['job_title']); ?>
                                 <?php if (!empty($jt['rank_name'])): ?>
-                                    â€” [<?php echo e($jt['rank_name']); ?>]
+                                    — [<?php echo e($jt['rank_name']); ?>]
                                 <?php endif; ?>
                                 <?php if ($jt['employee_count'] > 0): ?>
                                     (<?php echo $jt['employee_count']; ?>)
@@ -1406,7 +1406,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
             }
         });
 
-        // 2. Paginate â€” desktop uses row count, mobile uses card count independently
+        // 2. Paginate — desktop uses row count, mobile uses card count independently
         const activeCount  = isMobile ? visibleCards.length : visibleRows.length;
         const totalPages   = Math.ceil(activeCount / ITEMS_PER_PAGE);
         if (currentPage > totalPages && totalPages > 0) currentPage = totalPages;
@@ -1435,7 +1435,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
         const cardEndIdx   = cardStartIdx + ITEMS_PER_PAGE;
         visibleCards.forEach((card, index) => {
             if (index >= cardStartIdx && index < cardEndIdx) {
-                card.style.display = "flex"; // explicit â€” overrides inline display:none
+                card.style.display = "flex"; // explicit — overrides inline display:none
             } else {
                 card.style.display = "none";
             }
