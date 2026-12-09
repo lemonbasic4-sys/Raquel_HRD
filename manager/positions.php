@@ -160,7 +160,7 @@ $positions = $conn->query("
              jt.job_title
 ");
 $positionOptions = $conn->query("
-    SELECT parent.job_title_id, parent.job_title, parent.department_id,
+    SELECT parent.job_title_id, parent.job_title, parent.department_id, parent.reports_to, parent.is_active,
            d.department_name
     FROM job_titles parent
     LEFT JOIN departments d ON d.department_id = parent.department_id
@@ -298,6 +298,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
         </div>
         <div class="d-flex flex-wrap gap-2">
             <div class="d-flex gap-2">
+                <a class="btn btn-outline-light" href="evaluation-flow.php" target="_blank" rel="noopener"><i class="fas fa-sitemap me-1" aria-hidden="true"></i>Evaluation Flow</a>
                 <button class="btn btn-head" onclick="openAddPositionModal('general')">
                     <i class="fas fa-plus me-1"></i>Add Position
                 </button>
@@ -542,6 +543,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
         </div>
     </div>
 </div>
+
 
 <div class="modal fade pop-animated-modal" id="addPositionModal" tabindex="-1">
     <div class="modal-dialog">
