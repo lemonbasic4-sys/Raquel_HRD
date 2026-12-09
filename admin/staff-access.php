@@ -257,24 +257,13 @@ require_once '../includes/header.php';
                                 </td>
                                 <td class="text-end">
                                     <?php if ($isGranted || $isEligible): ?>
-                                        <form method="post" class="d-inline">
-                                            <?= csrfField() ?>
-                                            <input type="hidden" name="user_id" value="<?= (int) $staff['user_id'] ?>">
-                                            <?php if ($isGranted): ?>
-                                                <button type="submit" name="action" value="revoke" class="btn btn-sm btn-outline-danger"
-                                                    onclick="return confirm('Revoke authorization for this account?')">
-                                                    Revoke access
-                                                </button>
-                                            <?php else: ?>
-                                                <button type="button" class="btn btn-sm btn-outline-success"
-                                                    data-bs-toggle="modal" data-bs-target="#grantStaffAccessModal"
-                                                    data-user-id="<?= (int) $staff['user_id'] ?>"
-                                                    data-staff-name="<?= e($displayName) ?>"
-                                                    data-staff-id="<?= e($idLabel) ?>">
-                                                    Grant access
-                                                </button>
-                                            <?php endif; ?>
-                                        </form>
+                                        <button type="button" class="btn btn-sm btn-outline-<?= $isGranted ? 'danger' : 'success' ?>"
+                                            data-bs-toggle="modal" data-bs-target="#staffAccessModal"
+                                            data-action="<?= $isGranted ? 'revoke' : 'grant' ?>"
+                                            data-user-id="<?= (int) $staff['user_id'] ?>"
+                                            data-staff-name="<?= e($displayName) ?>" data-staff-id="<?= e($idLabel) ?>">
+                                            <?= $isGranted ? 'Revoke' : 'Grant' ?> access
+                                        </button>
                                     <?php else: ?>
                                         <span class="text-muted">&mdash;</span>
                                     <?php endif; ?>
@@ -317,21 +306,13 @@ require_once '../includes/header.php';
                             </div>
                             <div class="ms-auto text-end">
                                 <?php if ($isGranted || $isEligible): ?>
-                                    <form method="post">
-                                        <?= csrfField() ?>
-                                        <input type="hidden" name="user_id" value="<?= (int) $staff['user_id'] ?>">
-                                        <?php if ($isGranted): ?>
-                                            <button type="submit" name="action" value="revoke" class="btn btn-sm btn-outline-danger">Revoke</button>
-                                        <?php else: ?>
-                                            <button type="button" class="btn btn-sm btn-outline-success"
-                                                data-bs-toggle="modal" data-bs-target="#grantStaffAccessModal"
-                                                data-user-id="<?= (int) $staff['user_id'] ?>"
-                                                data-staff-name="<?= e($displayName) ?>"
-                                                data-staff-id="<?= e($idLabel) ?>">
-                                                Grant
-                                            </button>
-                                        <?php endif; ?>
-                                    </form>
+                                    <button type="button" class="btn btn-sm btn-outline-<?= $isGranted ? 'danger' : 'success' ?>"
+                                        data-bs-toggle="modal" data-bs-target="#staffAccessModal"
+                                        data-action="<?= $isGranted ? 'revoke' : 'grant' ?>"
+                                        data-user-id="<?= (int) $staff['user_id'] ?>"
+                                        data-staff-name="<?= e($displayName) ?>" data-staff-id="<?= e($idLabel) ?>">
+                                        <?= $isGranted ? 'Revoke' : 'Grant' ?>
+                                    </button>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -343,34 +324,46 @@ require_once '../includes/header.php';
     </div>
 </div>
 
-<div class="modal fade" id="grantStaffAccessModal" tabindex="-1" aria-labelledby="grantStaffAccessTitle" aria-describedby="grantStaffAccessNote">
+<div class="modal fade" id="staffAccessModal" tabindex="-1" aria-labelledby="grantStaffAccessTitle" aria-describedby="grantStaffAccessNote">
     <div class="modal-dialog modal-dialog-centered">
         <form method="post" class="modal-content">
             <?= csrfField() ?>
             <input type="hidden" name="user_id" id="grantStaffUserId">
             <div class="modal-header">
-                <h5 class="modal-title" id="grantStaffAccessTitle"><i class="fas fa-user-shield me-2 text-success" aria-hidden="true"></i>Grant HR Account Authorization?</h5>
+                <h5 class="modal-title" id="grantStaffAccessTitle">Confirm HR account authorization</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div class="fw-bold" id="grantStaffName"></div>
                 <div class="small text-muted mb-3" id="grantStaffId"></div>
                 <p id="grantStaffAccessNote" class="mb-0">
-                    This account will gain access to Evaluation Consolidation. HR Staff will also be able to submit employee additions and profile changes for HR Manager approval.
+
                 </p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-success" name="action" value="grant">Grant access</button>
+                <button type="submit" class="btn" id="staffAccessConfirm" name="action" disabled>Confirm</button>
             </div>
         </form>
     </div>
 </div>
 
 <script>
-document.getElementById('grantStaffAccessModal')?.addEventListener('show.bs.modal', function (event) {
+document.getElementById('staffAccessModal')?.addEventListener('show.bs.modal', function (event) {
     const trigger = event.relatedTarget;
-    if (!trigger) return;
+    const action = trigger?.dataset.action;
+    const confirmButton = document.getElementById('staffAccessConfirm');
+    confirmButton.disabled = true;
+    if (!['grant', 'revoke'].includes(action) || !trigger.dataset.userId) return;
+    const revoke = action === 'revoke';
+    document.getElementById('grantStaffAccessTitle').textContent = revoke ? 'Revoke HR account authorization?' : 'Grant HR account authorization?';
+    document.getElementById('grantStaffAccessNote').textContent = revoke
+        ? 'This account will lose access to Evaluation Consolidation. For HR Staff, employee profiles will become view-only.'
+        : 'This account will gain access to Evaluation Consolidation. HR Staff will also be able to submit employee additions and profile changes for HR Manager approval.';
+    confirmButton.className = revoke ? 'btn btn-danger' : 'btn btn-success';
+    confirmButton.textContent = revoke ? 'Revoke access' : 'Grant access';
+    confirmButton.value = action;
+    confirmButton.disabled = false;
     document.getElementById('grantStaffUserId').value = trigger.dataset.userId || '';
     document.getElementById('grantStaffName').textContent = trigger.dataset.staffName || '';
     document.getElementById('grantStaffId').textContent = trigger.dataset.staffId || '';

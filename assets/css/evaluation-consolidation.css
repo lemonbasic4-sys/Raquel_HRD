@@ -88,23 +88,23 @@
     gap: 10px;
     margin-bottom: 16px;
 }
-.consolidation-modal-stat {
-    background: #f5f8f2;
-    border: 1px solid #dfe6d8;
+.page-hero.consolidation-modal-stat {
+    margin-bottom: 0;
+    color: var(--bg-white);
     border-radius: 10px;
     padding: 10px 14px;
 }
 .consolidation-modal-stat span {
     display: block;
     font-size: 0.72rem;
-    color: #5a6a58;
+    color: inherit;
     font-weight: 600;
     text-transform: uppercase;
 }
 .consolidation-modal-stat strong {
     display: block;
     font-size: 1.15rem;
-    color: #183d04;
+    color: inherit;
     margin-top: 2px;
 }
 

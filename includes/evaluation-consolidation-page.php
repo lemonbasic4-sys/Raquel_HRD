@@ -352,19 +352,19 @@ require __DIR__ . '/header.php';
     ?>
     <template id="consol-detail-tpl-<?php echo $evalId; ?>" data-title="<?php echo e($ev['first_name'] . ' ' . $ev['last_name'] . ' · ' . $ev['job_title']); ?>" data-subtitle="<?php echo e($ev['template_name'] . ' · ' . $ev['period_start'] . ' to ' . $ev['period_end']); ?>">
         <div class="consolidation-modal-summary">
-            <div class="consolidation-modal-stat">
+            <div class="page-hero fadeup consolidation-modal-stat">
                 <span>KRA Subtotal (80%)</span>
-                <strong><?php echo number_format((float)$ev['effective_kra'], 2); ?> <small class="fw-normal text-muted fs-6">(Self: <?php echo number_format((float)$ev['self_kra_total'], 2); ?>)</small></strong>
+                <strong><?php echo number_format((float)$ev['effective_kra'], 2); ?> <small class="fw-normal fs-6">(Self: <?php echo number_format((float)$ev['self_kra_total'], 2); ?>)</small></strong>
             </div>
-            <div class="consolidation-modal-stat">
+            <div class="page-hero fadeup consolidation-modal-stat">
                 <span>360 Behavior (20%)</span>
-                <strong><?php echo number_format((float)$ev['effective_behavior'], 2); ?> <small class="fw-normal text-muted fs-6">(Self: <?php echo number_format((float)$ev['self_behavior_avg'], 2); ?>)</small></strong>
+                <strong><?php echo number_format((float)$ev['effective_behavior'], 2); ?> <small class="fw-normal fs-6">(Self: <?php echo number_format((float)$ev['self_behavior_avg'], 2); ?>)</small></strong>
             </div>
-            <div class="consolidation-modal-stat">
+            <div class="page-hero fadeup consolidation-modal-stat">
                 <span>Overall Score</span>
-                <strong class="text-success"><?php echo number_format((float)$ev['effective_total'], 2); ?> / 4.00</strong>
+                <strong><?php echo number_format((float)$ev['effective_total'], 2); ?> / 4.00</strong>
             </div>
-            <div class="consolidation-modal-stat">
+            <div class="page-hero fadeup consolidation-modal-stat">
                 <span>Reviewer / Approver</span>
                 <strong style="font-size:.95rem;"><?php echo !empty($ev['reviewer_name']) ? e($ev['reviewer_name']) : e($ev['status']); ?></strong>
             </div>
