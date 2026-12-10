@@ -9835,4 +9835,34 @@ function buildPeerParticipationTooltipHtml(int $receivedCount, int $expectedCoun
     }
     return e($summary) . '<br><strong>Not yet rated:</strong> ' . e(implode(', ', $pendingPositionLabels));
 }
+
+/**
+ * Render the Developmental Plan table section for Annual / Quarterly evaluation views.
+ */
+function renderEvaluationDevPlanSection(array $plans, string $prefix = 'annual'): string
+{
+    $p = $prefix === 'quarterly' ? 'quarterly' : 'annual';
+    $html = '<section class="mb-4"><h3 class="h5 ' . $p . '-review-section"><span><i class="fas fa-seedling me-2" aria-hidden="true"></i>Developmental Plan</span></h3>';
+    if (!$plans) {
+        $html .= '<p class="small text-muted">No developmental plan items added.</p>';
+    } else {
+        $html .= '<div class="table-responsive ' . $p . '-submitted-plan-wrap">'
+            . '<table class="table table-bordered align-middle mb-0 ' . $p . '-submitted-plan-table">'
+            . '<thead class="table-light"><tr><th>Area for Improvement / Development</th><th>Support Needed / Action Plan</th><th>Target Time Frame</th></tr></thead>'
+            . '<tbody>';
+        foreach ($plans as $plan) {
+            $area = trim((string)($plan['improvement_area'] ?? ''));
+            $support = trim((string)($plan['support_needed'] ?? ''));
+            $time = trim((string)($plan['time_frame'] ?? ''));
+            $html .= '<tr>'
+                . '<td data-label="Area for Improvement / Development" class="fw-semibold text-dark">' . e($area !== '' ? $area : '—') . '</td>'
+                . '<td data-label="Support Needed / Action Plan">' . e($support !== '' ? $support : '—') . '</td>'
+                . '<td data-label="Target Time Frame"><span class="badge bg-light text-dark border">' . e($time !== '' ? $time : '—') . '</span></td>'
+                . '</tr>';
+        }
+        $html .= '</tbody></table></div>';
+    }
+    $html .= '</section>';
+    return $html;
+}
 ?>

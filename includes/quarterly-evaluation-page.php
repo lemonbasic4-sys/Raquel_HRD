@@ -496,21 +496,7 @@ require_once __DIR__ . '/header.php';
 
                     </div>
                     <div class="tab-pane" id="headPlanPanel" role="tabpanel" aria-labelledby="headPlanTab" tabindex="0">
-            <section class="mb-4"><h3 class="h5 quarterly-review-section"><span><i class="fas fa-seedling me-2" aria-hidden="true"></i>Developmental Plan</span></h3>
-                <?php if (!$headPlans): ?><p class="small text-muted">No developmental plan items added.</p><?php endif; ?>
-                <?php if ($headPlans): ?>
-                <div class="table-responsive quarterly-submitted-plan-wrap">
-                    <table class="table table-bordered align-middle mb-0 quarterly-submitted-plan-table">
-                        <thead class="table-light"><tr><th>Area for Improvement / Development</th><th>Support Needed / Action Plan</th><th>Target Time Frame</th></tr></thead>
-                        <tbody><?php foreach ($headPlans as $plan): ?><tr>
-                            <td data-label="Area for Improvement / Development" class="fw-semibold text-dark"><?php echo e($plan['improvement_area'] ?: '—'); ?></td>
-                            <td data-label="Support Needed / Action Plan"><?php echo e($plan['support_needed'] ?: '—'); ?></td>
-                            <td data-label="Target Time Frame"><span class="badge bg-light text-dark border"><?php echo e($plan['time_frame'] ?: '—'); ?></span></td>
-                        </tr><?php endforeach; ?></tbody>
-                    </table>
-                </div>
-                <?php endif; ?>
-            </section>
+            <?php echo renderEvaluationDevPlanSection($headPlans, 'quarterly'); ?>
 
                     </div>
                     <div class="tab-pane" id="headRemarksPanel" role="tabpanel" aria-labelledby="headRemarksTab" tabindex="0">
@@ -704,6 +690,7 @@ require_once __DIR__ . '/header.php';
                     <?php if ($member['revision_pending']): ?><small>Pending candidate: <?php echo number_format($candidate['total'],2); ?></small><?php endif; ?></div></div>
             </div>
         </section>
+        <?php $quarterlyDevPlans = quarterlyQuery($conn, 'SELECT improvement_area,support_needed,time_frame FROM evaluation_dev_plans WHERE evaluation_id=? ORDER BY sort_order,plan_id', [$evaluationId]); ?>
         <?php if ($editable): ?>
         <form method="post" class="content-card quarterly-review-card mb-4" id="quarterlyConsolidationForm" data-core="<?php echo $candidate['core']; ?>">
             <?php echo csrfField(); ?><input type="hidden" name="action" value="finalize"><input type="hidden" name="review_token" value="<?php echo quarterlyReviewToken($conn,$member); ?>">
@@ -713,6 +700,7 @@ require_once __DIR__ . '/header.php';
             <div class="quarterly-review-tabs" role="tablist" aria-label="Evaluation sections">
                 <button class="active" id="quarterlyKraTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#quarterlyKraPanel" aria-controls="quarterlyKraPanel" aria-selected="true"><i class="fas fa-chart-pie me-2"></i>Key Result Areas (KRA) <span><?php echo count($kra); ?></span></button>
                 <button id="quarterlyCoreTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#quarterlyCorePanel" aria-controls="quarterlyCorePanel" aria-selected="false"><i class="fas fa-users me-2"></i>Core Behaviors &amp; Values <span>8</span></button>
+                <button id="quarterlyPlanTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#quarterlyPlanPanel" aria-controls="quarterlyPlanPanel" aria-selected="false"><i class="fas fa-seedling me-2" aria-hidden="true"></i>Developmental Plan <span><?php echo count($quarterlyDevPlans); ?></span></button>
                 <button id="quarterlyDecisionTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#quarterlyDecisionPanel" aria-controls="quarterlyDecisionPanel" aria-selected="false"><i class="fas fa-file-signature me-2"></i>Consolidation &amp; Final Score</button>
             </div>
             <div class="tab-content p-4">
@@ -736,11 +724,37 @@ require_once __DIR__ . '/header.php';
                 <?php else: echo number_format($candidate['item_averages'][$i],2); endif; ?></td></tr><?php endforeach; ?>
             </tbody><tfoot><tr><th colspan="<?php echo 2+count($peers); ?>">Core Behaviors &amp; Values total</th><td class="text-end"><strong id="quarterlyReviewedCoreTotal"><?php echo number_format($candidate['core'],2); ?></strong><small>Weight: 20%</small></td></tr></tfoot></table></div>
             </div>
+            <div class="tab-pane" id="quarterlyPlanPanel" role="tabpanel" aria-labelledby="quarterlyPlanTab" tabindex="0">
+            <?php echo renderEvaluationDevPlanSection($quarterlyDevPlans, 'quarterly'); ?>
+            </div>
             <div class="tab-pane" id="quarterlyDecisionPanel" role="tabpanel" aria-labelledby="quarterlyDecisionTab" tabindex="0">
-            <h3 class="h5 quarterly-review-section"><?php echo (int)$member['current_version'] ? 'Approved Quarterly Result · View Only' : 'Quarterly Review Status'; ?></h3>
-            <p><?php echo $view==='results' && !(int)$member['current_version']
-                ? 'The immediate-head KRA review and submitted 360 ratings are locked. Quarterly finalization will be completed after department peer participation is complete.'
-                : 'Approved KRA (80%) + combined Core Values result (20%). Later peer submissions update the overall score automatically. Previous score versions are preserved below.'; ?></p>
+            <?php
+            $isFinalizedVersion = (int)$member['current_version'] > 0;
+            $receivedPeerCount = count($peers);
+            $headReviewedPendingPeers = !empty($member['head_approved_by']);
+            if ($isFinalizedVersion && !$editable) {
+                $decisionHeading = 'Approved Quarterly Result · View Only';
+                $decisionMessage = $receivedPeerCount < $expected
+                    ? 'Approved KRA (80%) + combined Core Values result (20%). Later peer submissions update the overall score automatically. Previous score versions are preserved below.'
+                    : 'This Quarterly evaluation has been finalized and approved (KRA 80% + Core Behaviors & Values 20%).' . ($versions ? ' Score version history is shown below.' : '');
+            } elseif ($editable) {
+                $decisionHeading = $isFinalizedVersion ? 'Revise Final Quarterly Score' : 'Consolidation & Final Approval';
+                $decisionMessage = $isFinalizedVersion
+                    ? 'Late 360 ratings were received. Review the updated Core Values average, adjust scores if needed, and re-finalize.'
+                    : 'Review the combined KRA (80%) and 360 Core Values (20%) summary below, enter your review remarks, and approve to finalize this evaluation.';
+            } else {
+                $decisionHeading = 'Quarterly Review Status · Provisional';
+                if ($receivedPeerCount < $expected) {
+                    $decisionMessage = $headReviewedPendingPeers
+                        ? "The immediate-head KRA review is recorded and {$receivedPeerCount} of {$expected} coworker 360 ratings have been received. This score is provisional and will be finalized once all remaining 360 ratings are submitted and approved."
+                        : "This evaluation is in progress ({$receivedPeerCount} of {$expected} coworker 360 ratings received). The score remains provisional until all expected 360 ratings are submitted and the immediate head finalizes the review.";
+                } else {
+                    $decisionMessage = "All {$expected} expected coworker 360 ratings have been received. This score remains provisional until finalized by the immediate head.";
+                }
+            }
+            ?>
+            <h3 class="h5 quarterly-review-section"><?php echo e($decisionHeading); ?></h3>
+            <p><?php echo e($decisionMessage); ?></p>
             <?php if ($editable): ?>
                 <section class="quarterly-head-review-score mb-4 p-3 rounded" id="quarterlyProposedResult" aria-label="Proposed weighted quarterly score" aria-live="polite">
                     <div class="quarterly-head-review-score-icon" aria-hidden="true"><i class="fas fa-chart-line"></i></div>

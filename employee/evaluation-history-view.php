@@ -455,9 +455,10 @@ require_once '../includes/header.php';
             $hist_dev_plans = $dev_plan_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
             $dev_plan_stmt->close();
             ?>
+            <?php $show_dev_plan_tab = $is_package_completed || ($is_annual_peer_evaluation && !empty($hist_dev_plans)); ?>
             <button class="eval-tab-btn"        role="tab" aria-selected="false" onclick="switchHistoryTab(event,'tab-devplan')" id="htab-devplan">
                 <i class="fas fa-seedling me-1"></i>Developmental Plan
-                <?php if ($is_package_completed && !empty($hist_dev_plans)): ?>
+                <?php if ($show_dev_plan_tab && !empty($hist_dev_plans)): ?>
                     <span class="eval-tab-badge"><?php echo count($hist_dev_plans); ?></span>
                 <?php endif; ?>
             </button>
@@ -628,7 +629,7 @@ require_once '../includes/header.php';
 
         <!-- Tab 3: Developmental Plan -->
         <div class="eval-tab-content" id="tab-devplan" role="tabpanel">
-            <?php if ($is_package_completed): ?>
+            <?php if ($show_dev_plan_tab): ?>
                 <?php if (!empty($hist_dev_plans)): ?>
                     <div class="table-responsive">
                         <table class="table table-bordered align-middle mb-0">

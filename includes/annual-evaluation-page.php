@@ -674,21 +674,7 @@ require_once __DIR__ . '/header.php';
 
                     </div>
                     <div class="tab-pane" id="headPlanPanel" role="tabpanel" aria-labelledby="headPlanTab" tabindex="0">
-            <section class="mb-4"><h3 class="h5 annual-review-section"><span><i class="fas fa-seedling me-2" aria-hidden="true"></i>Developmental Plan</span></h3>
-                <?php if (!$headPlans): ?><p class="small text-muted">No developmental plan items added.</p><?php endif; ?>
-                <?php if ($headPlans): ?>
-                <div class="table-responsive annual-submitted-plan-wrap">
-                    <table class="table table-bordered align-middle mb-0 annual-submitted-plan-table">
-                        <thead class="table-light"><tr><th>Area for Improvement / Development</th><th>Support Needed / Action Plan</th><th>Target Time Frame</th></tr></thead>
-                        <tbody><?php foreach ($headPlans as $plan): ?><tr>
-                            <td data-label="Area for Improvement / Development" class="fw-semibold text-dark"><?php echo e($plan['improvement_area'] ?: '—'); ?></td>
-                            <td data-label="Support Needed / Action Plan"><?php echo e($plan['support_needed'] ?: '—'); ?></td>
-                            <td data-label="Target Time Frame"><span class="badge bg-light text-dark border"><?php echo e($plan['time_frame'] ?: '—'); ?></span></td>
-                        </tr><?php endforeach; ?></tbody>
-                    </table>
-                </div>
-                <?php endif; ?>
-            </section>
+            <?php echo renderEvaluationDevPlanSection($headPlans, 'annual'); ?>
 
                     </div>
                     <div class="tab-pane" id="headRemarksPanel" role="tabpanel" aria-labelledby="headRemarksTab" tabindex="0">
@@ -1064,6 +1050,7 @@ require_once __DIR__ . '/header.php';
             </div>
         </section>
         <?php $isPresidentEditable = $editable && $isPresidentActor; ?>
+        <?php $annualDevPlans = annualQuery($conn, 'SELECT improvement_area,support_needed,time_frame FROM evaluation_dev_plans WHERE evaluation_id=? ORDER BY sort_order,plan_id', [$evaluationId]); ?>
         <?php if ($editable): ?>
         <form method="post" class="content-card annual-review-card mb-4" id="annualConsolidationForm" data-core="<?php echo $candidate['core']; ?>">
             <?php echo csrfField(); ?><input type="hidden" name="action" value="<?php echo $isPresidentEditable ? 'president_finalize' : 'finalize'; ?>"><input type="hidden" name="review_token" value="<?php echo annualReviewToken($conn,$member); ?>">
@@ -1073,6 +1060,7 @@ require_once __DIR__ . '/header.php';
             <div class="annual-review-tabs" role="tablist" aria-label="Evaluation sections">
                 <button class="<?php echo $isPresidentEditable ? '' : 'active'; ?>" id="annualKraTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualKraPanel" aria-controls="annualKraPanel" aria-selected="<?php echo $isPresidentEditable ? 'false' : 'true'; ?>"><i class="fas fa-chart-pie me-2"></i>Key Result Areas (KRA) <span><?php echo count($kra); ?></span></button>
                 <button id="annualCoreTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualCorePanel" aria-controls="annualCorePanel" aria-selected="false"><i class="fas fa-users me-2"></i>Core Behaviors &amp; Values <span><?php echo count($behaviorItems); ?></span></button>
+                <button id="annualPlanTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualPlanPanel" aria-controls="annualPlanPanel" aria-selected="false"><i class="fas fa-seedling me-2" aria-hidden="true"></i>Developmental Plan <span><?php echo count($annualDevPlans); ?></span></button>
                 <button id="annualDecisionTab" class="<?php echo $isPresidentEditable ? 'active ' : ''; ?><?php echo $editable && count($peers) >= $expected ? 'annual-next-step' : ''; ?>" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#annualDecisionPanel" aria-controls="annualDecisionPanel" aria-selected="<?php echo $isPresidentEditable ? 'true' : 'false'; ?>"><i class="fas fa-file-signature me-2"></i><?php echo $isPresidentEditable ? 'Summary &amp; Approval' : 'Consolidation &amp; Final Score'; ?></button>
             </div>
             <div class="tab-content p-4">
@@ -1129,9 +1117,8 @@ require_once __DIR__ . '/header.php';
             <?php foreach ($behaviorItems as $i=>$value):
                 $curBehVal = $reviewEditableCore ? ($_POST['core_adjustments'][$i] ?? number_format($candidate['item_averages'][$i],2,'.','')) : $candidate['item_averages'][$i];
                 $behAltered = is_numeric($curBehVal) && abs((float)$curBehVal - (float)$baseCoreAverages[$i]) >= 0.005;
-                $peerBehNotes = annualVisiblePeerNotes($peers, $i, (int)$actor['employee_id'], (int)$member['employee_id']);
                 $selfItemVal = isset($self[$i]) && is_numeric($self[$i]) ? (float)$self[$i] : null;
-            ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small><?php foreach ($peerBehNotes as $peerNote): ?><div class="small mt-1 text-muted"><i class="fas fa-comment-dots text-success me-1"></i><strong>Rater note:</strong> <?php echo e($peerNote); ?></div><?php endforeach; ?></td><td class="text-end"><?php echo $selfItemVal !== null ? number_format($selfItemVal,2) : '—'; ?></td>
+            ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><?php echo $selfItemVal !== null ? number_format($selfItemVal,2) : '—'; ?></td>
                 <?php foreach ($peers as $p):
                     $pScores=json_decode($p['scores_json'],true) ?: [];
                     $pJustifs=json_decode((string)($p['behavior_justifications_json'] ?? ''), true) ?: [];
@@ -1144,11 +1131,40 @@ require_once __DIR__ . '/header.php';
                 <?php else: echo ($behAltered && !empty($savedCoreJustifications[$i])) ? nl2br(e($savedCoreJustifications[$i])) : '<span class="text-muted">—</span>'; endif; ?></td></tr><?php endforeach; ?>
             </tbody><tfoot><tr><th colspan="<?php echo 2+count($peers); ?>">Core Behaviors &amp; Values total</th><td class="text-end"><strong id="annualReviewedCoreTotal"><?php echo number_format($candidate['core'],2); ?></strong><small>Weight: 20%</small></td><td class="kra-justification-col<?php echo $coreAnyAltered ? '' : ' d-none'; ?>"<?php echo $coreAnyAltered ? '' : ' hidden'; ?>></td></tr></tfoot></table></div>
             </div>
+            <div class="tab-pane" id="annualPlanPanel" role="tabpanel" aria-labelledby="annualPlanTab" tabindex="0">
+            <?php echo renderEvaluationDevPlanSection($annualDevPlans, 'annual'); ?>
+            </div>
             <div class="tab-pane <?php echo $isPresidentEditable ? 'show active' : ''; ?>" id="annualDecisionPanel" role="tabpanel" aria-labelledby="annualDecisionTab" tabindex="0">
-            <h3 class="h5 annual-review-section"><?php echo (int)$member['current_version'] ? 'Approved Annual Result · View Only' : ($isPresidentEditable ? 'President Score Summary &amp; Final Approval' : 'Annual Review Status'); ?></h3>
-            <p><?php echo $view==='results' && !(int)$member['current_version']
-                ? 'The immediate-head KRA review and submitted 360 ratings are locked. Annual finalization will be completed after department peer participation is complete.'
-                : ($isPresidentEditable ? 'Review the consolidated score summary below, enter your justification, and click Agree &amp; Finalize to approve this evaluation.' : 'Approved KRA (80%) + combined Core Values result (20%). Later peer submissions update the overall score automatically. Previous score versions are preserved below.'); ?></p>
+            <?php
+            $isFinalizedVersion = (int)$member['current_version'] > 0;
+            $receivedPeerCount = count($peers);
+            $headReviewedPendingPeers = !empty($member['head_approved_by']);
+            if ($isFinalizedVersion && !$editable) {
+                $decisionHeading = 'Approved Annual Result · View Only';
+                $decisionMessage = $receivedPeerCount < $expected
+                    ? 'Approved KRA (80%) + combined Core Values result (20%). Later peer submissions update the overall score automatically. Previous score versions are preserved below.'
+                    : 'This Annual evaluation has been finalized and approved (KRA 80% + Core Behaviors & Values 20%).' . ($versions ? ' Score version history is shown below.' : '');
+            } elseif ($editable && $isPresidentEditable) {
+                $decisionHeading = 'President Score Summary & Final Approval';
+                $decisionMessage = 'Review the consolidated score summary below, enter your justification, and click Agree & Finalize to approve this evaluation.';
+            } elseif ($editable) {
+                $decisionHeading = $isFinalizedVersion ? 'Revise Final Annual Score' : 'Consolidation & Final Approval';
+                $decisionMessage = $isFinalizedVersion
+                    ? 'Late 360 ratings were received. Review the updated Core Values average, adjust scores if needed, and re-finalize.'
+                    : 'Review the combined KRA (80%) and 360 Core Values (20%) summary below, enter your review remarks, and approve to finalize this evaluation.';
+            } else {
+                $decisionHeading = 'Annual Review Status · Provisional';
+                if ($receivedPeerCount < $expected) {
+                    $decisionMessage = $headReviewedPendingPeers
+                        ? "The immediate-head KRA review is recorded and {$receivedPeerCount} of {$expected} coworker 360 ratings have been received. This score is provisional and will be finalized once all remaining 360 ratings are submitted and approved."
+                        : "This evaluation is in progress ({$receivedPeerCount} of {$expected} coworker 360 ratings received). The score remains provisional until all expected 360 ratings are submitted and the immediate head finalizes the review.";
+                } else {
+                    $decisionMessage = "All {$expected} expected coworker 360 ratings have been received. This score remains provisional until finalized by the immediate head.";
+                }
+            }
+            ?>
+            <h3 class="h5 annual-review-section"><?php echo e($decisionHeading); ?></h3>
+            <p><?php echo e($decisionMessage); ?></p>
             <?php if ($editable): ?>
                 <section class="annual-head-review-score mb-4 p-3 rounded" id="annualProposedResult" aria-label="Proposed weighted annual score" aria-live="polite">
                     <div class="annual-head-review-score-icon" aria-hidden="true"><i class="fas fa-chart-line"></i></div>
