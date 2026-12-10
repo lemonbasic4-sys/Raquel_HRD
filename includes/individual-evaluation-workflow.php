@@ -1,4 +1,38 @@
 <?php
+// The initial Finance exception belongs to one employee, including on a fresh installation.
+function ensureAnnualVpSettings($conn): void
+{
+    static $ready = false;
+    if ($ready) return;
+    $conn->query("CREATE TABLE IF NOT EXISTS annual_vp_participation (
+        employee_id INT NOT NULL, effective_year SMALLINT NOT NULL, participates TINYINT NOT NULL,
+        initial_finance TINYINT NULL UNIQUE, changed_by INT NULL,
+        PRIMARY KEY(employee_id,effective_year), FOREIGN KEY(employee_id) REFERENCES employees(employee_id)
+    ) ENGINE=InnoDB");
+    $conn->query("INSERT INTO annual_vp_participation(employee_id,effective_year,participates,initial_finance)
+        SELECT e.employee_id,YEAR(CURDATE()),1,1 FROM employees e JOIN job_titles j USING(job_title_id)
+        WHERE j.job_title='VP for Finance' AND e.is_active=1 AND e.deleted_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM annual_vp_participation WHERE initial_finance=1)
+        ORDER BY e.employee_id LIMIT 1 ON DUPLICATE KEY UPDATE initial_finance=initial_finance");
+    $ready = true;
+}
+
+// Arguments are internal SQL identifiers or expressions, never request parameters.
+function annualParticipantSql(string $employee, string $year): string
+{
+    return "(COALESCE((SELECT jt.job_title FROM job_titles jt WHERE jt.job_title_id=$employee.job_title_id),$employee.job_title,'')
+        NOT REGEXP '^(VP |Vice President )' OR COALESCE((SELECT vp.participates FROM annual_vp_participation vp
+        WHERE vp.employee_id=$employee.employee_id AND vp.effective_year<=$year ORDER BY vp.effective_year DESC LIMIT 1),0)=1)";
+}
+
+function annualReviewOnlyVp($conn,array $actor,string $periodEnd): bool
+{
+    if (!preg_match('/^(VP |Vice President )/i',$actor['position_title'] ?? '')) return false;
+    $setting = annualQuery($conn,'SELECT participates FROM annual_vp_participation WHERE employee_id=? AND effective_year<=?
+        ORDER BY effective_year DESC LIMIT 1',[(int)$actor['employee_id'],(int)substr($periodEnd,0,4)]);
+    return empty($setting[0]['participates']);
+}
+
 /** Submission-led evaluations coexist with legacy department cycles. */
 function ensureIndividualEvaluationSchema($conn, string $kind): void
 {
@@ -6,6 +40,7 @@ function ensureIndividualEvaluationSchema($conn, string $kind): void
     $key=spl_object_id($conn).$kind;
     if(isset($ready[$key])) return;
     if(!in_array($kind,['annual','quarterly'],true)) throw new InvalidArgumentException('Invalid workflow');
+    if ($kind === 'annual') ensureAnnualVpSettings($conn);
     foreach(['shared_manager_form'=>'TINYINT NOT NULL DEFAULT 0','individual_workflow'=>'TINYINT NOT NULL DEFAULT 0','assessment_from'=>'DATE NULL','assessment_to'=>'DATE NULL'] as $column=>$definition) {
         if(!$conn->query("SHOW COLUMNS FROM evaluation_templates LIKE '$column'")->num_rows) $conn->query("ALTER TABLE evaluation_templates ADD COLUMN $column $definition");
     }
@@ -122,7 +157,8 @@ function individualRegisterSubmission($conn,string $kind,array $ev,string $value
     annualQuery($conn,"INSERT INTO {$kind}_evaluation_cycles(department_id,period_start,period_end,started_at,individual_evaluation_id) VALUES(?,?,?,NOW(),?)",[(int)$ev['department_id'],$ev['evaluation_period_start'],$ev['evaluation_period_end'],(int)$ev['evaluation_id']]);
     $cycleId=(int)$conn->insert_id;
     annualQuery($conn,"INSERT INTO {$kind}_evaluation_members(cycle_id,employee_id,evaluation_id,position_id,reviewer_position_id,position_name,self_values_json) VALUES(?,?,?,?,?,?,?)",[$cycleId,(int)$ev['employee_id'],(int)$ev['evaluation_id'],(int)$ev['job_title_id'],$reviewer,$ev['job_title'],$values]);
-    annualQuery($conn,"INSERT INTO {$kind}_required_raters(cycle_id,target_employee_id,rater_employee_id) SELECT ?,?,e.employee_id FROM employees e WHERE e.department_id=? AND e.employee_id<>? AND e.is_active=1 AND e.deleted_at IS NULL AND e.employment_status='Regular'",[$cycleId,(int)$ev['employee_id'],(int)$ev['department_id'],(int)$ev['employee_id']]);
+    $participantSql = annualParticipantSql('e','?');
+    annualQuery($conn,"INSERT INTO {$kind}_required_raters(cycle_id,target_employee_id,rater_employee_id) SELECT ?,?,e.employee_id FROM employees e WHERE e.department_id=? AND e.employee_id<>? AND e.is_active=1 AND e.deleted_at IS NULL AND e.employment_status='Regular' AND $participantSql",[$cycleId,(int)$ev['employee_id'],(int)$ev['department_id'],(int)$ev['employee_id'],(int)substr($ev['evaluation_period_end'],0,4)]);
     $member=($kind.'Member')($conn,(int)$ev['evaluation_id']);
     foreach(annualQuery($conn,"SELECT u.user_id FROM {$kind}_required_raters rr JOIN users u ON u.employee_id=rr.rater_employee_id WHERE rr.cycle_id=? AND u.is_active=1 AND u.deleted_at IS NULL AND COALESCE(u.account_hold,0)=0 AND u.role IN ('Employee','HR Manager','HR Supervisor','HR Staff')",[$cycleId]) as $user) {
         $actor=($kind.'Actor')($conn,(int)$user['user_id']);
@@ -146,7 +182,8 @@ function individualApprovalReady($conn,string $kind,array $member,int $headEmplo
 
 function individualNotifyTemplateAvailability($conn,int $templateId=0,int $employeeId=0): int
 {
-    $rows=annualQuery($conn,"SELECT DISTINCT e.*,t.template_id,t.template_name,t.evaluation_type,t.assessment_from,t.assessment_to,u.user_id FROM evaluation_templates t JOIN evaluation_template_positions tp ON tp.template_id=t.template_id JOIN employees e ON e.job_title_id=tp.job_title_id AND e.department_id=t.target_department_id JOIN users u ON u.employee_id=e.employee_id AND u.role='Employee' WHERE t.individual_workflow=1 AND t.evaluation_type='Annual' AND t.status='Active' AND t.deleted_at IS NULL AND e.is_active=1 AND e.deleted_at IS NULL AND e.employment_status='Regular' AND u.is_active=1 AND u.deleted_at IS NULL AND COALESCE(u.account_hold,0)=0 AND (?=0 OR t.template_id=?) AND (?=0 OR e.employee_id=?) AND NOT EXISTS(SELECT 1 FROM evaluations ev WHERE ev.template_id=t.template_id AND ev.employee_id=e.employee_id AND ev.deleted_at IS NULL AND ev.status NOT IN ('Draft','Pending Self-Rating','Returned','Rejected'))",[$templateId,$templateId,$employeeId,$employeeId]);
+    $participation = annualParticipantSql('e','YEAR(t.assessment_to)');
+    $rows=annualQuery($conn,"SELECT DISTINCT e.*,t.template_id,t.template_name,t.evaluation_type,t.assessment_from,t.assessment_to,u.user_id FROM evaluation_templates t JOIN evaluation_template_positions tp ON tp.template_id=t.template_id JOIN employees e ON e.job_title_id=tp.job_title_id AND e.department_id=t.target_department_id JOIN users u ON u.employee_id=e.employee_id AND u.role='Employee' WHERE $participation AND t.individual_workflow=1 AND t.evaluation_type='Annual' AND t.status='Active' AND t.deleted_at IS NULL AND e.is_active=1 AND e.deleted_at IS NULL AND e.employment_status='Regular' AND u.is_active=1 AND u.deleted_at IS NULL AND COALESCE(u.account_hold,0)=0 AND (?=0 OR t.template_id=?) AND (?=0 OR e.employee_id=?) AND NOT EXISTS(SELECT 1 FROM evaluations ev WHERE ev.template_id=t.template_id AND ev.employee_id=e.employee_id AND ev.deleted_at IS NULL AND ev.status NOT IN ('Draft','Pending Self-Rating','Returned','Rejected'))",[$templateId,$templateId,$employeeId,$employeeId]);
     $count=0;
     foreach($rows as $row) {
         try {[$from,$to]=individualAssessmentDates($row,$row);} catch(DomainException $e){continue;}
@@ -162,7 +199,8 @@ function individualNotifyTemplateAvailability($conn,int $templateId=0,int $emplo
 function individualTemplateEligibilitySql(string $alias,int $employeeId): string
 {
     if(!preg_match('/^[a-z_]+$/i',$alias)) throw new InvalidArgumentException('Invalid template alias');
-    return "($alias.individual_workflow=0 OR ($alias.assessment_from IS NOT NULL AND $alias.assessment_to IS NOT NULL AND $alias.assessment_from<=$alias.assessment_to AND EXISTS(SELECT 1 FROM employees ie WHERE ie.employee_id=$employeeId AND ie.is_active=1 AND ie.deleted_at IS NULL AND ie.employment_status='Regular' AND ie.department_id=$alias.target_department_id AND ($alias.evaluation_type<>'Annual' OR COALESCE(ie.regularization_effective_date, DATE(ie.probationary_eligible_at), ie.hire_date) <= CONCAT(YEAR($alias.assessment_to), '-06-30')))))";
+    $vpEligible = annualParticipantSql('ie',"YEAR($alias.assessment_to)");
+    return "($alias.individual_workflow=0 OR ($alias.assessment_from IS NOT NULL AND $alias.assessment_to IS NOT NULL AND $alias.assessment_from<=$alias.assessment_to AND EXISTS(SELECT 1 FROM employees ie WHERE ie.employee_id=$employeeId AND ie.is_active=1 AND ie.deleted_at IS NULL AND ie.employment_status='Regular' AND ie.department_id=$alias.target_department_id AND ($alias.evaluation_type<>'Annual' OR ($vpEligible AND COALESCE(ie.regularization_effective_date, DATE(ie.probationary_eligible_at), ie.hire_date) <= CONCAT(YEAR($alias.assessment_to), '-06-30'))))))";
 }
 
 /** Count a combined head-review/peer-rating task only once per evaluation. */

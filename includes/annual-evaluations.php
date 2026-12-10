@@ -705,6 +705,10 @@ function annualRegisterSubmission($conn, int $evaluationId): void
     if (!$assigned) throw new DomainException('Transfer review required: this Annual template does not match the current department and position.');
     $start = $ev['evaluation_period_start']; $end = $ev['evaluation_period_end'];
     if (!$start || !$end || $start > $end) throw new DomainException('A valid annual evaluation period is required.');
+    $participantSql = annualParticipantSql('e','?');
+    if (!annualQuery($conn,"SELECT 1 FROM employees e WHERE e.employee_id=? AND $participantSql",[(int)$ev['employee_id'],(int)substr($end,0,4)])) {
+        throw new DomainException('Your position is review only for this Annual period.');
+    }
     $criteria = annualQuery($conn, "SELECT ec.criterion_name, es.score_value FROM evaluation_criteria ec
         JOIN evaluation_scores es ON es.criterion_id=ec.criterion_id AND es.evaluation_id=?
         WHERE ec.section='Behavior' ORDER BY ec.sort_order, ec.criterion_id", [$evaluationId]);
@@ -1065,7 +1069,7 @@ function annualReviewAndRate($conn, array $actor, int $evaluationId, array $rati
         $departmentHead=(int)$actor['department_id']===(int)$member['department_id'];
         if (!$departmentHead && $scores) throw new DomainException('360 ratings are restricted to the employee department.');
         $resolvedBehaviorJustifications = [];
-        if ($departmentHead) {
+        if ($departmentHead && !annualReviewOnlyVp($conn,$actor,$member['period_end'])) {
             $selfBehaviorScores = json_decode($member['self_values_json'], true);
             $scores = annualResolveReviewOverrides($selfBehaviorScores, $scores);
             $resolvedBehaviorJustifications = annualResolveBehaviorJustifications($selfBehaviorScores, $scores, $behaviorJustifications);
@@ -1355,8 +1359,9 @@ function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, 
 /** Streamlined President and CEO approval: retains submitted scores, saves justification & signature, and finalizes if peers are complete. */
 function annualPresidentAgree($conn, array $actor, int $evaluationId, string $justification, string $signature, string $token): bool
 {
-    if (!annualIsPresidentActor($actor)) {
-        throw new DomainException('Only the President and CEO can use this approval action.');
+    $subject = annualMember($conn,$evaluationId);
+    if (!$subject || (!annualIsPresidentActor($actor) && !annualReviewOnlyVp($conn,$actor,$subject['period_end']))) {
+        throw new DomainException('This approval action is unavailable.');
     }
     $justification = trim($justification);
     if ($justification === '') {
@@ -1440,8 +1445,9 @@ function annualPresidentAgree($conn, array $actor, int $evaluationId, string $ju
 /** Finalize an Annual evaluation for President and CEO without requiring manual rating edits. */
 function annualPresidentFinalize($conn, array $actor, int $evaluationId, string $justification, string $token): void
 {
-    if (!annualIsPresidentActor($actor)) {
-        throw new DomainException('Only the President and CEO can use this approval action.');
+    $subject = annualMember($conn,$evaluationId);
+    if (!$subject || (!annualIsPresidentActor($actor) && !annualReviewOnlyVp($conn,$actor,$subject['period_end']))) {
+        throw new DomainException('This approval action is unavailable.');
     }
     $justification = trim($justification);
     if ($justification === '') {

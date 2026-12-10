@@ -7,19 +7,24 @@ if (!$grant) {
     exit('Consolidation access is restricted.');
 }
 
-$departmentId = (int)($grant['department_id'] ?? 0);
+$departmentId = (int)($_GET['department'] ?? 0);
+$branchId = (int)($_GET['branch'] ?? 0);
+$locationFilters = [
+    'department' => ['Department', 'All Departments', $departmentId, annualQuery($conn, 'SELECT department_id AS id, department_name AS name FROM departments ORDER BY department_name')],
+    'branch' => ['Branch', 'All Branches', $branchId, annualQuery($conn, 'SELECT branch_id AS id, branch_name AS name FROM branches ORDER BY branch_name')],
+];
 $actorRole = (string)($grant['role'] ?? 'HR Staff');
 $minRank = consolidationMinVisibleRank($actorRole);
 $scopeDescription = consolidationScopeDescription($actorRole);
 
-$roster = consolidationVisibleRoster($conn, $departmentId, $minRank);
+$roster = consolidationVisibleRoster($conn, $departmentId, $minRank, $branchId);
 $selectedEmployee = (int)($_GET['employee'] ?? 0);
 if ($selectedEmployee > 0 && !isset($roster[$selectedEmployee])) {
     http_response_code(403);
     exit('Employee outside your consolidation scope.');
 }
 
-$allEvaluations = consolidationFetchEvaluations($conn, $departmentId, $minRank);
+$allEvaluations = consolidationFetchEvaluations($conn, $departmentId, $minRank, $branchId);
 
 $yearOptions = [];
 $periodOptions = [];
@@ -127,7 +132,7 @@ $filteredEvaluations = array_values(array_filter($allEvaluations, static functio
 $visibleTargets = array_column($allEvaluations, null, 'evaluation_id');
 $viewerEmployeeId = (int)($grant['employee_id'] ?? 0);
 $ratingsGiven = [];
-foreach (consolidationFetchPeerSubmissionsGiven($conn, $departmentId, $minRank) as $submission) {
+foreach (consolidationFetchPeerSubmissionsGiven($conn, $departmentId, $minRank, $branchId) as $submission) {
     if (!isset($visibleTargets[$submission['evaluation_id']])) continue;
     $periodKey = $submission['period_start'] . '_' . $submission['period_end'];
     $ratingsGiven[$submission['rater_employee_id']][$periodKey][] = $submission;
@@ -211,6 +216,17 @@ require __DIR__ . '/header.php';
 
     <form method="get" action="evaluation-consolidation.php" class="consolidation-filter-bar mb-4" id="consolidationFilterForm">
         <div class="consolidation-filter-grid">
+            <?php foreach ($locationFilters as $key => [$label, $allLabel, $selected, $options]): ?>
+            <div>
+                <label class="form-label" for="consol-<?= $key ?>"><?= $label ?></label>
+                <select class="form-select" id="consol-<?= $key ?>" name="<?= $key ?>" onchange="this.form.elements.employee.value=0; this.form.submit()">
+                    <option value="0"><?= $allLabel ?></option>
+                    <?php foreach ($options as $option): ?>
+                    <option value="<?= (int)$option['id'] ?>" <?= $selected === (int)$option['id'] ? 'selected' : '' ?>><?= e($option['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php endforeach; ?>
             <div>
                 <label class="form-label" for="consolYear">Year</label>
                 <select class="form-select" id="consolYear" name="year" onchange="this.form.submit()">

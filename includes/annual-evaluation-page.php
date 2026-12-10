@@ -39,6 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new DomainException('Publish an employee evaluation form with its period instead of starting a department cycle.');
         } elseif (($_POST['action'] ?? '') === 'rate' && ($_POST['confirmed'] ?? '') === '1') {
             $ratingTarget=annualMember($conn,$evaluationId);
+            if ($ratingTarget && annualReviewOnlyVp($conn,$actor,$ratingTarget['period_end'])) {
+                throw new DomainException('Use the approval or return action for this evaluation.');
+            }
             $withKra=$ratingTarget && annualCanFinalize($conn,$actor,$ratingTarget);
             if ($withKra) {
                 annualReviewAndRate($conn,$actor,$evaluationId,(array)($_POST['kra'] ?? []),
@@ -166,6 +169,7 @@ if ($_SERVER['REQUEST_METHOD']==='GET' && $member && empty($member['individual_e
         header('Location: '.annualUrl($actor,'?view='.($hasHeadReview ? 'head-review' : 'rate').'&evaluation_id='.$evaluationId)); exit;
     }
 }
+if ($member && annualReviewOnlyVp($conn,$actor,$member['period_end'])) $isPresidentActor = true;
 $executiveKraOnly=$member && $canFinalize && (int)$actor['department_id']!==(int)$member['department_id'];
 $headReviewSubmission=null;
 $headReviewKra=[];
@@ -288,6 +292,7 @@ if ($cycle && !$evaluationId && !$historyView && $view === 'peers'
     && (int)$cycle['department_id'] === (int)$actor['department_id']) {
     if (!empty($cycle['individual_evaluation_id'])) {
         // Individual cycles exist only after submission. Start with the eligible department roster.
+        $participantSql = annualParticipantSql('e','?');
         $selfRatingRoster = annualQuery($conn, "SELECT e.regularization_effective_date, e.probationary_eligible_at, e.hire_date,
             COALESCE(NULLIF(j.job_title,''), NULLIF(e.job_title,''), 'Unassigned position') AS position_name,
             EXISTS (SELECT 1 FROM annual_evaluation_members m
@@ -300,8 +305,9 @@ if ($cycle && !$evaluationId && !$historyView && $view === 'peers'
             LEFT JOIN job_titles j ON j.job_title_id=e.job_title_id
             WHERE e.department_id=? AND e.is_active=1 AND e.deleted_at IS NULL
               AND e.employment_status='Regular'
-              AND (d.department_name<>'Office of the President' OR j.reports_to IS NOT NULL)
-            ORDER BY j.rank_category_id,j.job_title", [$cycle['period_start'], $cycle['period_end'], $cycle['department_id']]);
+              AND $participantSql AND (d.department_name<>'Office of the President' OR j.reports_to IS NOT NULL)
+            ORDER BY j.rank_category_id,j.job_title", [$cycle['period_start'], $cycle['period_end'], $cycle['department_id'],(int)substr($cycle['period_end'],0,4)]);
+        $selfRatingRoster = array_filter($selfRatingRoster,static fn($person) => annualIsEligibleForPeriod($person,$cycle['period_end']));
         $departmentSize = count($selfRatingRoster);
         $pendingMembers = array_filter($selfRatingRoster, static fn($row) =>
             !$row['submitted'] && annualIsEligibleForPeriod($row, $cycle['period_end']));
@@ -321,7 +327,9 @@ if ($cycle) {
     }
 }
 $directReportCycle=(bool)array_filter($members,static fn($m)=>(int)$m['employee_id']!==(int)$actor['employee_id'] && (int)$m['reviewer_position_id']>0 && (int)$m['reviewer_position_id']===(int)$actor['job_title_id']);
-$isDepartmentPeer=($own || !empty($cycle['individual_evaluation_id'])) && (int)($cycle['department_id'] ?? 0)===(int)$actor['department_id'];
+$reviewOnlyVp = $cycle && annualReviewOnlyVp($conn,$actor,$cycle['period_end']);
+if ($reviewOnlyVp) $isPresidentActor = true;
+$isDepartmentPeer=!$reviewOnlyVp && ($own || !empty($cycle['individual_evaluation_id'])) && (int)($cycle['department_id'] ?? 0)===(int)$actor['department_id'];
 if (($view==='rate' && !$isDepartmentPeer && !$canFinalize) || ($view==='peers' && !$isDepartmentPeer && !$directReportCycle && $cycle)) {
     http_response_code(403); exit('360 ratings are available only within your own department cycle.');
 }
@@ -695,7 +703,7 @@ require_once __DIR__ . '/header.php';
             <header class="annual-rating-employee-header">
                 <div><h2 class="h4"><?php echo e($member['first_name'].' '.$member['last_name']); ?></h2>
             <p><?php echo e($member['position_name']); ?> · <?php echo e($member['period_start'].' to '.$member['period_end']); ?></p></div>
-                <span class="annual-status-pill <?php echo $submitted ? 'is-complete' : 'is-self'; ?>"><i class="fas fa-users me-1" aria-hidden="true"></i><?php echo $submitted ? 'Submitted · Locked' : ($isPresidentActor && $canFinalize ? 'President / CEO Approval' : ($canFinalize ? 'Immediate-head review' : 'Department peer rating')); ?></span>
+                <span class="annual-status-pill <?php echo $submitted ? 'is-complete' : 'is-self'; ?>"><i class="fas fa-users me-1" aria-hidden="true"></i><?php echo $submitted ? 'Submitted · Locked' : ($isPresidentActor && $canFinalize ? 'Executive Approval' : ($canFinalize ? 'Immediate-head review' : 'Department peer rating')); ?></span>
             </header>
             <?php if ($canFinalize && !$submitted && !$isPresidentActor):
                 // Reference only: exclude head overrides and department peer ratings.
@@ -747,7 +755,7 @@ require_once __DIR__ . '/header.php';
                 <input type="hidden" name="cycle_id" value="<?php echo $cycleId; ?>">
                 <input type="hidden" name="review_token" value="<?php echo annualReviewToken($conn,$member); ?>">
                 <div class="alert alert-info mb-4">
-                    <strong>President / CEO Approval &amp; Return:</strong> Ratings are view-only. Review the employee's Key Result Areas (KRA) and Core Behaviors &amp; Values across the tabs below, then click <strong>Agree &amp; Approve</strong> or <strong>Return for Revision</strong>.
+                    <strong>Executive Approval &amp; Return:</strong> Ratings are view-only. Review the employee's Key Result Areas (KRA) and Core Behaviors &amp; Values across the tabs below, then click <strong>Agree &amp; Approve</strong> or <strong>Return for Revision</strong>.
                 </div>
 
                 <nav class="annual-review-tabs" role="tablist" aria-label="President review sections">

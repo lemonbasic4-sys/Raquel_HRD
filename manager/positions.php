@@ -4,6 +4,16 @@ require_once '../includes/session-check.php';
 checkRole(['HR Manager']);
 require_once '../includes/functions.php';
 
+ensureAnnualVpSettings($conn);
+$vpYear = (int)date('Y');
+$currentParticipation = annualParticipantSql('e',(string)$vpYear);
+$nextParticipation = annualParticipantSql('e',(string)($vpYear+1));
+$vpRoster = array_column(annualQuery($conn,"SELECT e.employee_id,e.job_title_id,
+    $currentParticipation AS current_setting,$nextParticipation AS next_setting
+    FROM employees e JOIN job_titles j USING(job_title_id)
+    WHERE j.job_title REGEXP '^(VP |Vice President )' AND e.is_active=1 AND e.deleted_at IS NULL
+    ORDER BY j.job_title,e.last_name"),null,'employee_id');
+
 function respondToPositionSave(string $message, string $type = 'success'): void
 {
     $isAjax = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest';
@@ -81,6 +91,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             respondToPositionSave('Invalid position selected.', 'danger');
         }
 
+        $vpUpdates = $_POST['vp_setting'] ?? [];
+        foreach ($vpUpdates as $employeeId => $value) {
+            if ((int)($vpRoster[$employeeId]['job_title_id'] ?? 0) !== $position_id
+                || (int)($_POST['vp_year'] ?? 0) !== $vpYear+1 || !in_array($value,['0','1'],true)) {
+                respondToPositionSave('The VP assignment or effective year changed. Refresh and try again.', 'danger');
+            }
+        }
+        $conn->begin_transaction();
         if ($reports_to === null) {
             $stmt = $conn->prepare("UPDATE job_titles SET job_title = ?, department_id = ?, rank_category_id = ?, is_active = ?, is_head = ?, reports_to = NULL WHERE job_title_id = ?");
             $stmt->bind_param("siiiii", $position_name, $department_id, $rank_category_id, $is_active, $is_head, $position_id);
@@ -90,7 +108,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
         $stmt->execute();
         $stmt->close();
+        foreach ($vpUpdates as $employeeId => $value) {
+            if ((int)$value === (int)$vpRoster[$employeeId]['next_setting']) continue;
+            annualQuery($conn,'INSERT INTO annual_vp_participation(employee_id,effective_year,participates,changed_by)
+                VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE participates=VALUES(participates),changed_by=VALUES(changed_by)',
+                [(int)$employeeId,$vpYear+1,(int)$value,(int)$_SESSION['user_id']]);
+        }
         logAudit($conn, $_SESSION['user_id'], 'UPDATE', 'Position', $position_id, "Updated position: $position_name");
+        $conn->commit();
         respondToPositionSave("Position \"$position_name\" updated successfully.");
     }
 }
@@ -405,7 +430,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
                             </tr>
                         <?php else: ?>
                             <?php while ($position = $positions->fetch_assoc()): ?>
-                                <tr>
+                                <tr data-position-name="<?= e($position['job_title']) ?>">
                                     <td data-label="Position">
                                         <div class="d-flex align-items-center">
                                             <div class="rounded-circle me-2 text-white d-flex align-items-center justify-content-center"
@@ -481,6 +506,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
                         $positions->data_seek(0);
                         while ($position = $positions->fetch_assoc()): ?>
                         <div class="student-item hr-mobile-card mb-3 p-3 bg-white rounded-3 shadow-sm border"
+                             data-position-name="<?= e($position['job_title']) ?>"
                              data-position-id="<?php echo $position['job_title_id']; ?>"
                              style="flex-direction: column; align-items: stretch; width: 100%; box-sizing: border-box;">
                             
@@ -682,6 +708,21 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
                             <label class="form-check-label" for="editPositionActive">Active Position</label>
                         </div>
                     </div>
+                    <div id="editVpParticipation">
+                        <input type="hidden" name="vp_year" value="<?= $vpYear+1 ?>">
+                        <div class="mt-3" id="vacantVpParticipation" hidden>
+                            <label class="form-check form-switch"><input class="form-check-input" type="checkbox" disabled> Annual participant (<?= $vpYear+1 ?> onward)</label>
+                            <small class="text-muted">Vacant position</small>
+                        </div>
+                        <?php foreach ($vpRoster as $vp): $vpId = (int)$vp['employee_id']; ?>
+                        <fieldset class="mt-3" data-vp-position="<?= (int)$vp['job_title_id'] ?>" hidden disabled>
+                            <div><?= $vpYear ?>: <?= $vp['current_setting'] ? 'Participating' : 'Review only' ?></div>
+                            <input type="hidden" name="vp_setting[<?= $vpId ?>]" value="0">
+                            <label class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox"
+                                name="vp_setting[<?= $vpId ?>]" value="1" <?= $vp['next_setting'] ? 'checked' : '' ?>> Annual participant (<?= $vpYear+1 ?> onward)</label>
+                        </fieldset>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="submit" class="btn btn-primary w-100">Save Changes</button>
@@ -713,6 +754,13 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
 
 <script>
     function openEditPositionModal(id, name, departmentId, rankId, isActive, isHead, reportsTo) {
+        document.querySelectorAll('#editVpParticipation fieldset').forEach(group => {
+            group.hidden = group.disabled = Number(group.dataset.vpPosition) !== Number(id);
+            const toggle = group.querySelector('input[type=checkbox]');
+            toggle.checked = toggle.defaultChecked;
+        });
+        document.getElementById('vacantVpParticipation').hidden =
+            !/^(VP |Vice President )/i.test(name.trim()) || !!document.querySelector('#editVpParticipation fieldset:not([hidden])');
         document.getElementById('editPositionId').value = id;
         document.getElementById('editPositionName').value = name;
         document.getElementById('editPositionDepartment').value = departmentId || '';
@@ -772,28 +820,12 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
         }
     }
 
-    function attachTableSearch(inputId, tableId) {
-        const input = document.getElementById(inputId);
-        const table = document.getElementById(tableId);
-        if (!input) return;
-
-        input.addEventListener('input', function () {
-            const filter = this.value.toLowerCase().trim();
-            if (table) {
-                const rows = table.querySelectorAll('tbody tr');
-                rows.forEach((row) => {
-                    row.style.display = row.textContent.toLowerCase().includes(filter) ? '' : 'none';
-                });
-            }
-            
-            const cards = document.querySelectorAll('.mobile-list-view .student-item');
-            cards.forEach((card) => {
-                card.style.display = card.textContent.toLowerCase().includes(filter) ? '' : 'none';
-            });
-
-            // Re-apply zebra striping after filtering
-            applyZebraStriping('#positionTable');
+    function filterPositions(event) {
+        const prefix = event.target.value.trim().toLowerCase();
+        document.querySelectorAll('.position-management-page [data-position-name]').forEach(item => {
+            item.classList.toggle('d-none', !item.dataset.positionName.toLowerCase().startsWith(prefix));
         });
+        applyZebraStriping('#positionTable');
     }
 
     function syncReportsToInput(inputId, hiddenId, listId) {
@@ -851,7 +883,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        attachTableSearch('searchPosition', 'positionTable');
+        document.getElementById('searchPosition').addEventListener('input', filterPositions);
 
         document.querySelectorAll('#addPositionModal form, #editPositionModal form').forEach(form => {
             form.addEventListener('submit', async event => {
@@ -903,7 +935,7 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
                     });
                     const pageHtml = await pageResponse.text();
                     const refreshedPage = new DOMParser().parseFromString(pageHtml, 'text/html');
-                    ['#positionTable', '.mobile-list-view'].forEach(selector => {
+                    ['#positionTable', '.mobile-list-view', '#editVpParticipation'].forEach(selector => {
                         const current = document.querySelector(selector);
                         const refreshed = refreshedPage.querySelector(selector);
                         if (current && refreshed) current.replaceWith(refreshed);

@@ -21,11 +21,7 @@ function consolidationMinVisibleRank(string $role): int
 
 function consolidationScopeDescription(string $role): string
 {
-    return match ($role) {
-        'HR Manager' => 'Full HR Department access · HR Manager, HR Supervisors & HR Staff evaluations, KRAs, 360 ratings & justifications',
-        'HR Supervisor' => 'Supervisor & Staff access · HR Supervisors & HR Staff evaluations, KRAs, 360 ratings & justifications (HR Manager excluded)',
-        default => 'HR Staff access · HR Staff peer evaluations only (HR Supervisors & HR Manager excluded)',
-    };
+    return 'Evaluations across all departments and branches, within your authorized rank scope.';
 }
 
 function consolidationGrant($conn, int $userId): ?array
@@ -48,7 +44,7 @@ function consolidationGrant($conn, int $userId): ?array
           AND (u.employee_id IS NULL OR (e.is_active = 1 AND e.deleted_at IS NULL))", [$userId])[0] ?? null;
 }
 
-function consolidationVisibleRoster($conn, int $departmentId, int $minRank): array
+function consolidationVisibleRoster($conn, int $departmentId, int $minRank, int $branchId = 0): array
 {
     $rows = annualQuery($conn, "SELECT e.employee_id, e.employee_code, e.first_name, e.last_name,
             COALESCE(j.job_title, e.job_title, '') AS job_title,
@@ -57,12 +53,12 @@ function consolidationVisibleRoster($conn, int $departmentId, int $minRank): arr
         FROM employees e
         LEFT JOIN job_titles j ON j.job_title_id = e.job_title_id
         LEFT JOIN departments d ON d.department_id = e.department_id
-        WHERE e.department_id = ?
+        WHERE (? = 0 OR e.department_id = ?) AND (? = 0 OR e.branch_id = ?)
           AND e.is_active = 1
           AND e.deleted_at IS NULL
           AND COALESCE(j.rank_category_id, e.rank_category_id, 5) >= ?
         ORDER BY COALESCE(j.rank_category_id, e.rank_category_id, 5) ASC, e.last_name ASC, e.first_name ASC, e.employee_id ASC",
-        [$departmentId, $minRank]);
+        [$departmentId, $departmentId, $branchId, $branchId, $minRank]);
 
     $roster = [];
     foreach ($rows as $row) {
@@ -92,7 +88,7 @@ function consolidationBehaviorCriteriaMap($conn, array $templateIds): array
     return $map;
 }
 
-function consolidationFetchEvaluations($conn, int $departmentId, int $minRank): array
+function consolidationFetchEvaluations($conn, int $departmentId, int $minRank, int $branchId = 0): array
 {
     $rows = annualQuery($conn, "SELECT ev.evaluation_id, ev.employee_id, ev.template_id, ev.evaluation_type, ev.status,
             ev.evaluation_period_start, ev.evaluation_period_end,
@@ -124,12 +120,12 @@ function consolidationFetchEvaluations($conn, int $departmentId, int $minRank): 
         WHERE ev.deleted_at IS NULL
           AND ev.status = 'Approved'
           AND (c.cycle_id IS NULL OR c.cancelled_at IS NULL)
-          AND e.department_id = ?
+          AND (? = 0 OR e.department_id = ?) AND (? = 0 OR e.branch_id = ?)
           AND COALESCE(j.rank_category_id, e.rank_category_id, 5) >= ?
         ORDER BY COALESCE(c.period_end, ev.evaluation_period_end, ev.submitted_date, ev.updated_at) DESC,
                  COALESCE(j.rank_category_id, e.rank_category_id, 5) ASC,
                  e.last_name ASC, e.first_name ASC, ev.evaluation_id DESC",
-        [$departmentId, $minRank]);
+        [$departmentId, $departmentId, $branchId, $branchId, $minRank]);
 
     $criteriaMap = consolidationBehaviorCriteriaMap($conn, array_column($rows, 'template_id'));
     $result = [];
@@ -299,7 +295,7 @@ function consolidationFetchEvaluations($conn, int $departmentId, int $minRank): 
     return $result;
 }
 
-function consolidationFetchPeerSubmissionsGiven($conn, int $departmentId, int $minRank): array
+function consolidationFetchPeerSubmissionsGiven($conn, int $departmentId, int $minRank, int $branchId = 0): array
 {
     $rows = annualQuery($conn, "SELECT s.submission_id, s.cycle_id, s.rater_employee_id, s.target_employee_id,
             s.scores_json, s.behavior_justifications_json, s.submitted_at, s.is_late,
@@ -324,18 +320,18 @@ function consolidationFetchPeerSubmissionsGiven($conn, int $departmentId, int $m
         LEFT JOIN job_titles tj ON tj.job_title_id = te.job_title_id
         LEFT JOIN annual_evaluation_members m ON m.cycle_id = s.cycle_id AND m.employee_id = s.target_employee_id
         JOIN evaluations ev ON ev.evaluation_id = m.evaluation_id
-        WHERE c.department_id = ?
+        WHERE (? = 0 OR c.department_id = ?)
           AND c.cancelled_at IS NULL
           AND ev.deleted_at IS NULL
           AND ev.status = 'Approved'
-          AND re.department_id = ?
-          AND te.department_id = ?
+          AND re.department_id = c.department_id AND (? = 0 OR re.branch_id = ?)
+          AND te.department_id = c.department_id
           AND COALESCE(rj.rank_category_id, re.rank_category_id, 5) >= ?
           AND COALESCE(tj.rank_category_id, te.rank_category_id, 5) >= ?
         ORDER BY c.period_end DESC, COALESCE(rj.rank_category_id, 5) ASC,
                  re.last_name ASC, re.first_name ASC,
                  te.last_name ASC, te.first_name ASC, s.submission_id ASC",
-        [$departmentId, $departmentId, $departmentId, $minRank, $minRank]);
+        [$departmentId, $departmentId, $branchId, $branchId, $minRank, $minRank]);
 
     $criteriaMap = consolidationBehaviorCriteriaMap($conn, array_column($rows, 'template_id'));
     foreach ($rows as &$row) {

@@ -4014,9 +4014,16 @@ function getEvaluationTemplateTargetPositions($conn, $context, $department_id = 
     $creator_positions = getEvaluationTemplateCreatorPositionIds($conn, $context);
     if (!$creator_positions) return [];
     $position_ids = implode(',', array_map('intval', $creator_positions));
+    $ownPosition = 0;
+    if (preg_match('/^(VP |Vice President )/i',$context['position_title'] ?? '')) {
+        ensureAnnualVpSettings($conn);
+        if (!annualReviewOnlyVp($conn,$context,date('Y-m-d')) || !annualReviewOnlyVp($conn,$context,((int)date('Y')+1).'-12-31')) {
+            $ownPosition = (int)$context['job_title_id'];
+        }
+    }
     $stmt = $conn->prepare("SELECT job_title_id, job_title, department_id
         FROM job_titles WHERE (? = 0 OR department_id = ?)
-          AND is_active = 1 AND reports_to IN ($position_ids) ORDER BY department_id, job_title");
+          AND is_active = 1 AND (reports_to IN ($position_ids) OR job_title_id=$ownPosition) ORDER BY department_id, job_title");
     $stmt->bind_param('ii', $department_id, $department_id);
     $stmt->execute();
     $positions = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
