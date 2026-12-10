@@ -644,17 +644,15 @@ function annualPeers($conn, array $member, bool $named = false, bool $includeRat
 }
 
 /**
- * Return 360 peer behavior notes visible to the current viewer (only the target employee or the rater who entered the note).
+ * Return 360 peer behavior notes visible only to the target employee viewing their own evaluation.
  */
 function annualVisiblePeerNotes(array $peers, int $itemIndex, int $actorEmployeeId, int $targetEmployeeId): array
 {
-    $isTargetEmployee = $actorEmployeeId > 0 && $actorEmployeeId === $targetEmployeeId;
+    if ($actorEmployeeId <= 0 || $actorEmployeeId !== $targetEmployeeId) {
+        return [];
+    }
     $notes = [];
     foreach ($peers as $peer) {
-        $raterId = (int)($peer['rater_employee_id'] ?? 0);
-        if (!$isTargetEmployee && ($actorEmployeeId <= 0 || $raterId !== $actorEmployeeId)) {
-            continue;
-        }
         $justifs = json_decode((string)($peer['behavior_justifications_json'] ?? ''), true) ?: [];
         $note = trim((string)($justifs[$itemIndex] ?? ''));
         if ($note !== '') {

@@ -9728,4 +9728,111 @@ function renderRaterScoreWithJustification(?float $scoreVal, ?float $selfScoreVa
         . 'title="' . e($tooltipHtml) . '" aria-label="' . e($ariaText) . '">'
         . $scoreText . $iconHtml . '</span>';
 }
+
+/**
+ * Return "<cycleId>_<employeeId>" => formatted pending rater position labels (e.g. ["HR Staff I (2)"]).
+ */
+function evaluationPendingRaterPositionsMap(mysqli $conn, string $kind, array $cycleIds): array
+{
+    if (!in_array($kind, ['annual', 'quarterly'], true)) {
+        return [];
+    }
+    $ids = array_values(array_unique(array_filter(array_map('intval', $cycleIds), static fn($id) => $id > 0)));
+    if (!$ids) {
+        return [];
+    }
+
+    $in = implode(',', $ids);
+    $cyclesRes = $conn->query("SELECT cycle_id, individual_evaluation_id FROM {$kind}_evaluation_cycles WHERE cycle_id IN ($in)");
+    $individualIds = [];
+    $departmentIds = [];
+    if ($cyclesRes) {
+        while ($c = $cyclesRes->fetch_assoc()) {
+            if (!empty($c['individual_evaluation_id'])) {
+                $individualIds[] = (int)$c['cycle_id'];
+            } else {
+                $departmentIds[] = (int)$c['cycle_id'];
+            }
+        }
+        $cyclesRes->free();
+    }
+
+    $grouped = [];
+    if ($individualIds) {
+        $indIn = implode(',', $individualIds);
+        $sql = "SELECT rr.cycle_id, rr.target_employee_id,
+                    COALESCE(NULLIF(j.job_title,''), NULLIF(e.job_title,''), 'Unassigned position') AS position_name
+                FROM {$kind}_required_raters rr
+                JOIN employees e ON e.employee_id = rr.rater_employee_id
+                LEFT JOIN job_titles j ON j.job_title_id = e.job_title_id
+                WHERE rr.cycle_id IN ($indIn)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM {$kind}_peer_submissions ps
+                      WHERE ps.cycle_id = rr.cycle_id
+                        AND ps.target_employee_id = rr.target_employee_id
+                        AND ps.rater_employee_id = rr.rater_employee_id
+                  )
+                ORDER BY COALESCE(j.rank_category_id, 999), position_name";
+        if ($res = $conn->query($sql)) {
+            while ($row = $res->fetch_assoc()) {
+                $key = (int)$row['cycle_id'] . '_' . (int)$row['target_employee_id'];
+                $grouped[$key][] = (string)$row['position_name'];
+            }
+            $res->free();
+        }
+    }
+
+    if ($departmentIds) {
+        $deptIn = implode(',', $departmentIds);
+        $eligSql = "(r.evaluation_id IS NOT NULL OR (e.is_active = 1 AND e.deleted_at IS NULL AND e.employment_status = 'Regular'))";
+        $sql = "SELECT m.cycle_id, m.employee_id AS target_employee_id,
+                    COALESCE(NULLIF(r.position_name,''), NULLIF(j.job_title,''), NULLIF(e.job_title,''), 'Unassigned position') AS position_name
+                FROM {$kind}_evaluation_members m
+                JOIN {$kind}_evaluation_members r ON r.cycle_id = m.cycle_id AND r.employee_id <> m.employee_id
+                JOIN employees e ON e.employee_id = r.employee_id
+                LEFT JOIN job_titles j ON j.job_title_id = COALESCE(NULLIF(r.position_id, 0), e.job_title_id)
+                WHERE m.cycle_id IN ($deptIn)
+                  AND {$eligSql}
+                  AND NOT EXISTS (
+                      SELECT 1 FROM {$kind}_peer_submissions ps
+                      WHERE ps.cycle_id = m.cycle_id
+                        AND ps.target_employee_id = m.employee_id
+                        AND ps.rater_employee_id = r.employee_id
+                  )
+                ORDER BY COALESCE(j.rank_category_id, 999), position_name";
+        if ($res = $conn->query($sql)) {
+            while ($row = $res->fetch_assoc()) {
+                $key = (int)$row['cycle_id'] . '_' . (int)$row['target_employee_id'];
+                $grouped[$key][] = (string)$row['position_name'];
+            }
+            $res->free();
+        }
+    }
+
+    $labelsByTarget = [];
+    foreach ($grouped as $key => $positions) {
+        $counts = array_count_values($positions);
+        $labels = [];
+        foreach ($counts as $pos => $cnt) {
+            $labels[] = $cnt > 1 ? "{$pos} ({$cnt})" : $pos;
+        }
+        $labelsByTarget[$key] = $labels;
+    }
+    return $labelsByTarget;
+}
+
+/**
+ * Format the Bootstrap tooltip HTML showing 360 participation counts and pending rater positions.
+ */
+function buildPeerParticipationTooltipHtml(int $receivedCount, int $expectedCount, array $pendingPositionLabels): string
+{
+    if ($expectedCount <= 0) {
+        return e('No coworker ratings required; excludes self-rating.');
+    }
+    $summary = $receivedCount . ' of ' . $expectedCount . ' expected coworker ratings submitted; excludes self-rating.';
+    if (!$pendingPositionLabels) {
+        return e($summary) . '<br><strong>All required positions have rated.</strong>';
+    }
+    return e($summary) . '<br><strong>Not yet rated:</strong> ' . e(implode(', ', $pendingPositionLabels));
+}
 ?>

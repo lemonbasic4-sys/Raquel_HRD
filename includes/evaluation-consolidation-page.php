@@ -282,8 +282,13 @@ require __DIR__ . '/header.php';
         <?php if (!$filteredEvaluations): ?>
             <div class="annual-note-card">
                 <i class="fas fa-clipboard-list annual-note-icon" aria-hidden="true"></i>
-                <h3 class="h6 fw-bold">No evaluations match the selected filters</h3>
-                <p class="small text-muted mb-0">Try changing the Year, Period, Position, Employee, or Search filter.</p>
+                <?php if (!$allEvaluations): ?>
+                    <h3 class="h6 fw-bold">No approved evaluations yet</h3>
+                    <p class="small text-muted mb-0">Ongoing evaluations will appear here once they are approved by their immediate head.</p>
+                <?php else: ?>
+                    <h3 class="h6 fw-bold">No evaluations match the selected filters</h3>
+                    <p class="small text-muted mb-0">Try changing the Year, Period, Position, Employee, or Search filter.</p>
+                <?php endif; ?>
             </div>
         <?php else: ?>
             <div class="table-responsive annual-score-table-wrap">

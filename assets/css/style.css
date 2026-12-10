@@ -8038,3 +8038,7 @@ label {
     overflow-wrap: anywhere;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
 }
+.annual-status-pill[data-bs-toggle="tooltip"],
+.quarterly-status-pill[data-bs-toggle="tooltip"] {
+    cursor: help;
+}

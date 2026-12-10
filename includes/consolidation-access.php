@@ -122,6 +122,8 @@ function consolidationFetchEvaluations($conn, int $departmentId, int $minRank): 
         LEFT JOIN users u_app ON u_app.user_id = ev.approved_by
         LEFT JOIN users u_end ON u_end.user_id = ev.endorsed_by
         WHERE ev.deleted_at IS NULL
+          AND ev.status = 'Approved'
+          AND (c.cycle_id IS NULL OR c.cancelled_at IS NULL)
           AND e.department_id = ?
           AND COALESCE(j.rank_category_id, e.rank_category_id, 5) >= ?
         ORDER BY COALESCE(c.period_end, ev.evaluation_period_end, ev.submitted_date, ev.updated_at) DESC,
@@ -321,8 +323,11 @@ function consolidationFetchPeerSubmissionsGiven($conn, int $departmentId, int $m
         JOIN employees te ON te.employee_id = s.target_employee_id
         LEFT JOIN job_titles tj ON tj.job_title_id = te.job_title_id
         LEFT JOIN annual_evaluation_members m ON m.cycle_id = s.cycle_id AND m.employee_id = s.target_employee_id
-        LEFT JOIN evaluations ev ON ev.evaluation_id = m.evaluation_id
+        JOIN evaluations ev ON ev.evaluation_id = m.evaluation_id
         WHERE c.department_id = ?
+          AND c.cancelled_at IS NULL
+          AND ev.deleted_at IS NULL
+          AND ev.status = 'Approved'
           AND re.department_id = ?
           AND te.department_id = ?
           AND COALESCE(rj.rank_category_id, re.rank_category_id, 5) >= ?

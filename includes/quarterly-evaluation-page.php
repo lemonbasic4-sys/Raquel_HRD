@@ -181,6 +181,9 @@ $members=$cycle ? quarterlyQuery($conn,"SELECT m.*, $memberReviewerSql AS review
     ORDER BY COALESCE(jt.rank_category_id,999),m.position_id,e.last_name,e.first_name",
     [(int)$actor['employee_id']]) : [];
 $own=array_values(array_filter($members,static fn($m)=>(int)$m['employee_id']===(int)$actor['employee_id']));
+$pendingRaterPositionsMap = ($view === 'peers' && !$evaluationId && $members)
+    ? evaluationPendingRaterPositionsMap($conn, 'quarterly', $rosterCycleIds)
+    : [];
 $departmentCompletedScores=[];
 foreach ($members as $scoreMember) {
     if ((int)$scoreMember['current_version']<1 || !empty($scoreMember['revision_pending'])
@@ -345,8 +348,13 @@ require_once __DIR__ . '/header.php';
                 <tr data-quarterly-state="<?php echo $m['revision_pending'] ? 'revision' : ($m['current_version'] ? 'finalized' : 'pending'); ?>" data-quarterly-submitted="<?php echo $m['evaluation_id'] ? '1' : '0'; ?>"><td><?php echo e($m['first_name'].' '.$m['last_name']); ?><?php if ($view==='peers' && $isOwnRow): ?> <span class="quarterly-you-indicator" aria-label="Your evaluation"><i class="fas fa-user-check" aria-hidden="true"></i>You</span><?php endif; ?><?php if ($view==='peers' && !$historyView): ?><small class="peer-mobile-score"><?php echo !$m['evaluation_id'] ? 'Self-rating pending' : ($isOwnRow ? 'Your evaluation' : ($m['rated'] ? '360 submitted' : '360 to do')); ?></small><?php endif; ?></td><td><?php echo e($m['position_name']); ?></td>
                     <td><span class="quarterly-status-pill <?php echo $m['evaluation_id'] ? 'is-complete' : 'is-waiting'; ?>"><?php echo $m['evaluation_id'] ? 'Submitted' : 'Awaiting self-rating'; ?></span></td>
                     <td><?php if ($view==='peers'): ?><span class="quarterly-status-pill <?php echo $isOwnRow ? ($m['evaluation_id'] ? 'is-self' : 'is-waiting') : ($m['rated'] ? 'is-complete' : 'is-waiting'); ?>"><?php echo $isOwnRow ? ($m['evaluation_id'] ? 'Self-rating included' : 'Awaiting self-rating') : ($m['rated'] ? 'Submitted · Locked' : 'Not submitted'); ?></span><?php else: echo (int)$m['received'].' / '.max(0,count($members)-1); endif; ?></td>
-                    <?php if ($view==='peers'): $receivedCount=(int)$m['received']; $expectedCount=quarterlyExpectedPeers($conn,(int)$m['cycle_id'],(int)$m['employee_id']); ?>
-                    <td class="text-center"><span class="quarterly-status-pill <?php echo $receivedCount>=$expectedCount && $m['evaluation_id'] ? 'is-complete' : 'is-pending'; ?>" title="<?php echo $receivedCount; ?> of <?php echo $expectedCount; ?> expected coworker ratings submitted; excludes self-rating"><i class="fas fa-users me-1" aria-hidden="true"></i><?php echo $receivedCount.' / '.$expectedCount; ?></span></td>
+                    <?php if ($view==='peers'):
+                        $receivedCount=(int)$m['received'];
+                        $expectedCount=quarterlyExpectedPeers($conn,(int)$m['cycle_id'],(int)$m['employee_id']);
+                        $pendingRaterLabels=$pendingRaterPositionsMap[(int)$m['cycle_id'].'_'.(int)$m['employee_id']] ?? [];
+                        $receivedTooltipHtml=buildPeerParticipationTooltipHtml($receivedCount,$expectedCount,$pendingRaterLabels);
+                    ?>
+                    <td class="text-center"><span class="quarterly-status-pill <?php echo $receivedCount>=$expectedCount && $m['evaluation_id'] ? 'is-complete' : 'is-pending'; ?>" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-container="body" data-bs-custom-class="consolidation-justif-tooltip" data-bs-html="true" title="<?php echo e($receivedTooltipHtml); ?>"><i class="fas fa-users me-1" aria-hidden="true"></i><?php echo $receivedCount.' / '.$expectedCount; ?></span></td>
                     <?php endif; ?>
                     <td><span class="quarterly-status-pill <?php echo $m['revision_pending'] ? 'is-revision' : ($m['current_version'] ? 'is-complete' : 'is-pending'); ?>"><?php echo e($state); ?></span><?php if (($historyView || $view==='peers') && $m['current_version']): ?><small class="peer-mobile-score"><?php echo number_format((float)$m['total_score'],2); ?> / 4.00</small><?php endif; ?>
                     </td>
@@ -782,7 +790,7 @@ require_once __DIR__ . '/header.php';
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.quarterly-peer-help[data-bs-toggle="tooltip"]').forEach(button => {
+    document.querySelectorAll('.quarterly-page [data-bs-toggle="tooltip"]').forEach(button => {
         bootstrap.Tooltip.getOrCreateInstance(button, { trigger:'hover focus', container:'body' });
     });
 });

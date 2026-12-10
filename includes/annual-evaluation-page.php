@@ -243,6 +243,9 @@ $members=$cycle ? annualQuery($conn,"SELECT m.*, $memberReviewerSql AS reviewer_
     ORDER BY COALESCE(jt.rank_category_id,999),m.position_id,e.last_name,e.first_name",
     [(int)$actor['employee_id']]) : [];
 $own=array_values(array_filter($members,static fn($m)=>(int)$m['employee_id']===(int)$actor['employee_id']));
+$pendingRaterPositionsMap = ($view === 'peers' && !$evaluationId && $members)
+    ? evaluationPendingRaterPositionsMap($conn, 'annual', $rosterCycleIds)
+    : [];
 $submissionRanks = [];
 if ($cycle && !$evaluationId && !$historyView && $view === 'peers'
     && (int)$cycle['department_id'] === (int)$actor['department_id']) {
@@ -479,8 +482,13 @@ require_once __DIR__ . '/header.php';
                     <?php else: echo e($m['first_name'].' '.$m['last_name']); endif; ?><?php if ($view==='peers' && $isOwnRow): ?> <span class="annual-you-indicator" aria-label="Your evaluation"><i class="fas fa-user-check" aria-hidden="true"></i>You</span><?php endif; ?><?php if ($view==='peers' && !$historyView): ?><small class="peer-mobile-score"><?php echo !$m['evaluation_id'] ? 'Self-rating pending' : ($isOwnRow ? 'Your evaluation' : ($isPresidentExecutiveQueue ? (($m['rated'] || !empty($target['head_approved_by'])) ? 'Approved' : 'Pending approval') : ($m['rated'] ? '360 submitted' : '360 to do'))); ?></small><?php endif; ?></td><td><?php echo e($m['position_name']); ?></td>
                     <td><span class="annual-status-pill <?php echo $m['evaluation_id'] ? 'is-complete' : 'is-waiting'; ?>"><?php echo $m['evaluation_id'] ? 'Submitted' : 'Awaiting self-rating'; ?></span></td>
                     <td><?php if ($isPresidentExecutiveQueue): $presDone = !empty($m['rated']) || !empty($target['head_approved_by']); ?><span class="annual-status-pill <?php echo $presDone ? 'is-complete' : 'is-pending'; ?>"><?php echo $presDone ? 'Approved · Locked' : 'Pending approval'; ?></span><?php elseif ($view==='peers'): ?><span class="annual-status-pill <?php echo $isOwnRow ? ($m['evaluation_id'] ? 'is-self' : 'is-waiting') : ($m['rated'] ? 'is-complete' : 'is-waiting'); ?>"><?php echo $isOwnRow ? ($m['evaluation_id'] ? 'Self-rating included' : 'Awaiting self-rating') : ($m['rated'] ? 'Submitted · Locked' : 'Not submitted'); ?></span><?php else: echo (int)$m['received'].' / '.max(0,count($members)-1); endif; ?></td>
-                    <?php if ($view==='peers'): $receivedCount=(int)$m['received']; $expectedCount=annualExpectedPeers($conn,(int)$m['cycle_id'],(int)$m['employee_id']); ?>
-                    <td class="text-center"><span class="annual-status-pill <?php echo $receivedCount>=$expectedCount && $m['evaluation_id'] ? 'is-complete' : 'is-pending'; ?>" title="<?php echo $receivedCount; ?> of <?php echo $expectedCount; ?> expected coworker ratings submitted; excludes self-rating"><i class="fas fa-users me-1" aria-hidden="true"></i><?php echo $receivedCount.' / '.$expectedCount; ?></span></td>
+                    <?php if ($view==='peers'):
+                        $receivedCount=(int)$m['received'];
+                        $expectedCount=annualExpectedPeers($conn,(int)$m['cycle_id'],(int)$m['employee_id']);
+                        $pendingRaterLabels=$pendingRaterPositionsMap[(int)$m['cycle_id'].'_'.(int)$m['employee_id']] ?? [];
+                        $receivedTooltipHtml=buildPeerParticipationTooltipHtml($receivedCount,$expectedCount,$pendingRaterLabels);
+                    ?>
+                    <td class="text-center"><span class="annual-status-pill <?php echo $receivedCount>=$expectedCount && $m['evaluation_id'] ? 'is-complete' : 'is-pending'; ?>" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-container="body" data-bs-custom-class="consolidation-justif-tooltip" data-bs-html="true" title="<?php echo e($receivedTooltipHtml); ?>"><i class="fas fa-users me-1" aria-hidden="true"></i><?php echo $receivedCount.' / '.$expectedCount; ?></span></td>
                     <?php endif; ?>
                     <?php if (!$hideAnnualResult):
                     $state=$m['current_version'] ? ((int)$m['received']>=annualExpectedPeers($conn,(int)$m['cycle_id'],(int)$m['employee_id']) ? 'Approved · Score complete' : 'Approved · Score provisional') : 'Awaiting immediate-head approval';
@@ -641,10 +649,15 @@ require_once __DIR__ . '/header.php';
                     <tbody><?php foreach ($behaviorItems as $i=>$value):
                         $headBehAltered = isset($headReviewScores[$i], $headReviewSelf[$i]) && abs((float)$headReviewScores[$i] - (float)$headReviewSelf[$i]) >= 0.005;
                         $headBehJustif = $headBehAltered ? trim((string)($headBehaviorJustifications[$i] ?? '')) : '';
+                        $headSelfVal = isset($headReviewSelf[$i]) && is_numeric($headReviewSelf[$i]) ? (float)$headReviewSelf[$i] : null;
                     ?><tr>
                         <td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td>
-                        <td class="text-end"><?php echo number_format((float)$headReviewSelf[$i],2); ?></td>
-                        <?php foreach ($headDepartmentPeers as $peer): ?><td class="text-end"><?php echo number_format($peer['ratings'][$i],2); ?></td><?php endforeach; ?>
+                        <td class="text-end"><?php echo $headSelfVal !== null ? number_format($headSelfVal,2) : '—'; ?></td>
+                        <?php foreach ($headDepartmentPeers as $peer):
+                            $peerJustifs = json_decode((string)($peer['behavior_justifications_json'] ?? ''), true) ?: [];
+                            $peerScoreVal = isset($peer['ratings'][$i]) && is_numeric($peer['ratings'][$i]) ? (float)$peer['ratings'][$i] : null;
+                            $peerJustif = trim((string)($peerJustifs[$i] ?? ''));
+                        ?><td class="text-end"><?php echo renderRaterScoreWithJustification($peerScoreVal, $headSelfVal, $peerJustif, 'Rater Justification'); ?></td><?php endforeach; ?>
                         <td class="text-end"><?php echo number_format($headCombined['item_averages'][$i],2); ?></td>
                         <?php if ($headCoreAnyJustif): ?><td class="kra-justification-col"><?php echo $headBehJustif !== '' ? nl2br(e($headBehJustif)) : '<span class="text-muted">—</span>'; ?></td><?php endif; ?>
                     </tr><?php endforeach; ?></tbody>
@@ -784,12 +797,17 @@ require_once __DIR__ . '/header.php';
                                 <thead><tr><th>Criterion</th><th class="text-end">Self-Rating</th><?php foreach ($presPeers as $pi => $p): ?><th class="text-end">Rater</th><?php endforeach; ?><?php if ($presPeers): ?><th class="text-end">Combined 360 Average</th><?php endif; ?></tr></thead>
                                 <tbody>
                                     <?php foreach ($behaviorItems as $i=>$value):
-                                        $presPeerNotes = annualVisiblePeerNotes($presPeers, $i, (int)$actor['employee_id'], (int)$member['employee_id']);
+                                        $presSelfVal = isset($presSelfBehaviors[$i]) && is_numeric($presSelfBehaviors[$i]) ? (float)$presSelfBehaviors[$i] : null;
                                     ?>
                                     <tr>
-                                        <td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small><?php foreach ($presPeerNotes as $peerNote): ?><div class="small mt-1 text-muted"><i class="fas fa-comment-dots text-success me-1"></i><strong>Rater note:</strong> <?php echo e($peerNote); ?></div><?php endforeach; ?></td>
-                                        <td class="text-end"><?php echo isset($presSelfBehaviors[$i]) ? number_format((float)$presSelfBehaviors[$i],2) : '—'; ?></td>
-                                        <?php foreach ($presPeers as $p): $pScores = json_decode($p['scores_json'], true) ?: []; ?><td class="text-end"><?php echo isset($pScores[$i]) ? number_format((float)$pScores[$i],2) : '—'; ?></td><?php endforeach; ?>
+                                        <td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td>
+                                        <td class="text-end"><?php echo $presSelfVal !== null ? number_format($presSelfVal,2) : '—'; ?></td>
+                                        <?php foreach ($presPeers as $p):
+                                            $pScores = json_decode($p['scores_json'], true) ?: [];
+                                            $pJustifs = json_decode((string)($p['behavior_justifications_json'] ?? ''), true) ?: [];
+                                            $pScoreVal = isset($pScores[$i]) && is_numeric($pScores[$i]) ? (float)$pScores[$i] : null;
+                                            $pJustif = trim((string)($pJustifs[$i] ?? ''));
+                                        ?><td class="text-end"><?php echo renderRaterScoreWithJustification($pScoreVal, $presSelfVal, $pJustif, 'Rater Justification'); ?></td><?php endforeach; ?>
                                         <?php if ($presPeers): ?><td class="text-end fw-bold"><?php echo number_format((float)$presCandidate['item_averages'][$i],2); ?></td><?php endif; ?>
                                     </tr>
                                     <?php endforeach; ?>
@@ -1028,9 +1046,7 @@ require_once __DIR__ . '/header.php';
             <div class="mb-4"><?php require __DIR__.'/annual-result-cards.php'; ?></div>
             <?php endif; ?>
             <div class="table-responsive annual-score-table-wrap"><table class="table align-middle annual-score-table annual-core-score-table"><thead><tr><th>Criterion</th><th class="text-end">Self-rating</th><?php foreach ($peers as $i=>$p): ?><th class="text-end">Rater</th><?php endforeach; ?><th class="text-end">Combined average</th></tr></thead><tbody>
-            <?php foreach ($behaviorItems as $i=>$value):
-                $peerBehNotes = annualVisiblePeerNotes($peers, $i, (int)$actor['employee_id'], (int)$member['employee_id']);
-            ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small><?php foreach ($peerBehNotes as $peerNote): ?><div class="small mt-1 text-muted"><i class="fas fa-comment-dots text-success me-1"></i><strong>Rater note:</strong> <?php echo e($peerNote); ?></div><?php endforeach; ?></td><td class="text-end"><?php echo number_format((float)$self[$i],2); ?></td><?php foreach ($peers as $p): $peerScores=json_decode($p['scores_json'],true); ?><td class="text-end"><?php echo number_format((float)$peerScores[$i],2); ?></td><?php endforeach; ?><td class="text-end"><?php echo number_format($candidate['item_averages'][$i],2); ?></td></tr><?php endforeach; ?>
+            <?php foreach ($behaviorItems as $i=>$value): ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><?php echo number_format((float)$self[$i],2); ?></td><?php foreach ($peers as $p): $peerScores=json_decode($p['scores_json'],true); ?><td class="text-end"><?php echo number_format((float)$peerScores[$i],2); ?></td><?php endforeach; ?><td class="text-end"><?php echo number_format($candidate['item_averages'][$i],2); ?></td></tr><?php endforeach; ?>
             </tbody><tfoot><tr><th colspan="<?php echo 2+count($peers); ?>">Core Behaviors &amp; Values total</th><td class="text-end"><strong><?php echo number_format($candidate['core'],2); ?></strong><small>Weight: 20%</small></td></tr></tfoot></table></div>
         </section>
         <?php else: ?>
@@ -1114,8 +1130,14 @@ require_once __DIR__ . '/header.php';
                 $curBehVal = $reviewEditableCore ? ($_POST['core_adjustments'][$i] ?? number_format($candidate['item_averages'][$i],2,'.','')) : $candidate['item_averages'][$i];
                 $behAltered = is_numeric($curBehVal) && abs((float)$curBehVal - (float)$baseCoreAverages[$i]) >= 0.005;
                 $peerBehNotes = annualVisiblePeerNotes($peers, $i, (int)$actor['employee_id'], (int)$member['employee_id']);
-            ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small><?php foreach ($peerBehNotes as $peerNote): ?><div class="small mt-1 text-muted"><i class="fas fa-comment-dots text-success me-1"></i><strong>Rater note:</strong> <?php echo e($peerNote); ?></div><?php endforeach; ?></td><td class="text-end"><?php echo number_format((float)$self[$i],2); ?></td>
-                <?php foreach ($peers as $p): $pScores=json_decode($p['scores_json'],true); ?><td><?php echo number_format((float)$pScores[$i],2); ?></td><?php endforeach; ?><td>
+                $selfItemVal = isset($self[$i]) && is_numeric($self[$i]) ? (float)$self[$i] : null;
+            ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small><?php foreach ($peerBehNotes as $peerNote): ?><div class="small mt-1 text-muted"><i class="fas fa-comment-dots text-success me-1"></i><strong>Rater note:</strong> <?php echo e($peerNote); ?></div><?php endforeach; ?></td><td class="text-end"><?php echo $selfItemVal !== null ? number_format($selfItemVal,2) : '—'; ?></td>
+                <?php foreach ($peers as $p):
+                    $pScores=json_decode($p['scores_json'],true) ?: [];
+                    $pJustifs=json_decode((string)($p['behavior_justifications_json'] ?? ''), true) ?: [];
+                    $pScoreVal=isset($pScores[$i]) && is_numeric($pScores[$i]) ? (float)$pScores[$i] : null;
+                    $pJustif=trim((string)($pJustifs[$i] ?? ''));
+                ?><td><?php echo renderRaterScoreWithJustification($pScoreVal, $selfItemVal, $pJustif, 'Rater Justification'); ?></td><?php endforeach; ?><td>
                 <?php if ($reviewEditableCore): ?><input form="annualConsolidationForm" class="form-control annual-number annual-core-adjustment" type="number" inputmode="decimal" min="1" max="4" step="0.01" required data-submitted-rating="<?php echo e(number_format($baseCoreAverages[$i],2,'.','')); ?>" name="core_adjustments[<?php echo $i; ?>]" aria-label="Final reviewed rating for <?php echo e($value['name']); ?>" value="<?php echo e($curBehVal); ?>">
                 <?php else: echo number_format($candidate['item_averages'][$i],2); endif; ?></td><td class="kra-justification-col kra-justification-cell<?php echo $coreAnyAltered ? '' : ' d-none'; ?>"<?php echo $coreAnyAltered ? '' : ' hidden'; ?>>
                 <?php if ($reviewEditableCore): ?><textarea form="annualConsolidationForm" class="form-control form-control-sm kra-justification-input<?php echo $behAltered ? '' : ' d-none'; ?>" name="behavior_justification[<?php echo $i; ?>]" rows="1" maxlength="1000" aria-label="Justification for <?php echo e($value['name']); ?>" placeholder="Reason for change…"<?php echo $behAltered ? '' : ' hidden disabled'; ?>><?php echo e($_POST['behavior_justification'][$i] ?? ($behAltered ? ($savedCoreJustifications[$i] ?? '') : '')); ?></textarea><span class="text-muted small kra-justification-unchanged<?php echo $behAltered ? ' d-none' : ''; ?>"<?php echo $behAltered ? ' hidden' : ''; ?>>—</span>
@@ -1187,7 +1209,14 @@ require_once __DIR__ . '/header.php';
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.annual-page [data-bs-toggle="tooltip"]').forEach(button => {
-        bootstrap.Tooltip.getOrCreateInstance(button, { trigger:'hover focus', container:'body' });
+        bootstrap.Tooltip.getOrCreateInstance(button, { trigger:'hover focus', container:'body', delay: { show: 80, hide: 0 } });
+    });
+    document.querySelectorAll('.annual-page [data-bs-toggle="tab"]').forEach(tab => {
+        tab.addEventListener('hide.bs.tab', () => {
+            document.querySelectorAll('.annual-page [data-bs-toggle="tooltip"]').forEach(el => {
+                bootstrap.Tooltip.getInstance(el)?.hide();
+            });
+        });
     });
 });
 <?php if ($executiveKraOnly && $view==='rate'): ?>
