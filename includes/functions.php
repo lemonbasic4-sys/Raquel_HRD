@@ -3933,9 +3933,8 @@ function canViewEvaluationTemplates($context)
 {
     if (!$context) return false;
     if (($context['role'] ?? '') === 'HR Staff') return !empty($context['staff_form_access']);
-    if (!empty($context['is_ceo'])) return true;
+    if (!empty($context['is_ceo']) || ($context['role'] ?? '') === 'President and CEO') return false;
     return in_array((string)($context['role'] ?? ''), [
-        'President and CEO',
         'HR Manager',
         'HR Supervisor',
     ], true) || !empty($context['can_create_templates']);

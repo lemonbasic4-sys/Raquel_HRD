@@ -3,7 +3,7 @@
 
 
 <?php
-if (isset($_SESSION['role']) && $_SESSION['role'] === 'Employee'): 
+if (isset($_SESSION['role']) && $_SESSION['role'] === 'Employee' && empty($is_ceo_employee_portal)):
     $curr_p = $current_page ?? basename($_SERVER['PHP_SELF']);
     $employeePerformanceNavItem = null;
     foreach (($sidebar_menus ?? []) as $sectionItems) {
@@ -57,11 +57,15 @@ if (isset($_SESSION['role']) && $_SESSION['role'] === 'Employee'):
     </nav>
 <?php endif; ?>
 
-<?php if (($_SESSION['role'] ?? '') === 'President and CEO' && empty($is_hr_personnel) && basename(dirname($_SERVER['SCRIPT_NAME'])) === 'employee'): ?>
+<?php if (!empty($is_ceo_employee_portal) && empty($is_hr_personnel) && basename(dirname($_SERVER['SCRIPT_NAME'])) === 'employee'): ?>
     <nav class="employee-bottom-nav d-md-none" aria-label="Employee Portal Navigation">
-        <a href="<?php echo BASE_URL; ?>/employee/evaluation-templates.php" class="nav-item <?php echo (($current_page ?? '') === 'evaluation-templates.php') ? 'active' : ''; ?>">
+        <a href="<?php echo BASE_URL; ?>/employee/dashboard.php" class="nav-item <?php echo (($current_page ?? '') === 'dashboard.php') ? 'active' : ''; ?>">
+            <i class="fas fa-home nav-icon"></i>
+            <span class="nav-label">Home</span>
+        </a>
+        <a href="<?php echo BASE_URL; ?>/employee/succession-planning.php" class="nav-item <?php echo (($current_page ?? '') === 'succession-planning.php') ? 'active' : ''; ?>">
             <i class="fas fa-file-alt nav-icon"></i>
-            <span class="nav-label">Evaluation Forms</span>
+            <span class="nav-label">Succession Planning</span>
         </a>
     </nav>
 <?php endif; ?>
@@ -480,7 +484,7 @@ if (in_array($_ft_role, ['HR Manager', 'HR Supervisor', 'HR Staff', 'Admin'])):
 <!-- Global UX feedback system — loaded for all HRIS and Admin roles -->
 <script src="<?php echo BASE_URL; ?>/assets/js/employee-portal-feedback.js?v=<?php echo time(); ?>" defer></script>
 <?php endif; ?>
-<?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'Employee'): ?>
+<?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'Employee' && empty($is_ceo_employee_portal)):?>
 <!-- Employee Portal UX JS utilities — deferred for performance -->
 <script src="<?php echo BASE_URL; ?>/assets/js/auto-save.js?v=<?php echo time(); ?>" defer></script>
 <script src="<?php echo BASE_URL; ?>/assets/js/form-validation.js?v=<?php echo time(); ?>" defer></script>

@@ -61,6 +61,26 @@ if (isset($_SESSION['user_id'])) {
     }
 }
 
+// Personal evaluation pages are outside the CEO approval workflow.
+$portalScript = $_SERVER['SCRIPT_NAME'] ?? '';
+if (in_array($_SESSION['role'] ?? '', ['Employee', 'President and CEO'], true)
+    && in_array(substr($portalScript, strlen(BASE_URL)), [
+        '/employee/self-rating.php', '/employee/my-performance.php',
+        '/employee/evaluation-history.php', '/employee/evaluation-history-view.php',
+        '/employee/ajax/get-my-performance.php',
+    ], true)) {
+    require_once __DIR__ . '/succession-endorsements.php';
+    if (successionIsCeoUser($conn, $uid)) {
+        if (basename($portalScript) === 'get-my-performance.php') {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            exit(json_encode(['success' => false, 'error' => 'Access denied']));
+        }
+        header('Location: ' . BASE_URL . '/employee/succession-planning.php');
+        exit;
+    }
+}
+
 /**
  * Check if current user has the required role.
  * 

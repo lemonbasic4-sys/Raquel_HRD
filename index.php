@@ -33,8 +33,6 @@ if (isset($_SESSION['user_id'])) {
             header("Location: " . BASE_URL . "/staff/dashboard.php");
             break;
         case 'President and CEO':
-            header("Location: " . BASE_URL . "/employee/evaluation-templates.php");
-            break;
         case 'Employee':
             header("Location: " . BASE_URL . "/employee/dashboard.php");
             break;
@@ -152,8 +150,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         header("Location: " . BASE_URL . "/staff/dashboard.php");
                         break;
                     case 'President and CEO':
-                        header("Location: " . BASE_URL . "/employee/evaluation-templates.php");
-                        break;
                     case 'Employee':
                         header("Location: " . BASE_URL . "/employee/dashboard.php");
                         break;

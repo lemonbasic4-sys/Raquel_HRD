@@ -3,6 +3,7 @@ $page_title = 'My Dashboard';
 require_once '../includes/session-check.php';
 checkRole(['Employee']);
 require_once '../includes/functions.php';
+require_once '../includes/succession-endorsements.php';
 if (!ensureHierarchicalEvaluationSchema($conn)) {
     http_response_code(500);
     exit('Evaluation template schema is unavailable.');
@@ -480,6 +481,27 @@ function movementIcon(string $type): string {
     <!-- COLUMN 1: My Evaluation Status -->
     <div class="col-12 col-lg-6 d-flex flex-column">
 
+        <?php if (!empty($is_ceo_employee_portal)): ?>
+        <section class="content-card h-100" aria-labelledby="approval-heading">
+            <div class="content-card-header">
+                <h2 class="content-card-title" id="approval-heading">
+                    <i class="fas fa-clipboard-check" aria-hidden="true"></i> Approvals
+                </h2>
+            </div>
+            <div class="content-card-body approval-links">
+                <a href="<?= BASE_URL ?>/employee/succession-planning.php">
+                    <i class="fas fa-user-tie approval-icon" aria-hidden="true"></i>
+                    <span>Succession Planning <small class="approval-count"><?= (int) $_ceo_succession_pending ?> pending</small></span>
+                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                </a>
+                <a href="<?= BASE_URL ?>/employee/team-evaluation-packages.php">
+                    <i class="fas fa-layer-group approval-icon" aria-hidden="true"></i>
+                    <span>Performance Evaluation</span>
+                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                </a>
+            </div>
+        </section>
+        <?php else: ?>
         <!-- Current Evaluation Status -->
         <div class="content-card mb-4">
             <div class="content-card-header">
@@ -748,6 +770,7 @@ function movementIcon(string $type): string {
                 <?php endif; ?>
             </div>
         </div>
+        <?php endif; ?>
     </div>
 
     <!-- COLUMN 2: Career Timeline -->
@@ -881,6 +904,45 @@ function movementIcon(string $type): string {
 
 
 <style>
+.approval-links {
+    display: grid;
+    gap: .625rem;
+    align-content: start;
+}
+.approval-links > a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: .8rem;
+    align-items: center;
+    padding: .8rem 1rem;
+    border: 1px solid #d9e2d5;
+    border-radius: .8rem;
+    color: #233820;
+    background: #fafcf9;
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+}
+.approval-links > a:hover, .approval-links > a:focus-visible {
+    background: #eef4e9;
+    border-color: #869b79;
+}
+.approval-links > a:focus-visible {
+    outline: 2px solid #49653b;
+    outline-offset: 2px;
+}
+.approval-icon {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: .65rem;
+    background: #e4eddf;
+    color: #395b30;
+}
+.approval-links .fa-chevron-right { color: #65765e; font-size: .8rem; }
+.approval-count { display: block; margin-top: .18rem; color: #556550; font-weight: 500; }
+
 .employee-latest-score .badge {
     max-width: 100%;
     white-space: normal;

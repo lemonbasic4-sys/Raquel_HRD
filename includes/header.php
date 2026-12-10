@@ -464,7 +464,9 @@ switch ($effective_role) {
         // ── Section 4: Career (rank-based) ─────────────────────────────────
         $menu_career = [];
         require_once __DIR__ . '/succession-endorsements.php';
-        if (successionIsCeoUser($conn, (int)($_SESSION['user_id'] ?? 0))) {
+        $is_ceo_employee_portal = successionIsCeoUser($conn, (int)($_SESSION['user_id'] ?? 0));
+        if ($is_ceo_employee_portal) {
+            $menu_evaluations = [];
             $_ceo_succession_pending = 0;
             try {
                 $r = $conn->query("SELECT COUNT(*) AS c FROM succession_endorsements WHERE status='Pending CEO Approval'");
@@ -797,7 +799,7 @@ if (in_array($effective_role, ['HR Staff', 'HR Supervisor', 'HR Manager'], true)
         </div>
 
         <nav class="sidebar-nav" id="sidebar-nav">
-            <?php foreach ($sidebar_menus as $label => $items): ?>
+            <?php foreach (array_filter($sidebar_menus) as $label => $items): ?>
                 <div class="nav-label"><?php echo e($label); ?></div>
                 <?php foreach ($items as $item): ?>
                     <?php
@@ -1016,11 +1018,13 @@ if (in_array($effective_role, ['HR Staff', 'HR Supervisor', 'HR Manager'], true)
                             }
                         ?>
                         <?php endif; ?>
+                        <?php if (empty($is_ceo_employee_portal)): ?>
                         <li>
                             <a class="dropdown-item d-flex align-items-center" href="<?php echo BASE_URL; ?>/employee/my-performance.php" style="font-size:0.82rem; padding: 6px 10px;">
                                 <i class="fas fa-chart-line me-2" style="width: 18px; text-align: center;"></i>My Performance
                             </a>
                         </li>
+                        <?php endif; ?>
                         <?php
                         // Add other currently authorized sidebar tools to the existing mobile gear menu.
                         $_mobile_gear_skip_pages = ['dashboard.php', 'my-employment.php', 'self-rating.php', 'team-evaluation-packages.php', 'performance-evaluation.php',
