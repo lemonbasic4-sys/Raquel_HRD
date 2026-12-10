@@ -264,7 +264,8 @@ if ($cycle && !$evaluationId && !$historyView && $view === 'peers'
     && (int)$cycle['department_id'] === (int)$actor['department_id']) {
     if (!empty($cycle['individual_evaluation_id'])) {
         // Individual cycles exist only after submission. Start with the eligible department roster.
-        $selfRatingRoster = annualQuery($conn, "SELECT COALESCE(NULLIF(j.job_title,''), NULLIF(e.job_title,''), 'Unassigned position') AS position_name,
+        $selfRatingRoster = annualQuery($conn, "SELECT e.regularization_effective_date, e.probationary_eligible_at, e.hire_date,
+            COALESCE(NULLIF(j.job_title,''), NULLIF(e.job_title,''), 'Unassigned position') AS position_name,
             EXISTS (SELECT 1 FROM annual_evaluation_members m
                 JOIN annual_evaluation_cycles c ON c.cycle_id=m.cycle_id
                 WHERE m.employee_id=e.employee_id AND m.evaluation_id IS NOT NULL
@@ -278,7 +279,8 @@ if ($cycle && !$evaluationId && !$historyView && $view === 'peers'
               AND (d.department_name<>'Office of the President' OR j.reports_to IS NOT NULL)
             ORDER BY j.rank_category_id,j.job_title", [$cycle['period_start'], $cycle['period_end'], $cycle['department_id']]);
         $departmentSize = count($selfRatingRoster);
-        $pendingMembers = array_filter($selfRatingRoster, static fn($row) => !$row['submitted']);
+        $pendingMembers = array_filter($selfRatingRoster, static fn($row) =>
+            !$row['submitted'] && annualIsEligibleForPeriod($row, $cycle['period_end']));
     } else {
         $pendingMembers = array_filter($members, static fn($row) => !$row['evaluation_id']);
     }
