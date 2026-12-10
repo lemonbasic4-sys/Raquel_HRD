@@ -635,6 +635,8 @@ function notifyHrStaffOfTemplateChange($conn, $template_id, $event): void
     $recipients = $conn->query("SELECT user_id FROM users WHERE role = 'HR Staff' AND is_active = 1 AND deleted_at IS NULL");
     if (!$recipients) return;
     while ($recipient = $recipients->fetch_assoc()) {
+        require_once __DIR__ . '/staff-employee-access.php';
+        if (!staffCanManageEmployees($conn, (int) $recipient['user_id'])) continue;
         createNotification($conn, (int) $recipient['user_id'], 'Evaluation Form ' . $event,
             "{$name} ({$department}) was {$event}. Check the form library for the current version.",
             $link, 'templates', 0);
@@ -3868,6 +3870,10 @@ function getEvaluationTemplateCreatorContext($conn, $user_id)
     if (!$context) return null;
 
     $role = (string) $context['role'];
+    if ($role === 'HR Staff') {
+        require_once __DIR__ . '/staff-employee-access.php';
+        $context['staff_form_access'] = staffCanManageEmployees($conn, $user_id);
+    }
     $is_ceo = $role === 'President and CEO'
         || (in_array((int)($context['rank_category_id'] ?? 0), [1, 2], true)
             && preg_match('/president|chief executive officer|\bceo\b/i', (string)($context['position_title'] ?? '')));
@@ -3926,12 +3932,12 @@ function getEvaluationTemplateCreatorPositionIds($conn, $context): array
 function canViewEvaluationTemplates($context)
 {
     if (!$context) return false;
+    if (($context['role'] ?? '') === 'HR Staff') return !empty($context['staff_form_access']);
     if (!empty($context['is_ceo'])) return true;
     return in_array((string)($context['role'] ?? ''), [
         'President and CEO',
         'HR Manager',
         'HR Supervisor',
-        'HR Staff',
     ], true) || !empty($context['can_create_templates']);
 }
 

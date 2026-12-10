@@ -171,7 +171,7 @@ require_once '../includes/header.php';
             </div>
         </div>
         <p class="text-white-50 small mb-0">
-            <i class="fas fa-info-circle me-1"></i>Authorize individual HR Staff, HR Supervisor, and HR Manager accounts to access Evaluation Consolidation.
+            <i class="fas fa-info-circle me-1"></i>Authorize individual HR Staff, HR Supervisor, and HR Manager accounts to access Evaluation Consolidation. Authorized HR Staff can also view the Form Library.
         </p>
     </div>
 
@@ -358,8 +358,8 @@ document.getElementById('staffAccessModal')?.addEventListener('show.bs.modal', f
     const revoke = action === 'revoke';
     document.getElementById('grantStaffAccessTitle').textContent = revoke ? 'Revoke HR account authorization?' : 'Grant HR account authorization?';
     document.getElementById('grantStaffAccessNote').textContent = revoke
-        ? 'This account will lose access to Evaluation Consolidation. For HR Staff, employee profiles will become view-only.'
-        : 'This account will gain access to Evaluation Consolidation. HR Staff will also be able to submit employee additions and profile changes for HR Manager approval.';
+        ? 'This account will lose access to Evaluation Consolidation. For HR Staff, the Form Library will be hidden and employee profiles will become view-only.'
+        : 'This account will gain access to Evaluation Consolidation. HR Staff will also be able to view the Form Library and submit employee additions and profile changes for HR Manager approval.';
     confirmButton.className = revoke ? 'btn btn-danger' : 'btn btn-success';
     confirmButton.textContent = revoke ? 'Revoke access' : 'Grant access';
     confirmButton.value = action;

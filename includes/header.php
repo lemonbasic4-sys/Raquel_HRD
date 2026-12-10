@@ -236,7 +236,7 @@ switch ($effective_role) {
             ],
             'EVALUATIONS & MONITORING' => [
                 ['icon' => 'fas fa-tasks', 'label' => 'Evaluation Tracker', 'url' => BASE_URL . '/staff/package-tracker.php', 'page' => 'package-tracker.php'],
-                ['icon' => 'fas fa-file-alt', 'label' => 'Forms', 'url' => BASE_URL . '/staff/templates.php', 'page' => 'templates.php'],
+                ...($staff_has_manage_access ? [['icon' => 'fas fa-file-alt', 'label' => 'Forms', 'url' => BASE_URL . '/staff/templates.php', 'page' => 'templates.php']] : []),
                 ['icon' => 'fas fa-history', 'label' => 'Evaluation History', 'url' => BASE_URL . '/staff/evaluation-history.php', 'page' => 'evaluation-history.php'],
             ],
             'CAREER' => [

@@ -3,6 +3,10 @@ $page_title = 'Form Viewing';
 require_once '../includes/session-check.php';
 checkRole(['HR Staff']);
 require_once '../includes/functions.php';
+require_once '../includes/staff-employee-access.php';
+if (!staffCanManageEmployees($conn, (int) $_SESSION['user_id'])) {
+    redirectWith(BASE_URL . '/staff/dashboard.php', 'danger', 'Your account is not authorized to view evaluation forms.');
+}
 if (!ensureHierarchicalEvaluationSchema($conn)) {
     http_response_code(500);
     exit('Evaluation template schema is unavailable.');
