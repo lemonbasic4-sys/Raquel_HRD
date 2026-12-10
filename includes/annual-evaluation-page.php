@@ -243,6 +243,23 @@ $members=$cycle ? annualQuery($conn,"SELECT m.*, $memberReviewerSql AS reviewer_
     ORDER BY COALESCE(jt.rank_category_id,999),m.position_id,e.last_name,e.first_name",
     [(int)$actor['employee_id']]) : [];
 $own=array_values(array_filter($members,static fn($m)=>(int)$m['employee_id']===(int)$actor['employee_id']));
+$submissionRanks = [];
+if ($cycle && !$evaluationId && !$historyView && $view === 'peers'
+    && (int)$cycle['department_id'] === (int)$actor['department_id']) {
+    // An individual cycle starts on first submission and keeps that timestamp on revision.
+    $rankedSubmissions = annualQuery($conn, "SELECT m.evaluation_id,
+            IF(c.individual_evaluation_id>0,c.started_at,ev.submitted_date) AS submitted_at,
+            ROW_NUMBER() OVER (PARTITION BY c.period_start,c.period_end
+                ORDER BY IF(c.individual_evaluation_id>0,c.started_at,ev.submitted_date),m.member_id) AS submission_rank
+        FROM annual_evaluation_members m
+        JOIN annual_evaluation_cycles c ON c.cycle_id=m.cycle_id
+        JOIN evaluations ev ON ev.evaluation_id=m.evaluation_id
+        WHERE c.department_id=? AND c.cancelled_at IS NULL AND ev.deleted_at IS NULL
+          AND IF(c.individual_evaluation_id>0,c.started_at,ev.submitted_date) IS NOT NULL
+          AND ((? > 0 AND c.individual_evaluation_id>0) OR c.cycle_id=?)",
+        [$cycle['department_id'], (int)$cycle['individual_evaluation_id'], $cycleId]);
+    $submissionRanks = array_column($rankedSubmissions, null, 'evaluation_id');
+}
 $departmentCompletedScores=[];
 foreach ($members as $scoreMember) {
     if ((int)$scoreMember['current_version']<1 || !empty($scoreMember['revision_pending'])
@@ -457,7 +474,9 @@ require_once __DIR__ . '/header.php';
                 if ($view!=='peers' && (!$target || !annualCanFinalize($conn,$actor,$target))) continue;
 
                 ?>
-                <tr data-annual-state="<?php echo $m['revision_pending'] ? 'revision' : ($m['current_version'] ? 'finalized' : 'pending'); ?>" data-annual-submitted="<?php echo $m['evaluation_id'] ? '1' : '0'; ?>"><td><?php echo e($m['first_name'].' '.$m['last_name']); ?><?php if ($view==='peers' && $isOwnRow): ?> <span class="annual-you-indicator" aria-label="Your evaluation"><i class="fas fa-user-check" aria-hidden="true"></i>You</span><?php endif; ?><?php if ($view==='peers' && !$historyView): ?><small class="peer-mobile-score"><?php echo !$m['evaluation_id'] ? 'Self-rating pending' : ($isOwnRow ? 'Your evaluation' : ($isPresidentExecutiveQueue ? (($m['rated'] || !empty($target['head_approved_by'])) ? 'Approved' : 'Pending approval') : ($m['rated'] ? '360 submitted' : '360 to do'))); ?></small><?php endif; ?></td><td><?php echo e($m['position_name']); ?></td>
+                <tr data-annual-state="<?php echo $m['revision_pending'] ? 'revision' : ($m['current_version'] ? 'finalized' : 'pending'); ?>" data-annual-submitted="<?php echo $m['evaluation_id'] ? '1' : '0'; ?>"><td><?php if ($submission = $submissionRanks[$m['evaluation_id']] ?? null): ?>
+                    <span tabindex="0" data-bs-toggle="tooltip" title="#<?= (int)$submission['submission_rank'] ?> &middot; <?= e(formatDateTime($submission['submitted_at'], 'M j, Y g:i:s A')) ?>"><?= e($m['first_name'].' '.$m['last_name']) ?></span>
+                    <?php else: echo e($m['first_name'].' '.$m['last_name']); endif; ?><?php if ($view==='peers' && $isOwnRow): ?> <span class="annual-you-indicator" aria-label="Your evaluation"><i class="fas fa-user-check" aria-hidden="true"></i>You</span><?php endif; ?><?php if ($view==='peers' && !$historyView): ?><small class="peer-mobile-score"><?php echo !$m['evaluation_id'] ? 'Self-rating pending' : ($isOwnRow ? 'Your evaluation' : ($isPresidentExecutiveQueue ? (($m['rated'] || !empty($target['head_approved_by'])) ? 'Approved' : 'Pending approval') : ($m['rated'] ? '360 submitted' : '360 to do'))); ?></small><?php endif; ?></td><td><?php echo e($m['position_name']); ?></td>
                     <td><span class="annual-status-pill <?php echo $m['evaluation_id'] ? 'is-complete' : 'is-waiting'; ?>"><?php echo $m['evaluation_id'] ? 'Submitted' : 'Awaiting self-rating'; ?></span></td>
                     <td><?php if ($isPresidentExecutiveQueue): $presDone = !empty($m['rated']) || !empty($target['head_approved_by']); ?><span class="annual-status-pill <?php echo $presDone ? 'is-complete' : 'is-pending'; ?>"><?php echo $presDone ? 'Approved · Locked' : 'Pending approval'; ?></span><?php elseif ($view==='peers'): ?><span class="annual-status-pill <?php echo $isOwnRow ? ($m['evaluation_id'] ? 'is-self' : 'is-waiting') : ($m['rated'] ? 'is-complete' : 'is-waiting'); ?>"><?php echo $isOwnRow ? ($m['evaluation_id'] ? 'Self-rating included' : 'Awaiting self-rating') : ($m['rated'] ? 'Submitted · Locked' : 'Not submitted'); ?></span><?php else: echo (int)$m['received'].' / '.max(0,count($members)-1); endif; ?></td>
                     <?php if ($view==='peers'): $receivedCount=(int)$m['received']; $expectedCount=annualExpectedPeers($conn,(int)$m['cycle_id'],(int)$m['employee_id']); ?>
