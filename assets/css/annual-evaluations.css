@@ -462,3 +462,94 @@
     }
     .annual-page :is(#annualRatingForm,#annualPresidentAgreeForm) .annual-rating-step-actions>.btn i { flex-shrink:0; }
 }
+
+/* Simplified Annual review overview & status progress */
+.annual-review-top {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:12px;
+}
+.annual-review-identity { min-width:0; }
+.annual-back-link {
+    display:inline-flex;
+    align-items:center;
+    font-size:.8rem;
+    font-weight:600;
+    color:#29511f;
+    text-decoration:none;
+    margin-bottom:6px;
+}
+.annual-back-link:hover { color:#082e06; text-decoration:underline; }
+.annual-review-meta {
+    font-size:.84rem;
+    color:#556654;
+    line-height:1.5;
+}
+.annual-status-summary-box {
+    padding:14px 16px;
+    border:1px solid #dce5d7;
+    border-radius:12px;
+    background:#f7faf4;
+}
+.annual-progress-steps {
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:12px;
+}
+.annual-progress-step {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:12px 14px;
+    border:1px solid #e2e8f0;
+    border-radius:10px;
+    background:#fff;
+}
+.annual-progress-step strong {
+    display:block;
+    font-size:.85rem;
+    color:#18301b;
+}
+.annual-progress-step small {
+    display:block;
+    font-size:.76rem;
+    color:#5d6c5d;
+}
+.annual-progress-step-icon {
+    display:grid;
+    place-items:center;
+    width:32px;
+    height:32px;
+    flex-shrink:0;
+    border-radius:999px;
+    font-size:.8rem;
+    background:#edf1f5;
+    color:#425368;
+}
+.annual-progress-step.is-done {
+    border-color:#c4dec8;
+    background:#f6fbf7;
+}
+.annual-progress-step.is-done .annual-progress-step-icon {
+    background:#1c6b32;
+    color:#fff;
+}
+.annual-progress-step.is-ready {
+    border-color:#bfd4ed;
+    background:#f4f9ff;
+}
+.annual-progress-step.is-ready .annual-progress-step-icon {
+    background:#234c7b;
+    color:#fff;
+}
+.annual-version-item {
+    padding:10px 14px;
+    border:1px solid #e2e8f0;
+    border-radius:10px;
+    background:#fafcf9;
+}
+@media(max-width:767px) {
+    .annual-progress-steps { grid-template-columns:1fr; }
+}

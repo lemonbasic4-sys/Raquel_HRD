@@ -76,7 +76,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             quarterlyReturnEvaluation($conn,$actor,(int)($_POST['return_evaluation_id'] ?? 0),(string)($_POST['return_reason'] ?? ''));
             redirectWith(quarterlyUrl($actor,'?view=peers'),'success','Evaluation returned. Earlier 360 ratings will be cleared when the employee resubmits.');
         } elseif (($_POST['action'] ?? '') === 'finalize') {
-            quarterlyFinalize($conn,$actor,$evaluationId,(array)($_POST['kra'] ?? []),trim($_POST['remarks'] ?? ''),(string)($_POST['review_token'] ?? ''),(array)($_POST['core_adjustments'] ?? []));
+            $savedKraRatings = [];
+            foreach (quarterlyKraRows($conn, $evaluationId) as $krRow) {
+                $savedKraRatings[(int)$krRow['score_id']] = (float)$krRow['rating'];
+            }
+            quarterlyFinalize($conn,$actor,$evaluationId,$savedKraRatings,trim($_POST['remarks'] ?? ''),(string)($_POST['review_token'] ?? ''),[]);
             redirectWith(quarterlyUrl($actor,'?view=results&evaluation_id='.$evaluationId),'success','Quarterly evaluation finalized. The approved version was recorded.');
         } else {
             throw new DomainException('Review the rating summary and confirm before submitting.');
@@ -701,27 +705,22 @@ require_once __DIR__ . '/header.php';
                 <button class="active" id="quarterlyKraTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#quarterlyKraPanel" aria-controls="quarterlyKraPanel" aria-selected="true"><i class="fas fa-chart-pie me-2"></i>Key Result Areas (KRA) <span><?php echo count($kra); ?></span></button>
                 <button id="quarterlyCoreTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#quarterlyCorePanel" aria-controls="quarterlyCorePanel" aria-selected="false"><i class="fas fa-users me-2"></i>Core Behaviors &amp; Values <span>8</span></button>
                 <button id="quarterlyPlanTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#quarterlyPlanPanel" aria-controls="quarterlyPlanPanel" aria-selected="false"><i class="fas fa-seedling me-2" aria-hidden="true"></i>Developmental Plan <span><?php echo count($quarterlyDevPlans); ?></span></button>
-                <button id="quarterlyDecisionTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#quarterlyDecisionPanel" aria-controls="quarterlyDecisionPanel" aria-selected="false"><i class="fas fa-file-signature me-2"></i>Consolidation &amp; Final Score</button>
+                <button id="quarterlyDecisionTab" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#quarterlyDecisionPanel" aria-controls="quarterlyDecisionPanel" aria-selected="false"><i class="fas fa-file-signature me-2"></i><?php echo $editable ? 'Approve / Return' : 'Review Status'; ?></button>
             </div>
             <div class="tab-content p-4">
             <div class="tab-pane show active" id="quarterlyKraPanel" role="tabpanel" aria-labelledby="quarterlyKraTab" tabindex="0">
-            <?php if ($editable): ?><div class="alert alert-info"><strong>How to Adjust Ratings:</strong> Enter the evaluator adjusted rating between 1.00 and 4.00. The proposed final score recalculates automatically.</div><?php endif; ?>
             <h3 class="h5 quarterly-review-section" id="quarterlyKra"><span><i class="fas fa-chart-pie me-2"></i>Key Result Areas (KRA)</span><small>KRA Weight: 80%</small></h3>
-            <div class="table-responsive quarterly-score-table-wrap"><table class="table align-middle quarterly-score-table"><thead><tr><th>Criterion</th><th class="text-end">Weight</th><th class="text-end">Submitted rating</th><th class="text-end"><?php echo $editable ? 'Reviewed rating' : 'Final rating'; ?></th></tr></thead><tbody>
-            <?php foreach ($kra as $row): ?><tr><td><strong><?php echo e($row['criterion_name']); ?></strong><?php if (!empty($row['kpi_description'])): ?><small><?php echo e($row['kpi_description']); ?></small><?php endif; ?></td><td class="text-end"><?php echo number_format((float)$row['weight'],2); ?>%</td><td class="text-end"><?php echo number_format((float)$row['self_rating'],2); ?></td><td class="text-end">
-                <?php if ($editable): ?><input class="form-control quarterly-number" type="number" inputmode="decimal" min="1" max="4" step="0.01" required data-weight="<?php echo e($row['weight']); ?>" name="kra[<?php echo (int)$row['score_id']; ?>]" aria-label="Reviewed rating for <?php echo e($row['criterion_name']); ?>" value="<?php echo e($_POST['kra'][$row['score_id']] ?? $row['rating']); ?>">
-                <?php else: echo number_format((float)$row['rating'],2); endif; ?></td></tr><?php endforeach; ?></tbody>
+            <div class="table-responsive quarterly-score-table-wrap"><table class="table align-middle quarterly-score-table"><thead><tr><th>Criterion</th><th class="text-end">Weight</th><th class="text-end">Submitted rating</th><th class="text-end">Reviewed / Final rating</th></tr></thead><tbody>
+            <?php foreach ($kra as $row): ?><tr><td><strong><?php echo e($row['criterion_name']); ?></strong><?php if (!empty($row['kpi_description'])): ?><small><?php echo e($row['kpi_description']); ?></small><?php endif; ?></td><td class="text-end"><?php echo number_format((float)$row['weight'],2); ?>%</td><td class="text-end"><?php echo number_format((float)$row['self_rating'],2); ?></td><td class="text-end fw-semibold"><?php echo number_format((float)$row['rating'],2); ?></td></tr><?php endforeach; ?></tbody>
                 <tfoot><tr><th colspan="2">Key Result Areas (KRA) total</th><td class="text-end"><?php echo number_format($submittedKraTotal,2); ?></td><td class="text-end"><strong id="quarterlyReviewedKraTotal"><?php echo number_format($candidate['kra'],2); ?></strong><small>Weight: 80%</small></td></tr></tfoot></table></div>
             </div>
             <div class="tab-pane" id="quarterlyCorePanel" role="tabpanel" aria-labelledby="quarterlyCoreTab" tabindex="0">
             <h3 class="h5 quarterly-review-section" id="quarterly360"><span><i class="fas fa-users me-2"></i>Core Behaviors &amp; Values · 360 Results</span><small>Behavior Weight: 20%</small></h3>
             <p class="small text-muted"><?php echo $named ? 'Rater names are visible to authorized consolidators only.' : 'Coworker identities are hidden. Employee labels identify anonymous responses only.'; ?></p>
             <div class="table-responsive quarterly-score-table-wrap"><table class="table quarterly-score-table quarterly-core-score-table"><thead><tr><th>Criterion</th><th class="text-end">Self-rating</th>
-                <?php foreach ($peers as $i=>$p): ?><th class="text-end"><?php echo e($named ? $p['rater_name'] : 'Employee '.($i+1)); ?></th><?php endforeach; ?><th class="text-end"><?php echo $editable ? 'Final reviewed rating' : 'Combined average'; ?></th></tr></thead><tbody>
+                <?php foreach ($peers as $i=>$p): ?><th class="text-end"><?php echo e($named ? $p['rater_name'] : 'Employee '.($i+1)); ?></th><?php endforeach; ?><th class="text-end">Combined average</th></tr></thead><tbody>
             <?php foreach (quarterlyCoreValues() as $i=>$value): ?><tr><td><strong><?php echo e($value['name']); ?></strong><small><?php echo e($value['kpi']); ?></small></td><td class="text-end"><?php echo number_format((float)$self[$i],2); ?></td>
-                <?php foreach ($peers as $p): $pScores=json_decode($p['scores_json'],true); ?><td><?php echo number_format((float)$pScores[$i],2); ?></td><?php endforeach; ?><td>
-                <?php if ($editable): ?><input form="quarterlyConsolidationForm" class="form-control quarterly-number quarterly-core-adjustment" type="number" inputmode="decimal" min="1" max="4" step="0.01" required name="core_adjustments[<?php echo $i; ?>]" aria-label="Final reviewed rating for <?php echo e($value['name']); ?>" value="<?php echo e($_POST['core_adjustments'][$i] ?? number_format($candidate['item_averages'][$i],2,'.','')); ?>">
-                <?php else: echo number_format($candidate['item_averages'][$i],2); endif; ?></td></tr><?php endforeach; ?>
+                <?php foreach ($peers as $p): $pScores=json_decode($p['scores_json'],true); ?><td><?php echo number_format((float)$pScores[$i],2); ?></td><?php endforeach; ?><td class="fw-semibold"><?php echo number_format($candidate['item_averages'][$i],2); ?></td></tr><?php endforeach; ?>
             </tbody><tfoot><tr><th colspan="<?php echo 2+count($peers); ?>">Core Behaviors &amp; Values total</th><td class="text-end"><strong id="quarterlyReviewedCoreTotal"><?php echo number_format($candidate['core'],2); ?></strong><small>Weight: 20%</small></td></tr></tfoot></table></div>
             </div>
             <div class="tab-pane" id="quarterlyPlanPanel" role="tabpanel" aria-labelledby="quarterlyPlanTab" tabindex="0">
@@ -738,10 +737,10 @@ require_once __DIR__ . '/header.php';
                     ? 'Approved KRA (80%) + combined Core Values result (20%). Later peer submissions update the overall score automatically. Previous score versions are preserved below.'
                     : 'This Quarterly evaluation has been finalized and approved (KRA 80% + Core Behaviors & Values 20%).' . ($versions ? ' Score version history is shown below.' : '');
             } elseif ($editable) {
-                $decisionHeading = $isFinalizedVersion ? 'Revise Final Quarterly Score' : 'Consolidation & Final Approval';
+                $decisionHeading = $isFinalizedVersion ? 'Revise Final Quarterly Score' : 'Review Summary & Final Decision';
                 $decisionMessage = $isFinalizedVersion
-                    ? 'Late 360 ratings were received. Review the updated Core Values average, adjust scores if needed, and re-finalize.'
-                    : 'Review the combined KRA (80%) and 360 Core Values (20%) summary below, enter your review remarks, and approve to finalize this evaluation.';
+                    ? 'Late 360 ratings were received. Review the updated summary below, enter your remarks, and approve to finalize.'
+                    : 'Ratings are view-only. Review the KRA, Core Behaviors & 360 results, and Developmental Plan, then approve to finalize.';
             } else {
                 $decisionHeading = 'Quarterly Review Status · Provisional';
                 if ($receivedPeerCount < $expected) {
@@ -769,11 +768,10 @@ require_once __DIR__ . '/header.php';
                     </div>
                     <div class="quarterly-head-review-score-total"><span>Overall score</span><strong id="quarterlyProposedTotal"><?php echo number_format($candidate['total'],2); ?></strong><small>KRA × 80% + Behavior × 20%</small></div>
                 </section>
-                <p class="small text-muted">Adjust each behavior’s combined score from 1.00 to 4.00 if needed. These reviewed Core Values scores and the reviewed KRA scores will be saved together in the finalized version.</p>
                 <label for="quarterlyRemarks" class="form-label fw-bold">Review remarks</label>
-                <textarea id="quarterlyRemarks" class="form-control mb-3" name="remarks" rows="3" placeholder="Explain adjustments, missing participation, or late revisions."><?php echo e($_POST['remarks'] ?? ''); ?></textarea>
+                <textarea id="quarterlyRemarks" class="form-control mb-3" name="remarks" rows="3" placeholder="Optional approval remarks (required if revising late scores)."><?php echo e($_POST['remarks'] ?? ''); ?></textarea>
                 <?php if (count($peers)<$expected): ?><p class="text-warning-emphasis" id="quarterlyParticipationNotice">Some raters have not submitted. Finalization is unavailable until all <?php echo $expected; ?> expected raters have submitted their 360 ratings (<?php echo count($peers); ?> received). Refresh this review after they submit.</p><?php endif; ?>
-                <button class="btn btn-success" type="submit" <?php echo count($peers)<$expected ? 'disabled aria-disabled="true" aria-describedby="quarterlyParticipationNotice"' : ''; ?>><?php echo $member['current_version'] ? 'Approve &amp; finalize revised Quarterly result' : 'Approve &amp; finalize Quarterly evaluation'; ?></button>
+                <button class="btn btn-success" type="submit" <?php echo count($peers)<$expected ? 'disabled aria-disabled="true" aria-describedby="quarterlyParticipationNotice"' : ''; ?>><i class="fas fa-check-circle me-2" aria-hidden="true"></i><?php echo $member['current_version'] ? 'Approve &amp; Finalize Revised Result' : 'Approve &amp; Finalize Evaluation'; ?></button>
             <?php endif; ?>
             </div></div>
         <?php if ($editable): ?></form><?php else: ?></section><?php endif; ?>
