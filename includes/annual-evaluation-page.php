@@ -258,6 +258,36 @@ if ($cycle && (int)$actor['department_id']!==(int)$cycle['department_id']) {
     }
     unset($executiveMember);
 }
+$pendingPositions = null;
+$departmentSize = count($members);
+if ($cycle && !$evaluationId && !$historyView && $view === 'peers'
+    && (int)$cycle['department_id'] === (int)$actor['department_id']) {
+    if (!empty($cycle['individual_evaluation_id'])) {
+        // Individual cycles exist only after submission. Start with the eligible department roster.
+        $selfRatingRoster = annualQuery($conn, "SELECT COALESCE(NULLIF(j.job_title,''), NULLIF(e.job_title,''), 'Unassigned position') AS position_name,
+            EXISTS (SELECT 1 FROM annual_evaluation_members m
+                JOIN annual_evaluation_cycles c ON c.cycle_id=m.cycle_id
+                WHERE m.employee_id=e.employee_id AND m.evaluation_id IS NOT NULL
+                  AND c.department_id=e.department_id AND c.cancelled_at IS NULL
+                  AND c.period_start=? AND c.period_end=?) AS submitted
+            FROM employees e
+            JOIN departments d ON d.department_id=e.department_id
+            LEFT JOIN job_titles j ON j.job_title_id=e.job_title_id
+            WHERE e.department_id=? AND e.is_active=1 AND e.deleted_at IS NULL
+              AND e.employment_status='Regular'
+              AND (d.department_name<>'Office of the President' OR j.reports_to IS NOT NULL)
+            ORDER BY j.rank_category_id,j.job_title", [$cycle['period_start'], $cycle['period_end'], $cycle['department_id']]);
+        $departmentSize = count($selfRatingRoster);
+        $pendingMembers = array_filter($selfRatingRoster, static fn($row) => !$row['submitted']);
+    } else {
+        $pendingMembers = array_filter($members, static fn($row) => !$row['evaluation_id']);
+    }
+    $pendingPositions = array_count_values(array_column($pendingMembers, 'position_name'));
+    $pendingLabels = [];
+    foreach ($pendingPositions as $position => $count) {
+        $pendingLabels[] = $count > 1 ? "$position ($count)" : $position;
+    }
+}
 $annualOutgoing=[];
 if ($cycle) {
     foreach (annualQuery($conn,'SELECT rater_employee_id,target_employee_id FROM annual_peer_submissions WHERE cycle_id=?',[$cycleId]) as $submission) {
@@ -397,10 +427,17 @@ require_once __DIR__ . '/header.php';
                         <div class="package-stat-icon" style="background:rgba(8,46,6,.08);color:var(--rp-forest-green,#082e06);"><i class="fas fa-chart-line" aria-hidden="true"></i></div>
                         <div class="package-stat-content"><strong><?php echo $departmentOverallScore===null ? '—' : number_format($departmentOverallScore,2).' / 4.00'; ?></strong><span><?php echo $isPresidentExecutiveQueue ? 'Direct reports overall score' : 'Department overall score'; ?></span><small><?php echo count($departmentCompletedScores); ?> of <?php echo count($members); ?> complete</small></div>
                     </div>
-                    <div class="package-stat" aria-label="<?php echo $isPresidentExecutiveQueue ? 'Direct reports' : 'Department size'; ?>: <?php echo count($members); ?> employees in this Annual cycle">
+                    <div class="package-stat" aria-label="<?php echo $isPresidentExecutiveQueue ? 'Direct reports' : 'Department size'; ?>: <?php echo $departmentSize; ?> employees in this Annual cycle">
                         <div class="package-stat-icon" style="background:rgba(8,46,6,.08);color:var(--rp-forest-green,#082e06);"><i class="fas fa-users" aria-hidden="true"></i></div>
-                        <div class="package-stat-content"><strong><?php echo count($members); ?> <?php echo count($members)===1 ? 'Employee' : 'Employees'; ?></strong><span><?php echo $isPresidentExecutiveQueue ? 'Direct reports' : 'Department size'; ?></span></div>
+                        <div class="package-stat-content"><strong><?php echo $departmentSize; ?> <?php echo $departmentSize===1 ? 'Employee' : 'Employees'; ?></strong><span><?php echo $isPresidentExecutiveQueue ? 'Direct reports' : 'Department size'; ?></span></div>
                     </div>
+                    <?php if ($pendingPositions !== null): ?>
+                    <div class="package-stat" tabindex="0" data-bs-toggle="tooltip" data-bs-container="body"
+                        title="<?= e($pendingLabels ? implode(', ', $pendingLabels) : 'All self-ratings submitted') ?>">
+                        <div class="package-stat-icon"><i class="fas fa-user-clock" aria-hidden="true"></i></div>
+                        <div class="package-stat-content"><strong><?= array_sum($pendingPositions) ?></strong><span>Pending self-ratings</span></div>
+                    </div>
+                    <?php endif; ?>
                 </div>
                 <?php endif; ?>
             </header>
@@ -478,13 +515,13 @@ require_once __DIR__ . '/header.php';
         ?>
         <div class="alert alert-warning mt-3" role="status">
             <?php if (!$hrisAccessAccounts): ?>
-                <strong>HRIS access account required.</strong> You do not have an HRIS account yet. Please contact your immediate head to request HRIS access so you can complete department peer ratings.
+                <strong>HRMS access account required.</strong> You do not have an HRMS account yet. Please contact your immediate head to request HRMS access so you can complete department peer ratings.
             <?php elseif (!$hasUsableHrisAccess): ?>
-                <strong>HRIS access unavailable.</strong> Your HRIS account is inactive or on hold. Please contact your immediate head for help restoring HRIS access so you can complete department peer ratings.
+                <strong>HRMS access unavailable.</strong> Your HRMS account is inactive or on hold. Please contact your immediate head for help restoring HRMS access so you can complete department peer ratings.
             <?php else: ?>
-                HR department peer ratings are completed through your HRIS account. Please sign in to HRIS to perform your peer ratings.
+                HR department peer ratings are completed through your HRMS account. Please sign in to HRMS to perform your peer ratings.
             <?php endif; ?>
-            Your Employee Portal remains available for self-rating and your results. Please contact your immediate head if you need access to HRIS.
+            Your Employee Portal remains available for self-rating and your results. Please contact your immediate head if you need access to HRMS.
         </div>
         <?php endif; ?>
         <?php if ($view==='peers' && !$historyView && $cycle && empty($cycle['individual_evaluation_id']) && annualCanOwnCycle($conn,$actor,(int)$cycle['department_id']) && empty($cycle['completed_at']) && !empty($cycle['ready_for_approval_at'])): ?>
@@ -1123,7 +1160,7 @@ require_once __DIR__ . '/header.php';
 <script src="<?php echo BASE_URL; ?>/assets/js/kra-justification-toggle.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/kra-justification-toggle.js'); ?>"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.annual-peer-help[data-bs-toggle="tooltip"]').forEach(button => {
+    document.querySelectorAll('.annual-page [data-bs-toggle="tooltip"]').forEach(button => {
         bootstrap.Tooltip.getOrCreateInstance(button, { trigger:'hover focus', container:'body' });
     });
 });

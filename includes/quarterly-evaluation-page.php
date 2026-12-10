@@ -403,13 +403,13 @@ require_once __DIR__ . '/header.php';
         ?>
         <div class="alert alert-warning mt-3" role="status">
             <?php if (!$hrisAccessAccounts): ?>
-                <strong>HRIS access account required.</strong> You do not have an HRIS account yet. Please contact your immediate head to request HRIS access so you can complete department peer ratings.
+                <strong>HRMS access account required.</strong> You do not have an HRMS account yet. Please contact your immediate head to request HRMS access so you can complete department peer ratings.
             <?php elseif (!$hasUsableHrisAccess): ?>
-                <strong>HRIS access unavailable.</strong> Your HRIS account is inactive or on hold. Please contact your immediate head for help restoring HRIS access so you can complete department peer ratings.
+                <strong>HRMS access unavailable.</strong> Your HRMS account is inactive or on hold. Please contact your immediate head for help restoring HRMS access so you can complete department peer ratings.
             <?php else: ?>
-                HR department peer ratings are completed through your HRIS account. Please sign in to HRIS to perform your peer ratings.
+                HR department peer ratings are completed through your HRMS account. Please sign in to HRMS to perform your peer ratings.
             <?php endif; ?>
-            Your Employee Portal remains available for self-rating and your results. Please contact your immediate head if you need access to HRIS.
+            Your Employee Portal remains available for self-rating and your results. Please contact your immediate head if you need access to HRMS.
         </div>
         <?php endif; ?>
         <?php if ($view==='peers' && !$historyView && $cycle && empty($cycle['individual_evaluation_id']) && quarterlyCanOwnCycle($conn,$actor,(int)$cycle['department_id']) && empty($cycle['completed_at']) && !empty($cycle['ready_for_approval_at'])): ?>
