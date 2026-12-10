@@ -490,7 +490,11 @@ require __DIR__ . '/header.php';
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($ev['behavior_criteria'] as $i => $crit): ?>
+                                <?php foreach ($ev['behavior_criteria'] as $i => $crit):
+                                    $selfBehScore = isset($ev['self_behaviors'][$i]) && is_numeric($ev['self_behaviors'][$i])
+                                        ? (float)$ev['self_behaviors'][$i]
+                                        : null;
+                                ?>
                                 <tr>
                                     <td class="text-center text-muted fw-semibold"><?php echo (int)$i + 1; ?></td>
                                     <td>
@@ -499,9 +503,15 @@ require __DIR__ . '/header.php';
                                             <small class="d-block text-muted"><?php echo e($crit['kpi']); ?></small>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="text-end"><?php echo isset($ev['self_behaviors'][$i]) ? number_format((float)$ev['self_behaviors'][$i], 2) : '—'; ?></td>
-                                    <?php foreach ($ev['peers_received'] as $peer): ?>
-                                        <td class="text-end"><?php echo isset($peer['scores'][$i]) ? number_format((float)$peer['scores'][$i], 2) : '—'; ?></td>
+                                    <td class="text-end"><?php echo $selfBehScore !== null ? number_format($selfBehScore, 2) : '—'; ?></td>
+                                    <?php foreach ($ev['peers_received'] as $pIdx => $peer):
+                                        $peerScoreVal = isset($peer['scores'][$i]) && is_numeric($peer['scores'][$i]) ? (float)$peer['scores'][$i] : null;
+                                        $peerJustif = trim((string)($peer['justifications'][$i] ?? ''));
+                                        $raterLabel = 'Rater ' . ((int)$pIdx + 1) . ' Justification';
+                                    ?>
+                                        <td class="text-end">
+                                            <?php echo renderRaterScoreWithJustification($peerScoreVal, $selfBehScore, $peerJustif, $raterLabel); ?>
+                                        </td>
                                     <?php endforeach; ?>
                                     <td class="text-end fw-bold"><?php echo isset($ev['item_averages'][$i]) ? number_format((float)$ev['item_averages'][$i], 2) : '—'; ?></td>
                                 </tr>
@@ -651,15 +661,48 @@ document.addEventListener('DOMContentLoaded', () => {
     const subtitleEl = document.getElementById('consolDetailModalSubtitle');
     const bodyEl = document.getElementById('consolDetailModalBody');
 
+    const disposeModalTooltips = () => {
+        if (!bodyEl || !window.bootstrap?.Tooltip) return;
+        bodyEl.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+            bootstrap.Tooltip.getInstance(el)?.dispose();
+        });
+    };
+
+    const initModalTooltips = () => {
+        if (!bodyEl || !window.bootstrap?.Tooltip) return;
+        bodyEl.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+            bootstrap.Tooltip.getOrCreateInstance(el, {
+                container: 'body',
+                trigger: 'hover focus',
+                delay: { show: 80, hide: 0 },
+            });
+        });
+    };
+
+    if (modalEl) {
+        modalEl.addEventListener('hidden.bs.modal', disposeModalTooltips);
+    }
+
+    if (bodyEl) {
+        bodyEl.addEventListener('hide.bs.tab', () => {
+            if (!window.bootstrap?.Tooltip) return;
+            bodyEl.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+                bootstrap.Tooltip.getInstance(el)?.hide();
+            });
+        });
+    }
+
     document.addEventListener('click', event => {
         const btn = event.target.closest('[data-consol-view]');
         if (!btn || !modalEl || !bodyEl) return;
         const evalId = btn.dataset.consolView;
         const tpl = document.getElementById('consol-detail-tpl-' + evalId);
         if (!tpl) return;
+        disposeModalTooltips();
         if (titleEl) titleEl.textContent = tpl.dataset.title || 'Employee Evaluation Details';
         if (subtitleEl) subtitleEl.textContent = tpl.dataset.subtitle || '';
         bodyEl.replaceChildren(tpl.content.cloneNode(true));
+        initModalTooltips();
         if (window.bootstrap?.Modal) {
             bootstrap.Modal.getOrCreateInstance(modalEl).show();
         }

@@ -9696,4 +9696,36 @@ function saveBehaviorJustifications(mysqli $conn, int $evaluationId, array $just
 {
     saveScoreSectionJustifications($conn, $evaluationId, 'Behavior', $justifications);
 }
+
+/**
+ * Render a 360 rater score with a hover/focus justification tooltip when applicable.
+ */
+function renderRaterScoreWithJustification(?float $scoreVal, ?float $selfScoreVal, string $justification, string $raterLabel = 'Rater Justification'): string
+{
+    if ($scoreVal === null) {
+        return '—';
+    }
+    $scoreText = number_format($scoreVal, 2);
+    $trimmedJustif = trim($justification);
+    $scoreDiffers = $selfScoreVal !== null && abs($scoreVal - $selfScoreVal) >= 0.005;
+    if ($trimmedJustif === '' && !$scoreDiffers) {
+        return $scoreText;
+    }
+
+    $tooltipBody = $trimmedJustif !== ''
+        ? nl2br(e($trimmedJustif), false)
+        : '<em>No justification provided.</em>';
+    $tooltipHtml = '<strong>' . e($raterLabel) . '</strong><br>' . $tooltipBody;
+    $ariaText = $raterLabel . ': ' . ($trimmedJustif !== '' ? $trimmedJustif : 'No justification provided.');
+    $stateClass = $trimmedJustif !== '' ? 'has-justification' : 'no-justification';
+    $iconHtml = $trimmedJustif !== ''
+        ? '<i class="fas fa-comment-dots consolidation-rater-justif-icon" aria-hidden="true"></i>'
+        : '';
+
+    return '<span class="consolidation-rater-score ' . $stateClass . '" tabindex="0" '
+        . 'data-bs-toggle="tooltip" data-bs-placement="top" '
+        . 'data-bs-custom-class="consolidation-justif-tooltip" data-bs-html="true" '
+        . 'title="' . e($tooltipHtml) . '" aria-label="' . e($ariaText) . '">'
+        . $scoreText . $iconHtml . '</span>';
+}
 ?>

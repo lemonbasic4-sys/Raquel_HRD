@@ -7987,3 +7987,54 @@ label {
     .employee-profile-page .ep-badge-status,
     .employee-profile-page .ep-badge-status::after { transition: none; }
 }
+
+/* Shared 360 rater score justification hover indicator & tooltip */
+.consolidation-rater-score {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    cursor: help;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.consolidation-rater-score.has-justification {
+    background: #fef9e7;
+    border: 1px dashed #d6b64c;
+    color: #3f3107;
+    font-weight: 600;
+}
+.consolidation-rater-score.has-justification:hover,
+.consolidation-rater-score.has-justification:focus-visible {
+    background: #fdf2cc;
+    border-color: #b58d14;
+    outline: none;
+}
+.consolidation-rater-score.no-justification {
+    border-bottom: 1px dotted #9aa899;
+}
+.consolidation-rater-score.no-justification:hover,
+.consolidation-rater-score.no-justification:focus-visible {
+    background: rgba(41, 67, 6, 0.06);
+    outline: none;
+}
+.consolidation-rater-justif-icon {
+    font-size: 0.72rem;
+    color: #9e7608;
+}
+.consolidation-justif-tooltip {
+    --bs-tooltip-max-width: 320px;
+    --bs-tooltip-bg: #173519;
+    --bs-tooltip-opacity: 1;
+}
+.consolidation-justif-tooltip .tooltip-inner {
+    text-align: left;
+    padding: 8px 12px;
+    line-height: 1.45;
+    font-size: 0.8rem;
+    max-height: 220px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+}

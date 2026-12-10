@@ -582,27 +582,17 @@ require_once '../includes/header.php';
                                         <span><?php echo nl2br(e($criterion['head_justification'])); ?></span>
                                     </div>
                                 <?php endif; ?>
-                                <?php if ($annualPeerBreakdown && !$is_historical_import):
-                                    $headJustifTrim = trim((string)($criterion['head_justification'] ?? ''));
-                                    $shownHeadDuplicate = false;
-                                    foreach ($annualReceivedPeers as $peerRow):
-                                        $peerJustifs = json_decode((string)($peerRow['behavior_justifications_json'] ?? ''), true) ?: [];
-                                        $peerNote = trim((string)($peerJustifs[$itemIndex] ?? ''));
-                                        if ($peerNote === '') continue;
-                                        if (!$shownHeadDuplicate && $headJustifTrim !== '' && $peerNote === $headJustifTrim) {
-                                            $shownHeadDuplicate = true;
-                                            continue;
-                                        }
-                                ?>
-                                    <div class="small mt-2 p-2 rounded bg-light border">
-                                        <strong class="text-success"><i class="fas fa-comment-dots me-1"></i>360 Rater Justification:</strong>
-                                        <span><?php echo nl2br(e($peerNote)); ?></span>
-                                    </div>
-                                <?php endforeach; endif; ?>
                             </td>
                             <td data-label="<?php echo $is_historical_import ? 'Historical rating' : ($annualPeerBreakdown ? 'Self-rating' : ($show_reviewed_scores ? 'Original Self-Rating' : 'Submitted Rating')); ?>" class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?> tabular-nums fw-semibold" style="font-size:1.05rem;"><?php echo number_format($orig, 2); ?></td>
                             <?php if ($annualPeerBreakdown): ?>
-                                <?php foreach ($annualReceivedPeers as $peerIndex=>$peer): $peerScores=json_decode($peer['scores_json'],true) ?: []; ?><td data-label="<?php echo e($peerEvalType === 'annual' ? 'Rater' : 'Employee '.($peerIndex+1)); ?>" class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?> tabular-nums"><?php echo isset($peerScores[$itemIndex]) ? number_format((float)$peerScores[$itemIndex],2) : '—'; ?></td><?php endforeach; ?>
+                                <?php foreach ($annualReceivedPeers as $peerIndex=>$peer):
+                                    $peerScores = json_decode($peer['scores_json'], true) ?: [];
+                                    $peerJustifs = json_decode((string)($peer['behavior_justifications_json'] ?? ''), true) ?: [];
+                                    $peerScoreVal = isset($peerScores[$itemIndex]) && is_numeric($peerScores[$itemIndex]) ? (float)$peerScores[$itemIndex] : null;
+                                    $peerJustif = !$is_historical_import ? trim((string)($peerJustifs[$itemIndex] ?? '')) : '';
+                                    $raterColLabel = $peerEvalType === 'annual' ? 'Rater' : 'Employee ' . ($peerIndex + 1);
+                                    $raterTooltipLabel = $raterColLabel . ' Justification';
+                                ?><td data-label="<?php echo e($raterColLabel); ?>" class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?> tabular-nums"><?php echo $is_historical_import ? ($peerScoreVal !== null ? number_format($peerScoreVal, 2) : '—') : renderRaterScoreWithJustification($peerScoreVal, $orig, $peerJustif, $raterTooltipLabel); ?></td><?php endforeach; ?>
                                 <td data-label="Combined 360 average" class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?> tabular-nums fw-bold text-dark" style="font-size:1.1rem;"><?php echo number_format((float)$annualPeerBreakdown['item_averages'][$itemIndex],2); ?></td>
                             <?php elseif ($show_reviewed_scores && !$is_historical_import): ?>
                                 <td data-label="Reviewed / Adjusted" class="<?php echo $annualPeerBreakdown && $peerEvalType === 'annual' ? 'text-center' : 'text-end'; ?> tabular-nums fw-bold text-dark" style="font-size:1.1rem;"><?php echo number_format($rev, 2); ?></td>
@@ -764,6 +754,12 @@ require_once '../includes/header.php';
         function switchHistoryTab(e, tabId) {
             var button = e.currentTarget;
             var wrapper = button.closest('.eval-tabs-wrapper');
+            if (window.bootstrap?.Tooltip) {
+                wrapper.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el) {
+                    var tip = bootstrap.Tooltip.getInstance(el);
+                    if (tip) tip.hide();
+                });
+            }
             wrapper.querySelectorAll('.eval-tab-btn').forEach(function(b){ b.classList.remove('active'); b.setAttribute('aria-selected','false'); });
             wrapper.querySelectorAll('.eval-tab-content').forEach(function(c){ c.classList.remove('active'); });
             button.classList.add('active');
@@ -774,6 +770,14 @@ require_once '../includes/header.php';
         window.switchHistoryTab = switchHistoryTab;
     })();
     document.addEventListener('DOMContentLoaded', function () {
+        if (!window.bootstrap?.Tooltip) return;
+        document.querySelectorAll('.evaluation-history-view [data-bs-toggle="tooltip"]').forEach(function (el) {
+            bootstrap.Tooltip.getOrCreateInstance(el, {
+                container: 'body',
+                trigger: 'hover focus',
+                delay: { show: 80, hide: 0 },
+            });
+        });
     });
     </script>
 
