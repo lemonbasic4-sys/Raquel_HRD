@@ -335,7 +335,7 @@
     table.peer-mobile-history th,table.peer-mobile-history td { padding:.65rem .3rem; white-space:normal!important; overflow-wrap:anywhere; vertical-align:middle; }
     table.peer-mobile-history th:nth-child(3),table.peer-mobile-history td:nth-child(3),
     table.peer-mobile-history th:nth-child(4),table.peer-mobile-history td:nth-child(4),
-    table.peer-mobile-history[data-peer-columns="yes"] th:nth-child(5),table.peer-mobile-history[data-peer-columns="yes"] td:nth-child(5),
+    table.peer-mobile-history[data-peer-columns="department"] :is(th,td):nth-child(5),table.peer-mobile-history[data-peer-columns="yes"] th:nth-child(5),table.peer-mobile-history[data-peer-columns="yes"] td:nth-child(5),
     table.peer-mobile-history[data-peer-columns="yes"] th:nth-child(7),table.peer-mobile-history[data-peer-columns="yes"] td:nth-child(7),
     table.peer-mobile-history[data-peer-columns="no"] th:nth-child(6),table.peer-mobile-history[data-peer-columns="no"] td:nth-child(6) { display:none; }
     table.peer-mobile-history th:first-child { width:30%; }

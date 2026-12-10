@@ -443,8 +443,9 @@ require_once __DIR__ . '/header.php';
             </header>
             <div class="row g-2 mb-3"><div class="col-md-7"><label for="annualSearch" class="form-label">Find employee</label><input id="annualSearch" class="form-control" type="search" placeholder="Employee name or position"></div>
                 <div class="col-md-5"><label for="annualStatus" class="form-label">Status</label><select id="annualStatus" class="form-select"><option value="">All</option><option value="submitted">Self-rating submitted</option><option value="pending">For consolidation</option><option value="finalized">Finalized</option><option value="revision">Revision pending</option></select></div></div>
-            <div class="table-responsive"><table class="table align-middle <?php echo ($historyView || $view==='peers') ? 'peer-mobile-history' : ''; ?>" id="annualRoster" data-peer-columns="<?php echo $view==='peers' ? 'yes' : 'no'; ?>">
-            <thead><tr><th>Employee</th><th>Position</th><th>Self-rating</th><th><?php echo $isPresidentExecutiveQueue ? 'Approval status' : ($view==='peers' ? 'Your 360 rating' : '360 received'); ?></th><?php if ($view==='peers'): ?><th class="text-center">360 received</th><?php endif; ?><th><?php if ($historyView || $view==='peers'): ?><span class="peer-history-full-heading">Annual result</span><span class="peer-history-short-heading">Result</span><?php else: ?>Annual result<?php endif; ?></th><th class="text-center">Final score</th><th>Action</th></tr></thead>
+            <?php $hideAnnualResult = $view === 'peers' && !$historyView && !$isPresidentExecutiveQueue; ?>
+            <div class="table-responsive"><table class="table align-middle <?php echo ($historyView || $view==='peers') ? 'peer-mobile-history' : ''; ?>" id="annualRoster" data-peer-columns="<?php echo $hideAnnualResult ? 'department' : ($view==='peers' ? 'yes' : 'no'); ?>">
+            <thead><tr><th>Employee</th><th>Position</th><th>Self-rating</th><th><?php echo $isPresidentExecutiveQueue ? 'Approval status' : ($view==='peers' ? 'Your 360 rating' : '360 received'); ?></th><?php if ($view==='peers'): ?><th class="text-center">360 received</th><?php endif; ?><?php if (!$hideAnnualResult): ?><th><?php if ($historyView || $view==='peers'): ?><span class="peer-history-full-heading">Annual result</span><span class="peer-history-short-heading">Result</span><?php else: ?>Annual result<?php endif; ?></th><?php endif; ?><th class="text-center">Final score</th><th>Action</th></tr></thead>
             <tbody><?php foreach ($members as $m):
                 $isOwnRow=(int)$m['employee_id']===(int)$actor['employee_id'];
                 $target=$m['evaluation_id'] ? annualMember($conn,(int)$m['evaluation_id']) : null;
@@ -452,7 +453,7 @@ require_once __DIR__ . '/header.php';
                     || ((int)$cycle['department_id']===(int)$actor['department_id'] && annualCanRate($actor)));
                 if ($view==='peers' && !$isDepartmentPeer && (!$target || !annualCanFinalize($conn,$actor,$target))) continue;
                 if ($view!=='peers' && (!$target || !annualCanFinalize($conn,$actor,$target))) continue;
-                $state=$m['current_version'] ? ((int)$m['received']>=annualExpectedPeers($conn,(int)$m['cycle_id'],(int)$m['employee_id']) ? 'Approved · Score complete' : 'Approved · Score provisional') : 'Awaiting immediate-head approval';
+
                 ?>
                 <tr data-annual-state="<?php echo $m['revision_pending'] ? 'revision' : ($m['current_version'] ? 'finalized' : 'pending'); ?>" data-annual-submitted="<?php echo $m['evaluation_id'] ? '1' : '0'; ?>"><td><?php echo e($m['first_name'].' '.$m['last_name']); ?><?php if ($view==='peers' && $isOwnRow): ?> <span class="annual-you-indicator" aria-label="Your evaluation"><i class="fas fa-user-check" aria-hidden="true"></i>You</span><?php endif; ?><?php if ($view==='peers' && !$historyView): ?><small class="peer-mobile-score"><?php echo !$m['evaluation_id'] ? 'Self-rating pending' : ($isOwnRow ? 'Your evaluation' : ($isPresidentExecutiveQueue ? (($m['rated'] || !empty($target['head_approved_by'])) ? 'Approved' : 'Pending approval') : ($m['rated'] ? '360 submitted' : '360 to do'))); ?></small><?php endif; ?></td><td><?php echo e($m['position_name']); ?></td>
                     <td><span class="annual-status-pill <?php echo $m['evaluation_id'] ? 'is-complete' : 'is-waiting'; ?>"><?php echo $m['evaluation_id'] ? 'Submitted' : 'Awaiting self-rating'; ?></span></td>
@@ -460,8 +461,12 @@ require_once __DIR__ . '/header.php';
                     <?php if ($view==='peers'): $receivedCount=(int)$m['received']; $expectedCount=annualExpectedPeers($conn,(int)$m['cycle_id'],(int)$m['employee_id']); ?>
                     <td class="text-center"><span class="annual-status-pill <?php echo $receivedCount>=$expectedCount && $m['evaluation_id'] ? 'is-complete' : 'is-pending'; ?>" title="<?php echo $receivedCount; ?> of <?php echo $expectedCount; ?> expected coworker ratings submitted; excludes self-rating"><i class="fas fa-users me-1" aria-hidden="true"></i><?php echo $receivedCount.' / '.$expectedCount; ?></span></td>
                     <?php endif; ?>
+                    <?php if (!$hideAnnualResult):
+                    $state=$m['current_version'] ? ((int)$m['received']>=annualExpectedPeers($conn,(int)$m['cycle_id'],(int)$m['employee_id']) ? 'Approved · Score complete' : 'Approved · Score provisional') : 'Awaiting immediate-head approval';
+                    ?>
                     <td><span class="annual-status-pill <?php echo $m['revision_pending'] ? 'is-revision' : ($m['current_version'] ? 'is-complete' : 'is-pending'); ?>"><?php echo e($state); ?></span><?php if (($historyView || $view==='peers') && $m['current_version']): ?><small class="peer-mobile-score"><?php echo number_format((float)$m['total_score'],2); ?> / 4.00</small><?php endif; ?>
                     </td>
+                    <?php endif; ?>
                     <td class="text-center text-nowrap">
                         <?php if ($m['current_version']): ?><strong style="font-size:1.15rem;color:#24452b"><?php echo number_format((float)$m['total_score'],2); ?></strong><small class="d-block text-muted">/ 4.00</small><?php else: ?><span class="text-muted">—</span><?php endif; ?>
                     </td>
