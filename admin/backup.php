@@ -433,7 +433,7 @@ document.getElementById('btnSaveSchedule').addEventListener('click', function() 
                     <div><strong>Schedule Saved!</strong><br>
                     ${data.enabled ? 'Auto-backup <strong>enabled</strong>. Next run: <strong>' + (data.next_run || 'N/A') + '</strong>' : 'Auto-backup is <strong>disabled</strong>.'}
                     </div>
-                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>`;
+                    <button type="button" class="btn-close ms-auto" style="background-image:none;color:inherit;line-height:1" data-bs-dismiss="alert" aria-label="Dismiss notification">&times;</button>`;
                 document.body.appendChild(toast);
                 setTimeout(() => toast.remove(), 7000);
                 setTimeout(() => location.reload(), 1400);

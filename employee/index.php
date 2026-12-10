@@ -175,7 +175,7 @@ $sys_logo = getSetting($conn, 'system_logo', 'assets/img/logo/logo.png');
             <div class="login-error" id="hrisError" style="display:none">
               <i class="ti ti-alert-circle"></i>
               <span id="hrisErrorMsg"></span>
-              <button type="button" class="login-error-close" aria-label="Close notification"><i class="ti ti-x" aria-hidden="true"></i></button>
+              <button type="button" class="login-error-close" aria-label="Close notification">&times;</button>
             </div>
 
             <form method="POST" action="<?php echo BASE_URL; ?>/index.php" id="hrisForm">
@@ -229,7 +229,7 @@ $sys_logo = getSetting($conn, 'system_logo', 'assets/img/logo/logo.png');
             <div class="login-error" id="essError" style="<?php echo $error ? 'display: flex;' : 'display: none;'; ?>">
               <i class="ti ti-alert-circle"></i>
               <span id="essErrorMsg"><?php echo htmlspecialchars($error); ?></span>
-              <button type="button" class="login-error-close" aria-label="Close notification"><i class="ti ti-x" aria-hidden="true"></i></button>
+              <button type="button" class="login-error-close" aria-label="Close notification">&times;</button>
             </div>
 
             <form method="POST" action="index.php" id="essForm">

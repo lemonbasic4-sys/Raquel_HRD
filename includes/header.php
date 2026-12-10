@@ -678,6 +678,8 @@ if (in_array($effective_role, ['HR Staff', 'HR Supervisor', 'HR Manager'], true)
         transition: transform .35s cubic-bezier(.34,1.56,.64,1), opacity .3s ease;
         pointer-events: none;
     }
+    #connToast:not(.ct-show) { visibility: hidden; }
+    #connToast .ct-close { flex: 0 0 28px; padding: 0; height: 28px; color: white; background: transparent; border: 0; font: 600 20px/1 system-ui, sans-serif; }
     #connToast.ct-show {
         transform: translateY(0);
         opacity: 1;
@@ -734,6 +736,7 @@ if (in_array($effective_role, ['HR Staff', 'HR Supervisor', 'HR Manager'], true)
         </div>
         <div class="ct-pulse" id="ctPulse"></div>
         <button class="ct-retry" id="ctRetry" onclick="location.reload()">Retry</button>
+        <button type="button" class="ct-close" aria-label="Dismiss notification">&times;</button>
     </div>
     <script>
     (function(){
@@ -744,6 +747,9 @@ if (in_array($effective_role, ['HR Staff', 'HR Supervisor', 'HR Manager'], true)
         var pulse = document.getElementById('ctPulse');
         var retry = document.getElementById('ctRetry');
         var hideTimer = null;
+        toast.querySelector('.ct-close').addEventListener('click', function () {
+            toast.classList.remove('ct-show');
+        });
 
         function showOffline(){
             if(!toast) return;
@@ -1104,7 +1110,7 @@ if (in_array($effective_role, ['HR Staff', 'HR Supervisor', 'HR Manager'], true)
             echo "<div class='alert alert-{$ab_class} alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm' role='alert' style='border-radius:12px;margin-bottom:1rem;'>"
                . "<i class='{$ab_icon} fa-lg'></i>"
                . "<div><strong>Auto Backup:</strong> {$ab_toast['msg']}</div>"
-               . "<button type='button' class='btn-close ms-auto' data-bs-dismiss='alert'></button>"
+               . "<button type='button' class='btn-close ms-auto' style='background-image:none;color:inherit;line-height:1' data-bs-dismiss='alert' aria-label='Dismiss notification'>&times;</button>"
                . "</div>";
         }
         ?>

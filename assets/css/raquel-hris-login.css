@@ -636,6 +636,14 @@ body:not(.show-ess) .bcon {
     font-size: 19px;
   }
 
+
+}
+
+@media (min-width: 641px) and (prefers-reduced-motion: reduce) {
+  .login-error,
+  .login-error.is-closing { animation: none; }
+}
+
   .login-error-close {
     display: grid;
     place-items: center;
@@ -649,29 +657,13 @@ body:not(.show-ess) .bcon {
     background: transparent;
     color: #526a4b;
     cursor: pointer;
+    font: 600 20px/1 system-ui, sans-serif;
   }
 
   .login-error-close:hover,
   .login-error-close:focus-visible {
     background: rgba(4, 82, 2, 0.1);
   }
-
-  .login-error-close i {
-    width: auto;
-    height: auto;
-    background: transparent;
-    color: inherit;
-  }
-}
-
-@media (min-width: 641px) and (prefers-reduced-motion: reduce) {
-  .login-error,
-  .login-error.is-closing { animation: none; }
-}
-
-@media (max-width: 640px) {
-  .login-error-close { display: none; }
-}
 
 /* Field wrapper */
 .field {
