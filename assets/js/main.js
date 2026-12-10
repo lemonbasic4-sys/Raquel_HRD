@@ -347,11 +347,11 @@ function showLiveToast(title, message, link) {
             <span class="flash-message-text">${message}</span>
         </div>
         <div class="hrd-toast__dot" aria-hidden="true"></div>
-        <button type="button" class="btn-close" aria-label="Close"></button>
+        <button type="button" class="flash-message-close" aria-label="Close">&times;</button>
     `;
 
     // Wire close button
-    toast.querySelector('.btn-close').addEventListener('click', function (e) {
+    toast.querySelector('.flash-message-close').addEventListener('click', function (e) {
         e.stopPropagation();
         _hrdDismissToast(toast);
     });
@@ -716,9 +716,9 @@ function _hrdDismissToast(toast) {
             '  <span class="flash-message-text">' + str + '</span>' +
             '</div>' +
             '<div class="hrd-toast__dot" aria-hidden="true"></div>' +
-            '<button type="button" class="btn-close" aria-label="Close"></button>';
+            '<button type="button" class="flash-message-close" aria-label="Close">&times;</button>';
 
-        var closeBtn = toast.querySelector('.btn-close');
+        var closeBtn = toast.querySelector('.flash-message-close');
         closeBtn.addEventListener('click', function () { _hrdDismissToast(toast); });
 
         getHrdToastStack().appendChild(toast);
