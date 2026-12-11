@@ -96,6 +96,7 @@ switch ($effective_role) {
             'MANAGEMENT' => [
                 ['icon' => 'fas fa-id-badge', 'label' => 'Member List', 'url' => BASE_URL . '/admin/members.php', 'page' => 'members.php'],
                 ['icon' => 'fas fa-user-lock', 'label' => 'Portal Accounts', 'url' => BASE_URL . '/admin/employee-accounts.php', 'page' => 'employee-accounts.php'],
+                ['icon' => 'fas fa-key', 'label' => 'Password Requests', 'url' => BASE_URL . '/admin/password-requests.php', 'page' => 'password-requests.php', 'related_pages' => ['password-request.php']],
                 ['icon' => 'fas fa-users', 'label' => 'User Management', 'url' => BASE_URL . '/admin/users.php', 'page' => 'users.php'],
                 ['icon' => 'fas fa-user-shield', 'label' => 'Access Management', 'url' => BASE_URL . '/admin/staff-access.php', 'page' => 'staff-access.php', 'related_pages' => ['consolidation-access.php']],
                 ['icon' => 'fas fa-clipboard-list', 'label' => 'Audit Trail', 'url' => BASE_URL . '/admin/audit-trail.php', 'page' => 'audit-trail.php'],

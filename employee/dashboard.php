@@ -904,6 +904,14 @@ function movementIcon(string $type): string {
 
 
 <style>
+@media (max-width: 767.98px) {
+    #firstLoginPasswordModal .modal-dialog { width:calc(100% - 2rem); max-width:23rem; height:auto; min-height:calc(100% - 2rem); margin:1rem auto; }
+    #firstLoginPasswordModal .modal-content { height:auto; min-height:0; max-height:calc(100dvh - 2rem); overflow:auto; border-radius:1rem; }
+    #firstLoginPasswordModal .modal-body { padding:1rem !important; }
+    #firstLoginPasswordModal .modal-footer { padding:.65rem; gap:.4rem; justify-content:center; }
+    #firstLoginPasswordModal .modal-footer form { display:none; }
+    #firstLoginPasswordModal .modal-footer .btn { margin:0; width:auto; font-size:.85rem; }
+}
 .approval-links {
     display: grid;
     gap: .625rem;

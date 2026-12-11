@@ -949,7 +949,7 @@
 
 /* Full-screen modal on mobile (exclude photo lightbox modals so they stay centered) */
 @media (max-width: 767.98px) {
-    body.hr-mobile-active .modal:not(#imageModal):not(#employeePhotoModal) .modal-dialog {
+    body.hr-mobile-active .modal:not(#imageModal):not(#employeePhotoModal):not(.portal-account-popup) .modal-dialog {
         margin: 0;
         width: 100%;
         max-width: 100%;
@@ -957,11 +957,26 @@
         max-height: 100%;
     }
 
-    body.hr-mobile-active .modal:not(#imageModal):not(#employeePhotoModal) .modal-content {
+    body.hr-mobile-active .modal:not(#imageModal):not(#employeePhotoModal):not(.portal-account-popup) .modal-content {
         border-radius: 0;
         min-height: 100vh;
         border: none;
     }
+
+    .portal-account-popup .modal-dialog {
+        width: calc(100% - 2rem);
+        max-width: 24rem;
+        margin: 1rem auto;
+        min-height: calc(100% - 2rem);
+    }
+    .portal-account-popup .modal-content {
+        max-height: calc(100dvh - 2rem);
+        overflow-y: auto;
+        border-radius: 1rem;
+    }
+    .portal-account-popup .modal-body { padding: 1rem !important; }
+    .portal-account-popup .creds-modal-header,
+    .portal-account-popup .portal-modal-header { padding: .85rem 1rem; }
 }
 
 /* HR Action Drawer (e.g. Approve/Reject confirmation) */

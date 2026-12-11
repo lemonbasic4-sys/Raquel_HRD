@@ -25,12 +25,12 @@ $offset = ($current_page - 1) * $per_page;
 $selected_department = isset($_GET['department']) && $_GET['department'] !== '' ? max(0, (int)$_GET['department']) : 0;
 $search = trim($_GET['search'] ?? '');
 
-$department_options = $conn->query("
-    SELECT department_id, department_name
-    FROM departments
-    WHERE is_active = 1 AND deleted_at IS NULL
-    ORDER BY department_name
-");
+$selected_branch = max(0, (int)($_GET['branch'] ?? 0));
+$selected_position = trim((string)($_GET['position'] ?? ''));
+$status = $_GET['status'] ?? '';
+$department_options = $conn->query("SELECT DISTINCT d.department_id,d.department_name FROM departments d JOIN employees e USING(department_id) ORDER BY d.department_name");
+$branch_options = $conn->query("SELECT DISTINCT b.branch_id,b.branch_name FROM branches b JOIN employees e USING(branch_id) ORDER BY b.branch_name");
+$position_options = $conn->query("SELECT DISTINCT job_title FROM employees WHERE job_title <> '' ORDER BY job_title");
 
 $member_where = "
     WHERE ua.user_id IS NULL
@@ -38,6 +38,14 @@ $member_where = "
 
 if ($selected_department > 0) {
     $member_where .= " AND e.department_id = $selected_department";
+}
+
+if ($selected_branch) $member_where .= " AND e.branch_id = $selected_branch";
+if ($selected_position !== '') {
+    $member_where .= " AND e.job_title = '" . $conn->real_escape_string($selected_position) . "'";
+}
+if (in_array($status, ['active','inactive'], true)) {
+    $member_where .= ' AND e.is_active = ' . (int)($status === 'active');
 }
 
 if ($search !== '') {
@@ -97,8 +105,11 @@ $employees = $conn->query("
         <div><h5 class="mb-0"><i class="fas fa-id-card me-2"></i>Employee Members</h5><div class="text-muted small mt-1">Browse registered employees across the organization.</div></div>
         <span class="member-count"><i class="fas fa-users"></i><?php echo $total_members; ?> members</span>
     </div>
-        <div class="admin-member-toolbar">
-            <form method="GET">
+        <?php $activeFilters = (int)($selected_department > 0) + (int)($selected_branch > 0)
+            + (int)($selected_position !== '') + (int)in_array($status, ['active','inactive'], true) + (int)($search !== ''); ?>
+        <details class="admin-member-toolbar" <?= $activeFilters ? 'open' : '' ?>>
+            <summary class="fw-semibold">Filters<?php if ($activeFilters): ?> <span class="badge bg-success"><?= $activeFilters ?> active</span><?php endif; ?></summary>
+            <form method="GET" class="mt-2">
                 <select name="department" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Filter members by department">
                     <option value="">All Departments</option>
                     <?php while ($department = $department_options->fetch_assoc()): ?>
@@ -107,13 +118,31 @@ $employees = $conn->query("
                         </option>
                     <?php endwhile; ?>
                 </select>
+                <select name="branch" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Filter by branch">
+                    <option value="">All Branches</option>
+                    <?php foreach ($branch_options as $branch): ?>
+                    <option value="<?= (int)$branch['branch_id'] ?>" <?= $selected_branch === (int)$branch['branch_id'] ? 'selected' : '' ?>><?= e($branch['branch_name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <select name="position" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Filter by position">
+                    <option value="">All Positions</option>
+                    <?php foreach ($position_options as $position): ?>
+                    <option <?= $selected_position === $position['job_title'] ? 'selected' : '' ?>><?= e($position['job_title']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Filter by status">
+                    <option value="">All Statuses</option>
+                    <option value="active" <?= $status === 'active' ? 'selected' : '' ?>>Active</option>
+                    <option value="inactive" <?= $status === 'inactive' ? 'selected' : '' ?>>Inactive</option>
+                </select>
                 <div class="search-box">
                     <i class="fas fa-search search-icon"></i>
-                    <input type="search" name="search" class="form-control form-control-sm" id="searchMembers" value="<?php echo e($search); ?>" placeholder="Search by name, ID, position..." onkeyup="filterTable('searchMembers', 'membersTable')">
+                    <input type="search" name="search" class="form-control form-control-sm" id="searchMembers" value="<?php echo e($search); ?>" placeholder="Search by name, ID, position..." aria-label="Search by name, ID or position">
                 </div>
                 <button class="btn btn-sm btn-primary" type="submit"><i class="fas fa-search me-1"></i>Find</button>
+                <a class="btn btn-sm btn-outline-secondary" href="members.php">Reset</a>
             </form>
-        </div>
+        </details>
     <div class="card-body p-0">
         <div class="table-responsive d-none d-md-block">
             <table class="table table-hover members-table" id="membersTable">
@@ -165,7 +194,7 @@ $employees = $conn->query("
             <div class="student-list">
                 <?php $row_number_mob = $offset + 1; ?>
                 <?php if ($employees->num_rows === 0): ?>
-                    <div class="text-center py-4 text-muted">No members found for the selected department.</div>
+                    <div class="text-center py-4 text-muted">No members found for the selected filters.</div>
                 <?php else: ?>
                     <?php 
                     $employees->data_seek(0);

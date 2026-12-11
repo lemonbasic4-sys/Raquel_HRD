@@ -197,7 +197,7 @@ unset($_SESSION['new_employee_credentials']);
 
 <?php if ($new_creds): ?>
 <!-- Credential Slip Modal -->
-<div class="modal fade" id="credentialSlipModal" tabindex="-1" data-bs-backdrop="static">
+<div class="modal fade portal-account-popup" id="credentialSlipModal" tabindex="-1" data-bs-backdrop="static">
   <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
     <div class="modal-content creds-modal-content">
       <div class="creds-modal-header">
@@ -611,7 +611,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
 </div>
 
 <!-- Create Account Modal -->
-<div class="modal fade" id="createAccountModal" tabindex="-1">
+<div class="modal fade portal-account-popup" id="createAccountModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content portal-modal-content">
             <div class="portal-modal-header d-flex justify-content-between align-items-center">

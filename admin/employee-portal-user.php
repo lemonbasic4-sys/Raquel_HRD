@@ -154,7 +154,7 @@ require_once '../includes/header.php';
 
 <?php if ($new_creds): ?>
 <!-- Credential Slip Modal -->
-<div class="modal fade" id="credentialSlipModal" tabindex="-1" data-bs-backdrop="static">
+<div class="modal fade portal-account-popup" id="credentialSlipModal" tabindex="-1" data-bs-backdrop="static">
   <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
     <div class="modal-content creds-modal-content">
       <div class="creds-modal-header">

@@ -306,6 +306,7 @@ if (in_array($_ft_role, ['HR Manager', 'HR Supervisor', 'HR Staff', 'Admin'])):
         <i class="fas fa-ellipsis-h hr-nav-icon"></i>
         <span class="hr-nav-label">System</span>
         <div class="hr-nav-more-dropdown" id="hrNavMoreMenu" role="menu">
+            <a href="<?php echo BASE_URL; ?>/admin/password-requests.php"><i class="fas fa-key"></i>Password Requests</a>
             <a href="<?php echo BASE_URL; ?>/admin/staff-access.php"><i class="fas fa-user-shield"></i>Access Management</a>
             <a href="<?php echo BASE_URL; ?>/admin/audit-trail.php"><i class="fas fa-clipboard-list"></i>Audit Trail</a>
             <a href="<?php echo BASE_URL; ?>/admin/backup.php"><i class="fas fa-database"></i>System Backup</a>

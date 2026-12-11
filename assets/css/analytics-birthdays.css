@@ -15,7 +15,7 @@
 }
 .birthday-header h2 {
     margin: 0;
-    font: 600 clamp(1.55rem, 3vw, 2rem)/1.15 Georgia, serif;
+    font-family: inherit; font-weight: 600; font-size: clamp(1.55rem, 3vw, 2rem); line-height: 1.15;
     color: inherit;
 }
 .birthday-summary { margin: .35rem 0 0; color: #e1ebd9; font-size: .88rem; }
@@ -42,7 +42,7 @@
     border: 1px solid var(--hero-from); border-radius: .55rem; background: var(--bg-white);
 }
 .birthday-date span { display: block; background: var(--hero-from); color: var(--bg-white); text-transform: uppercase; font-size: .7rem; font-weight: 700; letter-spacing: .09em; }
-.birthday-date strong { display: block; color: var(--hero-from); font: 600 1.6rem/1.3 Georgia, serif; }
+.birthday-date strong { display: block; color: var(--hero-from); font-family: inherit; font-weight: 600; font-size: 1.6rem; line-height: 1.3; }
 .birthday-person { display: grid; gap: .15rem; overflow-wrap: anywhere; }
 .birthday-person strong { font-size: 1.05rem; color: #183d30; }
 .birthday-person span, .birthday-empty { color: #536156; font-size: .88rem; }

@@ -19,7 +19,7 @@
     .admin-members-page .members-card > .card-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.2rem; background:#fff; border-bottom:0; }
     .admin-members-page .member-count { display:inline-flex; align-items:center; gap:.35rem; padding:.38rem .68rem; color:#365d38; background:#edf5eb; border-radius:999px; font-size:.75rem; font-weight:700; }
     .admin-member-toolbar { padding:.85rem 1.2rem; background:#f8fbf7; border-top:1px solid #e5ece3; border-bottom:1px solid #dfe8dd; }
-    .admin-member-toolbar form { display:grid !important; grid-template-columns:220px minmax(260px,1fr) auto; gap:.6rem; width:100%; }
+    .admin-member-toolbar form { display:grid !important; grid-template-columns:repeat(auto-fit,minmax(min(100%, 10rem),1fr)); gap:.6rem; width:100%; }
     .admin-member-toolbar .form-select, .admin-member-toolbar .form-control { width:100%; min-width:0; height:38px; border-color:#d4dfd2; border-radius:8px; }
     .admin-member-toolbar .search-box { width:100%; }
     .admin-members-page .members-table { margin:0; }

@@ -30,6 +30,7 @@ if (!$passwordRequestProfile) { http_response_code(404); exit('Request unavailab
 require '../includes/header.php';
 ?>
 <section class="card p-4 mx-auto" style="max-width:44rem">
+<a href="password-requests.php" class="mb-2">Back to password requests</a>
 <h1 class="h4">Employee password verification</h1>
 <p>Requested <?= e($passwordRequestProfile['created_at']) ?> &middot; <?= e($passwordRequestProfile['status']) ?></p>
 <img src="<?= e(getEmployeeAvatar($passwordRequestProfile['profile_picture'])) ?>" width="72" height="72" class="rounded-circle mb-2" alt="Employee profile photo">
