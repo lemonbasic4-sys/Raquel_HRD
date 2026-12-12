@@ -259,6 +259,20 @@ while ($row = $pq_res->fetch_assoc()) {
 }
 $pq_stmt->close();
 
+$history_stmt = $conn->prepare(
+    "SELECT cm.movement_id, e.first_name, e.last_name, cm.branch_manager_comments,
+            cm.branch_manager_decision_date, u.full_name AS reviewer_name
+     FROM career_movements cm
+     JOIN employees e ON e.employee_id = cm.employee_id
+     LEFT JOIN users u ON u.user_id = cm.branch_manager_approved_by
+     WHERE cm.previous_branch_id = ? AND cm.branch_manager_decision_date IS NOT NULL
+     ORDER BY cm.branch_manager_decision_date DESC, cm.movement_id DESC"
+);
+$history_stmt->bind_param('i', $bm_branch_id);
+$history_stmt->execute();
+$decisions = $history_stmt->get_result();
+$history_stmt->close();
+
 $pending_count = count($pending_requests);
 
 require_once '../includes/header.php';
@@ -344,16 +358,6 @@ require_once '../includes/header.php';
 
         <div class="card-body p-0">
 
-            <?php if (empty($pending_requests)): ?>
-            <!-- ── Empty state ──────────────────────────────────────────────── -->
-            <div class="text-center py-5 text-muted">
-                <i class="fas fa-check-circle fa-3x mb-3 d-block text-success opacity-50"></i>
-                <h6 class="fw-semibold">All caught up!</h6>
-                <p class="mb-0 small">No pending Transfer requests for your branch at this time.</p>
-            </div>
-
-            <?php else: ?>
-            <!-- ── Requests table ───────────────────────────────────────────── -->
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" style="font-size:.85rem;">
                     <thead class="table-light">
@@ -369,6 +373,9 @@ require_once '../includes/header.php';
                         </tr>
                     </thead>
                     <tbody>
+                    <?php if (!$pending_requests): ?>
+                        <tr><td colspan="8" class="text-center text-muted py-4">No pending transfer requests for your branch.</td></tr>
+                    <?php endif; ?>
                     <?php foreach ($pending_requests as $req): ?>
                         <?php
                         $employee_full_name = e(trim(($req['first_name'] ?? '') . ' ' . ($req['last_name'] ?? '')));
@@ -422,11 +429,40 @@ require_once '../includes/header.php';
                     </tbody>
                 </table>
             </div>
-            <?php endif; ?>
 
         </div><!-- /.card-body -->
     </div><!-- /.card -->
 
+    <section class="card shadow-sm border-0 mt-4" aria-labelledby="decisionHistoryTitle">
+        <div class="card-header bg-white py-3">
+            <h2 class="h6 mb-0" id="decisionHistoryTitle">Branch Manager Decision History</h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light"><tr>
+                    <th>Reference #</th><th>Employee</th><th>Branch Manager Decision</th>
+                    <th>Reviewed By</th><th>Decision Date</th><th>Rejection Reason</th>
+                </tr></thead>
+                <tbody>
+                <?php if (!$decisions->num_rows): ?>
+                    <tr><td colspan="6" class="text-center text-muted py-4">No decisions recorded for your branch.</td></tr>
+                <?php endif; ?>
+                <?php foreach ($decisions as $decision): ?>
+                    <?php // Only a branch manager rejection records a mandatory branch manager comment.
+                    $rejected = trim((string) $decision['branch_manager_comments']) !== ''; ?>
+                    <tr>
+                        <td><?= sprintf('%06d', $decision['movement_id']) ?></td>
+                        <td><?= e($decision['first_name'] . ' ' . $decision['last_name']) ?></td>
+                        <td><span class="badge <?= $rejected ? 'bg-danger' : 'bg-success' ?>"><?= $rejected ? 'Rejected' : 'Approved' ?></span></td>
+                        <td><?= e($decision['reviewer_name'] ?? '') ?></td>
+                        <td><?= e(formatDateTime($decision['branch_manager_decision_date'])) ?></td>
+                        <td><?= $rejected ? e($decision['branch_manager_comments']) : '&mdash;' ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div><!-- /.container-fluid -->
 
 

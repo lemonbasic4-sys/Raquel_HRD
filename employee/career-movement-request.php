@@ -145,126 +145,113 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $initiated_by_role = $sup_emp['job_title'] ?? $job_title_session;
 
-            // ── Look up Branch Manager for the submitting branch ──────────
-            $bm_stmt = $conn->prepare(
-                "SELECT e.employee_id FROM employees e
+            $approver_stmt = $conn->prepare(
+                "SELECT u.user_id FROM users u
+                 JOIN employees e ON e.employee_id = u.employee_id
                  JOIN departments d ON d.department_id = e.department_id
                  WHERE e.branch_id = ? AND e.rank_category_id = 3 AND e.is_active = 1
                    AND e.deleted_at IS NULL AND d.department_name <> 'Human Resources'
-                 LIMIT 1"
+                   AND u.role = 'Employee' AND u.is_active = 1"
             );
-            $bm_stmt->bind_param("i", $supervisor_branch_id);
-            $bm_stmt->execute();
-            $bm_row = $bm_stmt->get_result()->fetch_assoc();
-            $bm_stmt->close();
-
-            $bm_user_id = null;
-            if ($bm_row) {
-                $bm_emp_id  = (int) $bm_row['employee_id'];
-                $bm_user_id = getPreferredLinkedUserId($conn, $bm_emp_id, 'employee_portal');
+            $approver_stmt->bind_param("i", $previous_branch_id);
+            $approver_stmt->execute();
+            $approvers = $approver_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            $approver_stmt->close();
+            $initial_stage = 'Pending_Branch_Manager';
+            $approval_link = BASE_URL . '/employee/branch-manager-approvals.php';
+            if (!$approvers) {
+                $approvers = $conn->query("SELECT user_id FROM users WHERE role = 'HR Supervisor' AND is_active = 1")
+                    ->fetch_all(MYSQLI_ASSOC);
+                $initial_stage = 'Pending_HR_Supervisor';
+                $approval_link = BASE_URL . '/supervisor/career-movements.php';
             }
 
-            // If Branch Manager exists, stage starts at Pending_Branch_Manager.
-            // If no Branch Manager is assigned/active, directly route to Pending_HR_Supervisor.
-            $initial_stage = $bm_user_id ? 'Pending_Branch_Manager' : 'Pending_HR_Supervisor';
-
-            $insert = $conn->prepare(
-                "INSERT INTO career_movements
-                    (employee_id, movement_type, previous_position, new_position,
-                     previous_branch_id, new_branch_id, effective_date, reason,
-                     logged_by, initiated_by_name, initiated_by_role,
-                     request_source, approval_status, portal_workflow_stage,
-                     created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Employee Portal', 'Pending',
-                         ?, NOW())"
-            );
-            $insert->bind_param(
-                "isssiississs",
-                $employee_id,        // i - int
-                $movement_type,      // s - string
-                $previous_position,  // s - string
-                $new_position,       // s - string
-                $previous_branch_id, // i - int
-                $new_branch_id,      // i - int
-                $effective_date,     // s - string
-                $reason,             // s - string
-                $user_id,            // i - int
-                $initiated_by_name,  // s - string
-                $initiated_by_role,  // s - string
-                $initial_stage       // s - string
-            );
-
-            if ($insert->execute()) {
-                $movement_id = (int) $conn->insert_id;
-                $insert->close();
-
-                // Fetch target employee name for notification messages
-                $tgt_stmt = $conn->prepare(
-                    "SELECT first_name, last_name FROM employees WHERE employee_id = ? LIMIT 1"
-                );
-                $tgt_stmt->bind_param("i", $employee_id);
-                $tgt_stmt->execute();
-                $tgt_row = $tgt_stmt->get_result()->fetch_assoc();
-                $tgt_stmt->close();
-                $target_emp_name = trim(
-                    ($tgt_row['first_name'] ?? '') . ' ' . ($tgt_row['last_name'] ?? '')
-                );
-
-                if ($bm_user_id) {
-                    // BM found — notify BM; stage is Pending_Branch_Manager
-                    createNotification(
-                        $conn,
-                        $bm_user_id,
-                        'Career Movement Request Pending Your Approval',
-                        $initiated_by_name . ' has submitted a ' . $movement_type . ' request for ' . $target_emp_name . '.',
-                        BASE_URL . '/employee/branch-manager-approvals.php'
-                    );
-                } else {
-                    // No BM user — routed directly to HR Supervisor
-                    $hr_sup_res = $conn->query(
-                        "SELECT user_id FROM users WHERE role = 'HR Supervisor' AND is_active = 1"
-                    );
-                    if ($hr_sup_res) {
-                        while ($hr_row = $hr_sup_res->fetch_assoc()) {
-                            createNotification(
-                                $conn,
-                                (int) $hr_row['user_id'],
-                                'Career Movement Request Pending Your Approval',
-                                $initiated_by_name . ' submitted a ' . $movement_type . ' request for ' .
-                                    $target_emp_name . ' (no Branch Manager found for branch).',
-                                BASE_URL . '/supervisor/career-movements.php'
-                            );
-                        }
-                        $hr_sup_res->free();
-                    }
-                }
-
-                // Audit log
-                logAudit(
-                    $conn,
-                    $user_id,
-                    'CREATE',
-                    'Career Movement',
-                    $movement_id,
-                    'Portal ' . $movement_type . ' request submitted for employee_id=' . $employee_id . ' (Initial Stage: ' . $initial_stage . ')',
-                    ['module' => 'Career Progression', 'target_employee_id' => $employee_id,
-                     'branch_id' => $supervisor_branch_id]
-                );
-
-                // Confirmation and redirect
-                $_SESSION['career_confirmation'] = [
-                    'ref'       => str_pad($movement_id, 6, '0', STR_PAD_LEFT),
-                    'employee'  => $target_emp_name,
-                    'effective' => $effective_date,
-                    'type'      => $movement_type,
-                ];
-
-                header('Location: ' . $_SERVER['PHP_SELF']);
-                exit();
-
+            if (!$approvers) {
+                $errors[] = 'No active approver account is available for this request. Please contact HR.';
             } else {
-                $insert->close();
-                $errors[] = 'A database error occurred while saving your request. Please try again.';
+                $insert = $conn->prepare(
+                    "INSERT INTO career_movements
+                        (employee_id, movement_type, previous_position, new_position,
+                         previous_branch_id, new_branch_id, effective_date, reason,
+                         logged_by, initiated_by_name, initiated_by_role,
+                         request_source, approval_status, portal_workflow_stage,
+                         created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Employee Portal', 'Pending',
+                             ?, NOW())"
+                );
+                $insert->bind_param(
+                    "isssiississs",
+                    $employee_id,        // i - int
+                    $movement_type,      // s - string
+                    $previous_position,  // s - string
+                    $new_position,       // s - string
+                    $previous_branch_id, // i - int
+                    $new_branch_id,      // i - int
+                    $effective_date,     // s - string
+                    $reason,             // s - string
+                    $user_id,            // i - int
+                    $initiated_by_name,  // s - string
+                    $initiated_by_role,  // s - string
+                    $initial_stage       // s - string
+                );
+
+                $conn->begin_transaction();
+                try {
+                    $insert->execute();
+                    $movement_id = (int) $conn->insert_id;
+                    $insert->close();
+
+                    // Fetch target employee name for notification messages
+                    $tgt_stmt = $conn->prepare(
+                        "SELECT first_name, last_name FROM employees WHERE employee_id = ? LIMIT 1"
+                    );
+                    $tgt_stmt->bind_param("i", $employee_id);
+                    $tgt_stmt->execute();
+                    $tgt_row = $tgt_stmt->get_result()->fetch_assoc();
+                    $tgt_stmt->close();
+                    $target_emp_name = trim(
+                        ($tgt_row['first_name'] ?? '') . ' ' . ($tgt_row['last_name'] ?? '')
+                    );
+
+                    $reference = str_pad($movement_id, 6, '0', STR_PAD_LEFT);
+                    foreach ($approvers as $approver) {
+                        createNotification(
+                            $conn, (int) $approver['user_id'], 'Career Movement Request Pending Your Approval',
+                            "$initiated_by_name submitted a $movement_type request for $target_emp_name (ref. #$reference).",
+                            $approval_link, 'career', 1
+                        );
+                    }
+                    $conn->commit();
+
+                } catch (mysqli_sql_exception $error) {
+                    $conn->rollback();
+                    error_log('Career movement submission failed: ' . $error->getMessage());
+                    $errors[] = 'A database error occurred while saving your request. Please try again.';
+                }
+                if (!$errors) {
+                    // Audit log
+                    logAudit(
+                        $conn,
+                        $user_id,
+                        'CREATE',
+                        'Career Movement',
+                        $movement_id,
+                        'Portal ' . $movement_type . ' request submitted for employee_id=' . $employee_id . ' (Initial Stage: ' . $initial_stage . ')',
+                        ['module' => 'Career Progression', 'target_employee_id' => $employee_id,
+                         'branch_id' => $supervisor_branch_id]
+                    );
+
+                    // Confirmation and redirect
+                    $_SESSION['career_confirmation'] = [
+                        'ref'       => $reference,
+                        'employee'  => $target_emp_name,
+                        'effective' => $effective_date,
+                        'type'      => $movement_type,
+                    ];
+
+                    header('Location: ' . $_SERVER['PHP_SELF']);
+                    exit();
+                }
             }
         }
 
@@ -417,24 +404,15 @@ require_once '../includes/header.php';
 <div class="container-fluid px-3 py-4">
 
     <?php if ($career_confirmation): ?>
-    <!-- ── Success confirmation panel ───────────────────────────────────────── -->
-    <div class="alert alert-success alert-dismissible fade show shadow-sm mb-4" role="alert">
-        <div class="d-flex align-items-start gap-3">
-            <i class="fas fa-check-circle fa-2x text-success mt-1"></i>
-            <div>
-                <h6 class="alert-heading mb-1">Transfer Request Submitted</h6>
-                <p class="mb-1">
-                    Your request for <strong><?php echo e($career_confirmation['employee']); ?></strong>
-                    has been submitted successfully.
-                </p>
-                <p class="mb-0 small text-muted">
-                    Reference #: <strong><?php echo e($career_confirmation['ref']); ?></strong>
-                    &bull; Effective Date: <strong><?php echo formatDate($career_confirmation['effective']); ?></strong>
-                </p>
-            </div>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        window.showToast(<?= json_encode(e(sprintf(
+            '%s request submitted for %s. Reference #%s. Effective date: %s.',
+            $career_confirmation['type'], $career_confirmation['employee'],
+            $career_confirmation['ref'], formatDate($career_confirmation['effective'])
+        )), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, 'success', 7000);
+    });
+    </script>
     <?php endif; ?>
 
     <?php if (!$is_branch_supervisor): ?>
