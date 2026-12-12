@@ -23,7 +23,7 @@ Browser requests reach role-specific PHP pages on Apache. PHP loads shared acces
 |Actor|Responsibility and access condition|
 |---|---|
 |Admin|Accounts, portal access, security monitoring, audit and backups. An account controls access independently of its employee's organizational rank.|
-|HR Manager|Personnel and organization administration, templates, reviews, approvals, reports and analytics. The report export handler explicitly requires this role.|
+|HR Manager|Personnel and organization administration, templates, reviews, approvals and analytics.|
 |HR Supervisor|Authorized employee records, templates, supervisory reviews, analytics and approval queues.|
 |HR Staff|Operational data entry and assigned HR functions. Individual grants affect personnel access.|
 |Granted HR personnel|Consolidation requires an eligible individual account, active status, no hold and an active linked employee where applicable. Minimum visible rank values are 3 for Manager, 4 for Supervisor and 5 otherwise. See includes/consolidation-access.php:13–47.|
@@ -70,7 +70,7 @@ flowchart LR
 |How are evaluations progressing?|Evaluation lifecycle and history components distinguish outstanding work and recorded outcomes. An outstanding assessment has no completed score.|Critical for demo|
 |How are employees performing?|Performance overview, summary and individual analysis use recorded evaluation results. Historical comparisons describe differences and do not establish causation.|Critical for main and technical defense|
 |Who warrants mobility review?|Talent mobility summaries and qualification scoring support human review. A ranked candidate still requires endorsement and approval.|High for demo and technical defense|
-|What can HR distribute?|Manager export supports employee masterlist and performance summary with CSV and PDF paths. Parameters include branch, department, dates and report type. Masterlist excludes inactive, deleted and Admin-linked records. Outputs include personal contact fields. See manager/export-report.php:8–43 and 166–188.|High for technical defense|
+|Is there a dedicated Reports page in the HR sidebar?|The HR Manager, HR Supervisor and HR Staff sidebars have no Reports entry. The retained Manager and Supervisor Reports pages redirect to their respective dashboards before rendering. See includes/header.php, manager/reports.php:5 and supervisor/reports.php:6.|Low, historical implementation detail|
 
 These are descriptive and rule-based capabilities. Trained forecasting, autonomous promotion, measured prediction accuracy and causal conclusions have no established evidence here.
 
@@ -145,7 +145,7 @@ SQL references are direct textual matches to baseline tables. Shared dependencie
 | team list | employee | Handle team list | 'Employee' | employee/team-list.php | branches, departments, employee_contacts, employees, evaluations, rank_categories, users | SQL present, runtime unverified | Medium |
 | view evaluation template | employee | Handle view evaluation template | employee surface | employee/view-evaluation-template.php | Indirect or unresolved | Unverified | High |
 | add employee | manager | Handle add employee | 'HR Manager', 'HR Supervisor', 'HR Staff' | manager/add-employee.php | branches, departments, employee_addresses, employee_children, employee_contacts, employee_details, employee_disclosures, employee_education, employee_eligibility, employee_emergency_contacts, employee_family, employee_government_ids, employee_liabilities, employee_memberships, employee_personal_properties, employee_real_properties, employee_recognitions, employee_references, employee_siblings, employee_skills, employee_trainings, employee_work_experience, employees, job_titles, rank_categories, users | SQL present, runtime unverified | Medium |
-| generate report | manager | Handle generate report | 'HR Manager' | manager/ajax/generate-report.php | branches, departments, employee_contacts, employees, evaluation_templates, evaluations, users | SQL present, runtime unverified | Medium |
+| generate report | manager | Handle generate report | 'HR Manager' | manager/ajax/generate-report.php | branches, departments, employee_contacts, employees, evaluation_templates, evaluations, users | Retained handler referenced by disabled Manager Reports page, direct execution unverified | Low |
 | get distribution list | manager | Handle get distribution list | 'HR Manager' | manager/ajax/get-distribution-list.php | branches, employees, evaluations | SQL present, runtime unverified | Medium |
 | get movement analytics | manager | Handle get movement analytics | 'HR Manager' | manager/ajax/get-movement-analytics.php | career_movements, employees, users | SQL present, runtime unverified | High |
 | get succession candidates | manager | Handle get succession candidates | 'HR Manager', 'HR Supervisor', 'Employee', 'President and CEO' | manager/ajax/get-succession-candidates.php | branches, departments, employee_education, employee_eligibility, employee_recognitions, employees, evaluations, job_titles, rank_categories, succession_endorsements, users | SQL present, runtime unverified | High |
@@ -173,7 +173,7 @@ SQL references are direct textual matches to baseline tables. Shared dependencie
 | evaluation consolidation | manager | Handle evaluation consolidation | 'HR Manager' | manager/evaluation-consolidation.php | Indirect or unresolved | Unverified | High |
 | evaluation flow | manager | Handle evaluation flow | 'HR Manager' | manager/evaluation-flow.php | departments, job_titles, rank_categories | SQL present, runtime unverified | High |
 | evaluation history | manager | Handle evaluation history | 'HR Manager' | manager/evaluation-history.php | Indirect or unresolved | Unverified | High |
-| export report | manager | Handle export report | 'HR Manager' | manager/export-report.php | branches, departments, employee_contacts, employees, evaluation_templates, evaluations, users | SQL present, runtime unverified | Medium |
+| export report | manager | Handle export report | 'HR Manager' | manager/export-report.php | branches, departments, employee_contacts, employees, evaluation_templates, evaluations, users | Retained handler referenced by disabled Manager Reports page, direct execution unverified | Low |
 | historical import history | manager | Handle historical import history | 'HR Manager' | manager/historical-import-history.php | employees, evaluations, users | SQL present, runtime unverified | Medium |
 | historical import | manager | Handle historical import | manager surface | manager/historical-import.php | evaluation_templates, evaluations, users | SQL present, runtime unverified | Medium |
 | notifications | manager | Handle notifications | manager surface | manager/notifications.php | notifications | SQL present, runtime unverified | Medium |
@@ -184,7 +184,7 @@ SQL references are direct textual matches to baseline tables. Shared dependencie
 | print evaluation | manager | Handle print evaluation | 'HR Manager', 'HR Supervisor', 'HR Staff' | manager/print-evaluation.php | departments, employees, evaluation_criteria, evaluation_dev_plans, evaluation_package_members, evaluation_package_route_steps, evaluation_packages, evaluation_scores, evaluation_templates, evaluations, probationary_evaluation_reviews, users | SQL present, runtime unverified | High |
 | print organization | manager | Handle print organization | 'HR Manager' | manager/print-organization.php | branches, employees | SQL present, runtime unverified | Medium |
 | profile settings | manager | Handle profile settings | 'HR Manager' | manager/profile-settings.php | Indirect or unresolved | Unverified | Medium |
-| reports | manager | Handle reports | 'HR Manager' | manager/reports.php | branches, departments | SQL present, runtime unverified | Medium |
+| reports | manager | Redirect to dashboard | 'HR Manager' | manager/reports.php | branches, departments | Disabled page | Low |
 | review pds | manager | Handle review pds | 'HR Manager' | manager/review-pds.php | branches, departments, employee_addresses, employee_contacts, employee_details, employee_disclosures, employee_emergency_contacts, employee_government_ids, employee_pds_submissions, employees, users | SQL present, runtime unverified | Medium |
 | sample hr employees | manager | Handle sample hr employees | manager surface | manager/sample-hr-employees.php | Indirect or unresolved | Unverified | Medium |
 | succession candidate | manager | Handle succession candidate | 'HR Manager', 'HR Supervisor', 'Employee', 'President and CEO' | manager/succession-candidate.php | departments, job_titles, succession_endorsements | SQL present, runtime unverified | High |
@@ -238,7 +238,7 @@ SQL references are direct textual matches to baseline tables. Shared dependencie
 | pending endorsements | supervisor | Handle pending endorsements | 'HR Supervisor' | supervisor/pending-endorsements.php | audit_logs, branches, departments, employees, evaluation_criteria, evaluation_dev_plans, evaluation_scores, evaluation_templates, evaluations, users | SQL present, runtime unverified | Medium |
 | positions | supervisor | Handle positions | 'HR Supervisor' | supervisor/positions.php | departments, employees, job_titles, rank_categories | SQL present, runtime unverified | Medium |
 | profile settings | supervisor | Handle profile settings | 'HR Supervisor' | supervisor/profile-settings.php | Indirect or unresolved | Unverified | Medium |
-| reports | supervisor | Handle reports | 'HR Supervisor' | supervisor/reports.php | branches, departments, employee_contacts, employees, evaluation_templates, evaluations, users | SQL present, runtime unverified | Medium |
+| reports | supervisor | Redirect to dashboard | 'HR Supervisor' | supervisor/reports.php | branches, departments, employee_contacts, employees, evaluation_templates, evaluations, users | Disabled page | Low |
 | succession candidate | supervisor | Handle succession candidate | supervisor surface | supervisor/succession-candidate.php | Indirect or unresolved | Unverified | High |
 | succession planning | supervisor | Handle succession planning | supervisor surface | supervisor/succession-planning.php | Indirect or unresolved | Unverified | High |
 | templates | supervisor | Handle templates | 'HR Supervisor' | supervisor/templates.php | Indirect or unresolved | Unverified | Medium |
