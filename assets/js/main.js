@@ -711,7 +711,7 @@ function _hrdDismissToast(toast) {
         toast.innerHTML =
             '<div class="flash-message-icon">' + (iconMap[type] || 'ℹ') + '</div>' +
             '<div class="flash-message-copy">' +
-            '  <span class="flash-message-app">Raquel HRIS</span>' +
+            '  <span class="flash-message-app">Raquel HRMS</span>' +
             '  <span class="flash-message-title">' + (labelMap[type] || 'Notice') + '</span>' +
             '  <span class="flash-message-text">' + str + '</span>' +
             '</div>' +

@@ -2338,7 +2338,7 @@ function renderFlashPopup($type, $message)
     echo '<div class="flash-message-banner flash-message-' . e($type_class) . ' alert alert-dismissible fade show" role="alert">';
     echo '<div class="flash-message-icon"><i class="' . e($icon) . '"></i></div>';
     echo '<div class="flash-message-copy">';
-    echo '<span class="flash-message-app">Raquel HRIS</span>';
+    echo '<span class="flash-message-app">Raquel HRMS</span>';
     echo '<strong class="flash-message-title">' . e($title) . '</strong>';
     echo '<span class="flash-message-text">' . $message . '</span>';
     echo '</div>';
