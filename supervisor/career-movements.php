@@ -895,14 +895,13 @@ function supCmStatusClass($s){return match($s){'Approved'=>'bg-success','Rejecte
                                     <td class="py-3 text-end pe-3">
                                         <?php if ($can_sup_act): ?>
                                             <div class="d-inline-flex gap-1">
-                                                <form method="POST" class="d-inline">
-                                                    <?php echo csrfField(); ?>
-                                                    <input type="hidden" name="movement_id" value="<?php echo (int)$mv['movement_id']; ?>">
-                                                    <input type="hidden" name="movement_action" value="Approve">
-                                                    <button type="submit" class="btn btn-sm text-white fw-bold px-2.5 shadow-sm" style="background:linear-gradient(135deg, #082E06 0%, #163e12 100%);border:1px solid #CBA135;border-radius:6px;font-size:.72rem;" onclick="return confirm('<?php echo $is_portal_req ? 'Approve and endorse this transfer request to HR Manager?' : 'Approve this career movement?'; ?>');">
-                                                        <i class="fas fa-check me-1" style="color:#CBA135;"></i><?php echo $is_portal_req ? 'Endorse' : 'Approve'; ?>
-                                                    </button>
-                                                </form>
+                                                <button type="button" class="btn btn-sm btn-primary fw-bold"
+                                                    data-bs-toggle="modal" data-bs-target="#supApproveModal"
+                                                    data-mvid="<?= (int)$mv['movement_id'] ?>"
+                                                    data-empname="<?= e($mv['employee_name']) ?>"
+                                                    data-endorse="<?= $is_portal_req ? '1' : '0' ?>">
+                                                    <i class="fas fa-check me-1"></i><?= $is_portal_req ? 'Endorse' : 'Approve' ?>
+                                                </button>
                                                 <button class="btn btn-sm btn-outline-danger fw-semibold px-2" style="border-radius:6px;font-size:.72rem;"
                                                     data-bs-toggle="modal" data-bs-target="#supRejectModal"
                                                     data-mvid="<?php echo (int)$mv['movement_id']; ?>"
@@ -1249,6 +1248,25 @@ function supCmStatusClass($s){return match($s){'Approved'=>'bg-success','Rejecte
 </div>
 
 <!-- Reject Modal -->
+<div class="modal fade" id="supApproveModal" tabindex="-1" aria-labelledby="supApproveTitle" aria-describedby="supApproveMessage" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" method="POST">
+            <?= csrfField() ?>
+            <input type="hidden" name="movement_action" value="Approve">
+            <input type="hidden" name="movement_id" id="supApproveId">
+            <div class="modal-header">
+                <h5 class="modal-title" id="supApproveTitle">Approve Career Movement</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="supApproveMessage"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="supApproveSubmit">Approve</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="modal fade" id="supRejectModal" tabindex="-1" aria-labelledby="supRejectModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -1737,6 +1755,17 @@ document.addEventListener('DOMContentLoaded', function () {
     renderMovementPage();
 
     // ── Reject Modal ──────────────────────────────────────────────────────────
+    document.getElementById('supApproveModal').addEventListener('show.bs.modal', function (event) {
+        const {mvid, empname, endorse} = event.relatedTarget.dataset;
+        const isEndorsement = endorse === '1';
+        document.getElementById('supApproveId').value = mvid;
+        document.getElementById('supApproveTitle').textContent = isEndorsement ? 'Endorse Transfer Request' : 'Approve Career Movement';
+        document.getElementById('supApproveMessage').textContent = isEndorsement
+            ? `Endorse the transfer request for ${empname} to the HR Manager for final approval?`
+            : `Approve the career movement for ${empname}?`;
+        document.getElementById('supApproveSubmit').textContent = isEndorsement ? 'Endorse' : 'Approve';
+    });
+
     const rejectModal = document.getElementById('supRejectModal');
     if (rejectModal) {
         rejectModal.addEventListener('show.bs.modal', function (e) {

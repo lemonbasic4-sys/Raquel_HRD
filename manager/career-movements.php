@@ -206,7 +206,7 @@ if ($movement_ready) {
         LEFT JOIN users u2      ON cm.approved_by         = u2.user_id
         LEFT JOIN users bm_u    ON cm.branch_manager_approved_by   = bm_u.user_id
         LEFT JOIN users hrs_u   ON cm.hr_supervisor_approved_by    = hrs_u.user_id
-        ORDER BY FIELD(cm.approval_status,'Pending','Approved','Rejected'), cm.created_at DESC
+        ORDER BY FIELD(cm.approval_status,'Pending','Approved','Rejected'), cm.created_at DESC, cm.movement_id DESC
     ");
     $stmt->execute();
     $res = $stmt->get_result();
@@ -227,6 +227,15 @@ $pending_movements  = array_filter($movements, function($m) {
     return $m['approval_status'] === 'Pending' && empty($m['portal_workflow_stage']);
 });
 $pending_count_for_mgr = count($pending_movements);
+$status_options = ['Pending', 'Approved', 'Rejected', 'All'];
+$selected_status = $_GET['status'] ?? 'Pending';
+if (!in_array($selected_status, $status_options, true)) {
+    $selected_status = 'Pending';
+}
+$listed_movements = $selected_status === 'All' ? $movements : array_values(array_filter(
+    $movements, static fn($movement) => $movement['approval_status'] === $selected_status
+));
+
 
 function mgrCmTypeClass($t)  { return match($t) { 'Promotion' => 'bg-success', 'Transfer' => 'bg-info text-dark', 'Demotion' => 'bg-danger', 'Role Change' => 'bg-primary', default => 'bg-secondary' }; }
 function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'Rejected' => 'bg-danger', default => 'bg-warning text-dark' }; }
@@ -257,7 +266,7 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
         <ul class="nav nav-tabs cc-header-tabs border-0" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active fw-bold px-3 py-2 border-0" data-bs-toggle="tab" data-bs-target="#mgrAllTab" type="button" role="tab" style="border-radius:8px;font-size:.85rem;">
-                    <i class="fas fa-list me-2" style="color:#082E06;"></i>All Movements
+                    <i class="fas fa-list me-2" style="color:#082E06;"></i>Career Movements
                     <span class="badge rounded-pill ms-2" style="background:#082E06;color:#CBA135;"><?php echo count($movements); ?></span>
                 </button>
             </li>
@@ -270,10 +279,7 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                 </button>
             </li>
         </ul>
-        <div class="search-box position-relative" style="min-width:260px;">
-            <i class="fas fa-search search-icon text-muted" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:.82rem;"></i>
-            <input type="text" class="form-control form-control-sm ps-4" id="mgrMovSearch" placeholder="Search employee, position, status..." style="border-radius:20px;border-color:rgba(203,161,53,0.4);font-size:.82rem;">
-        </div>
+
     </div>
 
     <div class="cc-body p-0">
@@ -281,6 +287,20 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
 
             <!-- ALL MOVEMENTS TAB -->
             <div class="tab-pane fade show active" id="mgrAllTab" role="tabpanel">
+                <div class="p-3 border-bottom">
+                    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Filter movements by status">
+                        <?php foreach ($status_options as $option): ?>
+                            <a href="?status=<?= $option ?>" class="btn btn-sm <?= $selected_status === $option ? 'btn-success' : 'btn-outline-secondary' ?>"
+                               <?= $selected_status === $option ? 'aria-current="page"' : '' ?>>
+                                <?= $option ?> (<?= $counts[$option === 'All' ? 'total' : $option] ?>)
+                            </a>
+                        <?php endforeach; ?>
+                    </nav>
+        <div class="search-box position-relative" style="max-width:380px;">
+            <i class="fas fa-search search-icon text-muted" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:.82rem;"></i>
+            <input type="search" aria-label="Search career movements" class="form-control form-control-sm ps-4" id="mgrMovSearch" placeholder="Search employee, position, status..." style="border-radius:20px;border-color:rgba(203,161,53,0.4);font-size:.82rem;">
+        </div>
+                </div>
                 <div class="table-responsive" style="overflow-x:auto;">
                     <table class="table align-middle mb-0" id="mgrMovTable" style="font-size:.84rem;width:100%;table-layout:auto;">
                         <thead>
@@ -293,16 +313,16 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                             </tr>
                         </thead>
                         <tbody>
-                            <?php if (empty($movements)): ?>
+                            <?php if (empty($listed_movements)): ?>
                                 <tr>
                                     <td colspan="5" class="text-center py-5 text-muted">
                                         <i class="fas fa-route d-block mb-3" style="font-size:2.5rem;color:#082E06;opacity:.25;"></i>
                                         <div class="fw-bold fs-6 text-dark mb-1">No Career Movements Found</div>
-                                        <p class="mb-0 small text-muted">Career progression & transfer requests will appear here.</p>
+                                        <p class="mb-0 small text-muted"><?= $selected_status === 'All' ? 'No requests have been filed.' : 'No ' . strtolower($selected_status) . ' requests.' ?></p>
                                     </td>
                                 </tr>
                             <?php else: ?>
-                                <?php foreach ($movements as $mv):
+                                <?php foreach ($listed_movements as $index => $mv):
                                     $is_portal_req  = (($mv['request_source'] ?? '') === 'Employee Portal' && !empty($mv['portal_workflow_stage']));
                                     $is_hr_staff_req = ($mv['request_source'] === 'HR Portal' && ($mv['initiated_by_role'] ?? '') === 'HR Staff');
                                     $can_mgr_act    = ($mv['approval_status'] === 'Pending' && (empty($mv['portal_workflow_stage']) || $mv['portal_workflow_stage'] === 'Pending_HR_Manager'));
@@ -329,7 +349,7 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                                         default       => 'fa-exchange-alt',
                                     };
                                 ?>
-                                <tr class="border-bottom" style="background:#ffffff;transition:background 0.15s ease-in-out;">
+                                <tr class="border-bottom" data-status="<?= e($mv['approval_status']) ?>" style="<?= $index >= 10 ? 'display:none;' : '' ?>background:#ffffff;transition:background 0.15s ease-in-out;">
                                     <!-- Column 1: Employee & Source -->
                                     <td class="py-3 ps-3">
                                         <div class="d-flex align-items-center gap-2.5">
@@ -428,14 +448,10 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                                     <td class="py-3 text-end pe-3">
                                         <?php if ($can_mgr_act): ?>
                                             <div class="d-inline-flex gap-1">
-                                                <form method="POST" class="d-inline">
-                                                    <?php echo csrfField(); ?>
-                                                    <input type="hidden" name="movement_id" value="<?php echo (int)$mv['movement_id']; ?>">
-                                                    <input type="hidden" name="movement_action" value="Approve">
-                                                    <button type="submit" class="btn btn-sm text-white fw-bold px-2.5 shadow-sm" style="background:linear-gradient(135deg, #082E06 0%, #163e12 100%);border:1px solid #CBA135;border-radius:6px;font-size:.72rem;" onclick="return confirm('Are you sure you want to approve the career movement for <?php echo e(addslashes($mv['employee_name'])); ?>? This approval cannot be undone. The movement will be applied on the effective date, and the employee\\'s linked accounts may be placed on hold for Admin credential review.');">
+                                                <button type="button" class="btn btn-sm text-white fw-bold px-2.5 shadow-sm" style="background:linear-gradient(135deg, #082E06 0%, #163e12 100%);border:1px solid #CBA135;border-radius:6px;font-size:.72rem;" data-bs-toggle="modal" data-bs-target="#mgrApproveModal"
+                                                    data-mvid="<?= (int)$mv['movement_id'] ?>" data-empname="<?= e($mv['employee_name']) ?>">
                                                         <i class="fas fa-check me-1" style="color:#CBA135;"></i>Approve
                                                     </button>
-                                                </form>
                                                 <button class="btn btn-sm btn-outline-danger fw-semibold px-2" style="border-radius:6px;font-size:.72rem;"
                                                     data-bs-toggle="modal" data-bs-target="#mgrRejectModal"
                                                     data-mvid="<?php echo (int)$mv['movement_id']; ?>"
@@ -450,7 +466,7 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                                 </tr>
 
                                 <!-- Sub-row: Justification & Visual Approval Timeline Stepper -->
-                                <tr style="background:#fafdfa;border-bottom:1px solid rgba(8,46,6,0.08);">
+                                <tr data-movement-detail style="<?= $index >= 10 ? 'display:none;' : '' ?>background:#fafdfa;border-bottom:1px solid rgba(8,46,6,0.08);">
                                     <td colspan="5" class="p-2.5 ps-3 pe-3">
                                         <div class="p-2.5 rounded-3 shadow-sm" style="background:#ffffff;border:1px solid rgba(8,46,6,0.1);">
                                             <div class="row g-2 align-items-center">
@@ -534,10 +550,22 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                         </tbody>
                     </table>
                 </div>
+                <p class="text-center py-3 text-muted" data-no-matches hidden>No matching movements.</p>
+                <nav class="text-end px-3 py-2" aria-label="Movement pages" data-pager hidden>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-prev>Previous</button>
+                    <span class="mx-2 small" aria-live="polite" data-page></span>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-next>Next</button>
+                </nav>
             </div>
 
             <!-- PENDING TAB -->
             <div class="tab-pane fade" id="mgrPendingTab" role="tabpanel">
+                <div class="p-3 border-bottom">
+        <div class="search-box position-relative" style="max-width:380px;">
+            <i class="fas fa-search search-icon text-muted" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:.82rem;"></i>
+            <input type="search" aria-label="Search career movements" class="form-control form-control-sm ps-4" id="mgrPendingSearch" placeholder="Search employee, position, status..." style="border-radius:20px;border-color:rgba(203,161,53,0.4);font-size:.82rem;">
+        </div>
+                </div>
                 <div class="table-responsive" style="overflow-x:auto;">
                     <table class="table align-middle mb-0" id="mgrPendingTable" style="font-size:.84rem;width:100%;table-layout:auto;">
                         <thead>
@@ -559,7 +587,7 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                                     </td>
                                 </tr>
                             <?php else: ?>
-                                <?php foreach ($pending_movements as $mv):
+                                <?php foreach (array_values($pending_movements) as $index => $mv):
                                     $is_hr_staff_req = ($mv['request_source'] === 'HR Portal' && ($mv['initiated_by_role'] ?? '') === 'HR Staff');
 
                                     // Initials for avatar
@@ -584,7 +612,7 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                                         default       => 'fa-exchange-alt',
                                     };
                                 ?>
-                                <tr class="border-bottom" style="background:#ffffff;transition:background 0.15s ease-in-out;">
+                                <tr class="border-bottom" data-status="<?= e($mv['approval_status']) ?>" style="<?= $index >= 10 ? 'display:none;' : '' ?>background:#ffffff;transition:background 0.15s ease-in-out;">
                                     <!-- Column 1: Employee & Source -->
                                     <td class="py-3 ps-3">
                                         <div class="d-flex align-items-center gap-2.5">
@@ -656,14 +684,10 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                                     <!-- Column 5: Actions -->
                                     <td class="py-3 text-end pe-3">
                                         <div class="d-inline-flex gap-1">
-                                            <form method="POST" class="d-inline">
-                                                <?php echo csrfField(); ?>
-                                                <input type="hidden" name="movement_id" value="<?php echo (int) $mv['movement_id']; ?>">
-                                                <input type="hidden" name="movement_action" value="Approve">
-                                                <button type="submit" class="btn btn-sm text-white fw-bold px-2.5 shadow-sm" style="background:linear-gradient(135deg, #082E06 0%, #163e12 100%);border:1px solid #CBA135;border-radius:6px;font-size:.72rem;" onclick="return confirm('Approve this career movement request?');">
+                                            <button type="button" class="btn btn-sm text-white fw-bold px-2.5 shadow-sm" style="background:linear-gradient(135deg, #082E06 0%, #163e12 100%);border:1px solid #CBA135;border-radius:6px;font-size:.72rem;" data-bs-toggle="modal" data-bs-target="#mgrApproveModal"
+                                                    data-mvid="<?= (int)$mv['movement_id'] ?>" data-empname="<?= e($mv['employee_name']) ?>">
                                                     <i class="fas fa-check me-1" style="color:#CBA135;"></i>Approve
                                                 </button>
-                                            </form>
                                             <button class="btn btn-sm btn-outline-danger fw-semibold px-2" style="border-radius:6px;font-size:.72rem;"
                                                 data-bs-toggle="modal" data-bs-target="#mgrRejectModal"
                                                 data-mvid="<?php echo (int) $mv['movement_id']; ?>"
@@ -675,7 +699,7 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                                 </tr>
 
                                 <!-- Sub-row: Justification & Visual Approval Timeline Stepper -->
-                                <tr style="background:#fafdfa;border-bottom:1px solid rgba(8,46,6,0.08);">
+                                <tr data-movement-detail style="<?= $index >= 10 ? 'display:none;' : '' ?>background:#fafdfa;border-bottom:1px solid rgba(8,46,6,0.08);">
                                     <td colspan="5" class="p-2.5 ps-3 pe-3">
                                         <div class="p-2.5 rounded-3 shadow-sm" style="background:#ffffff;border:1px solid rgba(8,46,6,0.1);">
                                             <div class="row g-2 align-items-center">
@@ -740,6 +764,12 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
                         </tbody>
                     </table>
                 </div>
+                <p class="text-center py-3 text-muted" data-no-matches hidden>No matching movements.</p>
+                <nav class="text-end px-3 py-2" aria-label="Movement pages" data-pager hidden>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-prev>Previous</button>
+                    <span class="mx-2 small" aria-live="polite" data-page></span>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-next>Next</button>
+                </nav>
             </div>
 
         </div>
@@ -747,6 +777,28 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
 </div>
 
 <!-- Reject Modal -->
+<div class="modal fade" id="mgrApproveModal" tabindex="-1" aria-labelledby="mgrApproveTitle" aria-describedby="mgrApproveMessage" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" class="modal-content">
+            <?= csrfField() ?>
+            <input type="hidden" name="movement_action" value="Approve">
+            <input type="hidden" name="movement_id" id="mgrApproveId">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mgrApproveTitle">Approve Career Movement</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="mgrApproveMessage">
+                <p>Approve the career movement for <strong id="mgrApproveEmployee"></strong>?</p>
+                <p class="mb-0">Approval is final. The movement takes effect on its effective date. Linked accounts may be placed on hold for Admin credential review.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Confirm Approval</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="modal fade" id="mgrRejectModal" tabindex="-1" aria-labelledby="mgrRejectModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -774,23 +826,50 @@ function mgrCmStatusClass($s){ return match($s) { 'Approved' => 'bg-success', 'R
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // Search filters both tables simultaneously
-    const searchInput   = document.getElementById('mgrMovSearch');
-    const allRows       = document.querySelectorAll('#mgrMovTable tbody tr');
-    const pendingRows   = document.querySelectorAll('#mgrPendingTable tbody tr');
+    const pageSize = 10;
+    for (const tableId of ['mgrMovTable', 'mgrPendingTable']) {
+        const table = document.getElementById(tableId);
+        const pane = table.closest('.tab-pane');
+        const search = pane.querySelector('input[type=search]');
+        const rows = Array.from(table.querySelectorAll('tbody tr[data-status]'));
+        const prev = pane.querySelector('[data-prev]');
+        const next = pane.querySelector('[data-next]');
+        let page = 1;
 
-    if (searchInput) {
-        searchInput.addEventListener('input', function () {
-            const term = this.value.trim().toLowerCase();
-            [allRows, pendingRows].forEach(rows => {
-                rows.forEach(r => { r.style.display = r.textContent.toLowerCase().includes(term) ? '' : 'none'; });
-            });
-            if (typeof applyZebraStriping === 'function') {
-                applyZebraStriping('#mgrMovTable');
-                applyZebraStriping('#mgrPendingTable');
+        function render() {
+            const term = search.value.trim().toLowerCase();
+            let count = 0;
+            for (const row of rows) {
+                const sibling = row.nextElementSibling;
+                const detail = sibling?.hasAttribute('data-movement-detail') ? sibling : null;
+                const text = row.textContent + ' ' + (detail?.textContent || '');
+                const matches = text.toLowerCase().includes(term);
+                const visible = matches && Math.floor(count / pageSize) + 1 === page;
+                if (matches) count++;
+                row.style.display = visible ? '' : 'none';
+                if (detail) detail.style.display = row.style.display;
             }
-        });
+            const pages = Math.ceil(count / pageSize);
+            pane.querySelector('[data-pager]').hidden = pages <= 1;
+            pane.querySelector('[data-page]').textContent = pages ? 'Page ' + page + ' of ' + pages : '';
+            pane.querySelector('[data-no-matches]').hidden = !rows.length || count > 0;
+            prev.disabled = page <= 1;
+            next.disabled = page >= pages;
+            if (typeof applyZebraStriping === 'function') applyZebraStriping('#' + tableId);
+        }
+
+        function resetPage() { page = 1; render(); }
+        search.addEventListener('input', resetPage);
+        prev.addEventListener('click', () => { page--; render(); });
+        next.addEventListener('click', () => { page++; render(); });
+        render();
     }
+
+    document.getElementById('mgrApproveModal').addEventListener('show.bs.modal', function (event) {
+        const {mvid, empname} = event.relatedTarget.dataset;
+        document.getElementById('mgrApproveId').value = mvid;
+        document.getElementById('mgrApproveEmployee').textContent = empname;
+    });
 
     // Reject modal
     const rejectModal = document.getElementById('mgrRejectModal');
