@@ -442,6 +442,11 @@ require_once '../includes/header.php';
 $branches    = [];
 $branch_names = [];
 $movements   = [];
+$status_options = ['Pending', 'Approved', 'Rejected', 'All'];
+$selected_status = $_GET['status'] ?? 'Pending';
+if (!in_array($selected_status, $status_options, true)) {
+    $selected_status = 'Pending';
+}
 $counts      = ['Submitted'=>0,'Pending'=>0,'Approved'=>0,'Rejected'=>0,'Applied'=>0];
 
 // Departments
@@ -525,12 +530,14 @@ if ($movement_ready) {
         LEFT JOIN users   u2 ON cm.approved_by          = u2.user_id
         LEFT JOIN users   bm_u ON cm.branch_manager_approved_by = bm_u.user_id
         LEFT JOIN users   hrs_u ON cm.hr_supervisor_approved_by = hrs_u.user_id
-        ORDER BY cm.created_at DESC
+        ORDER BY cm.created_at DESC, cm.movement_id DESC
     ");
     $stmt->execute();
     $result = $stmt->get_result();
     while ($row = $result->fetch_assoc()) {
-        $movements[] = $row;
+        if ($selected_status === 'All' || $row['approval_status'] === $selected_status) {
+            $movements[] = $row;
+        }
         $counts['Submitted']++;
         if (isset($counts[$row['approval_status']])) $counts[$row['approval_status']]++;
         if ((int)($row['is_applied']??0)===1) $counts['Applied']++;
@@ -701,8 +708,8 @@ function supCmStatusClass($s){return match($s){'Approved'=>'bg-success','Rejecte
         <ul class="nav nav-tabs cc-header-tabs border-0" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active fw-bold px-3 py-2 border-0" data-bs-toggle="tab" data-bs-target="#supListTab" type="button" role="tab" style="border-radius:8px;font-size:.85rem;">
-                    <i class="fas fa-list me-2" style="color:#082E06;"></i>All Movements
-                    <span class="badge rounded-pill ms-2" style="background:#082E06;color:#CBA135;"><?php echo count($movements); ?></span>
+                    <i class="fas fa-list me-2" style="color:#082E06;"></i>Career Movements
+                    <span class="badge rounded-pill ms-2" style="background:#082E06;color:#CBA135;"><?php echo $counts['Submitted']; ?></span>
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -719,6 +726,14 @@ function supCmStatusClass($s){return match($s){'Approved'=>'bg-success','Rejecte
             <!-- LIST TAB -->
             <div class="tab-pane fade show active" id="supListTab" role="tabpanel">
                 <div class="cm-list-tools">
+                    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Filter movements by status">
+                        <?php foreach ($status_options as $option): ?>
+                            <a href="?status=<?= $option ?>" class="btn btn-sm <?= $selected_status === $option ? 'btn-success' : 'btn-outline-secondary' ?>"
+                               <?= $selected_status === $option ? 'aria-current="page"' : '' ?>>
+                                <?= $option ?> (<?= $counts[$option === 'All' ? 'Submitted' : $option] ?>)
+                            </a>
+                        <?php endforeach; ?>
+                    </nav>
                     <div class="search-box position-relative">
                         <i class="fas fa-search search-icon text-muted" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:.82rem;"></i>
                         <input type="search" class="form-control ps-4" id="supMovSearch" placeholder="Search employee, position, status..." aria-label="Search career movements">
@@ -741,11 +756,11 @@ function supCmStatusClass($s){return match($s){'Approved'=>'bg-success','Rejecte
                                     <td colspan="5" class="text-center py-5 text-muted">
                                         <i class="fas fa-route d-block mb-3" style="font-size:2.5rem;color:#082E06;opacity:.25;"></i>
                                         <div class="fw-bold fs-6 text-dark mb-1">No Career Movements Found</div>
-                                        <p class="mb-0 small text-muted">Career progression & transfer requests will appear here.</p>
+                                        <p class="mb-0 small text-muted"><?= $selected_status === 'All' ? 'No requests have been filed.' : 'No ' . strtolower($selected_status) . ' requests.' ?></p>
                                     </td>
                                 </tr>
                             <?php else: ?>
-                                <?php foreach ($movements as $mv):
+                                <?php foreach ($movements as $index => $mv):
                                     $is_mine        = (int)($mv['logged_by']??0) === $current_user_id;
                                     $is_portal_req  = (($mv['request_source'] ?? '') === 'Employee Portal' && !empty($mv['portal_workflow_stage']));
                                     $is_pending     = $mv['approval_status'] === 'Pending';
@@ -781,7 +796,7 @@ function supCmStatusClass($s){return match($s){'Approved'=>'bg-success','Rejecte
                                         default       => 'fa-exchange-alt',
                                     };
                                 ?>
-                                <tr class="cm-movement-row border-bottom" style="background:#ffffff;transition:background 0.15s ease-in-out;">
+                                <tr class="cm-movement-row border-bottom" style="<?= $index >= 10 ? 'display:none;' : '' ?>background:#ffffff;transition:background 0.15s ease-in-out;">
                                     <!-- Column 1: Employee & Source -->
                                     <td class="py-3 ps-3">
                                         <div class="d-flex align-items-center gap-2.5">
@@ -943,7 +958,7 @@ function supCmStatusClass($s){return match($s){'Approved'=>'bg-success','Rejecte
                                 </tr>
 
                                 <!-- Sub-row: Justification & Visual Approval Timeline Stepper -->
-                                <tr class="cm-detail-row" style="background:#fafdfa;border-bottom:1px solid rgba(8,46,6,0.08);">
+                                <tr class="cm-detail-row" style="<?= $index >= 10 ? 'display:none;' : '' ?>background:#fafdfa;border-bottom:1px solid rgba(8,46,6,0.08);">
                                     <td colspan="5" class="p-2.5 ps-3 pe-3">
                                         <div class="p-2.5 rounded-3 shadow-sm" style="background:#ffffff;border:1px solid rgba(8,46,6,0.1);">
                                             <div class="row g-2 align-items-center">
@@ -1027,6 +1042,12 @@ function supCmStatusClass($s){return match($s){'Approved'=>'bg-success','Rejecte
                         </tbody>
                     </table>
                 </div>
+                <p id="supNoMatches" class="text-center text-muted py-3 mb-0" hidden>No matching movements.</p>
+                <nav id="supMovPager" aria-label="Movement pages" class="px-3 py-2 text-end" hidden>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="supMovPrev">Previous</button>
+                    <span class="mx-2 small" aria-live="polite" id="supMovPage"></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="supMovNext">Next</button>
+                </nav>
             </div>
 
             <!-- CREATE TAB -->
@@ -1684,18 +1705,36 @@ document.addEventListener('DOMContentLoaded', function () {
     // ── Search ────────────────────────────────────────────────────────────────
     const searchInput = document.getElementById('supMovSearch');
     const tableRows   = document.querySelectorAll('#supMovTable tbody tr.cm-movement-row');
-    if (searchInput) {
-        searchInput.addEventListener('input', function () {
-            const term = this.value.trim().toLowerCase();
-            tableRows.forEach(r => {
-                const detail = r.nextElementSibling;
-                const matches = (r.textContent + ' ' + (detail?.textContent || '')).toLowerCase().includes(term);
-                r.style.display = matches ? '' : 'none';
-                if (detail?.classList.contains('cm-detail-row')) detail.style.display = matches ? '' : 'none';
-            });
-            if (typeof applyZebraStriping === 'function') applyZebraStriping('#supMovTable');
+    const pager = document.getElementById('supMovPager');
+    const previous = document.getElementById('supMovPrev');
+    const next = document.getElementById('supMovNext');
+    const pageSize = 10;
+    let currentPage = 1;
+
+    function renderMovementPage() {
+        const term = searchInput.value.trim().toLowerCase();
+        const start = (currentPage - 1) * pageSize;
+        let count = 0;
+        tableRows.forEach(row => {
+            const detail = row.nextElementSibling;
+            const matches = (row.textContent + ' ' + detail.textContent).toLowerCase().includes(term);
+            const visible = matches && count >= start && count < start + pageSize;
+            if (matches) count++;
+            row.style.display = detail.style.display = visible ? '' : 'none';
         });
+        const pages = Math.ceil(count / pageSize);
+        pager.hidden = pages <= 1;
+        previous.disabled = currentPage <= 1;
+        next.disabled = currentPage >= pages;
+        document.getElementById('supMovPage').textContent = pages ? 'Page ' + currentPage + ' of ' + pages : '';
+        document.getElementById('supNoMatches').hidden = count > 0 || tableRows.length === 0;
+        if (typeof applyZebraStriping === 'function') applyZebraStriping('#supMovTable');
     }
+
+    searchInput.addEventListener('input', () => { currentPage = 1; renderMovementPage(); });
+    previous.addEventListener('click', () => { currentPage--; renderMovementPage(); });
+    next.addEventListener('click', () => { currentPage++; renderMovementPage(); });
+    renderMovementPage();
 
     // ── Reject Modal ──────────────────────────────────────────────────────────
     const rejectModal = document.getElementById('supRejectModal');
