@@ -2150,7 +2150,7 @@ foreach ($completionSections as $k => $done) {
     </div>
 </div>
 <div class="row g-4">
-    <div class="col-lg-8">
+    <div class="col-12">
 
 
 <style>
@@ -2161,6 +2161,14 @@ foreach ($completionSections as $k => $done) {
 #section-performance .performance-career-tabs .nav-link.active { color: #245d32; border-bottom-color: #245d32; background: transparent; }
 #section-performance .performance-career-panel .employee-section-header { padding: 12px 12px 0; align-items: center; }
 #section-performance .performance-career-panel .card-body { padding: 12px; }
+@media (min-width: 768px) {
+    #career-panel .employee-table-wrap .table { width: 100%; min-width: 0; }
+    #career-panel .employee-table-wrap th,
+    #career-panel .employee-table-wrap td { padding: .55rem .65rem; vertical-align: middle; }
+    #career-panel .employee-table-wrap th { font-size: .72rem; }
+    #career-panel .employee-table-wrap td { font-size: .82rem; overflow-wrap: anywhere; }
+    #career-panel .employee-table-wrap td:first-child { white-space: nowrap; }
+}
 #section-performance .employee-section-kicker { letter-spacing: 0; text-transform: none; margin-bottom: 2px; }
 #section-performance .performance-career-panel .employee-section-header h5 { font-size: .9rem; font-weight: 700; }
 #section-performance .performance-career-panel .empty-state { border: 1px solid #e6ebf0; border-radius: 10px; background: #f7f9fb; padding: 18px !important; text-align: center; }
@@ -2384,6 +2392,8 @@ foreach ($completionSections as $k => $done) {
     </div>
 </div>
     
+    </div>
+    <div class="col-lg-8">
     <div class="ep-section-row" id="section-personal">
         <div class="ep-section-header" onclick="toggleSection('personal')">
             <div class="ep-section-icon bg-light-primary"><i class="fas fa-user"></i></div>
