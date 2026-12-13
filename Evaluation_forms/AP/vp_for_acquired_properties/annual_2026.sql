@@ -1,4 +1,4 @@
--- Annual Acquired Properties form for calendar year 2027. Run in the intended HR database.
+-- Annual Acquired Properties form for calendar year 2026. Run in the intended HR database.
 DELIMITER //
 BEGIN NOT ATOMIC
   DECLARE v_template INT;
@@ -8,15 +8,15 @@ BEGIN NOT ATOMIC
   IF (SELECT COUNT(DISTINCT job_title) FROM job_titles WHERE department_id=1 AND is_active=1 AND job_title IN ('VP for Acquired Properties')) <> 1 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Expected VP for Acquired Properties position setup';
   END IF;
-  IF EXISTS (SELECT 1 FROM evaluation_templates WHERE form_code='AP-A-2027-VP') THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Form code AP-A-2027-VP already exists';
+  IF EXISTS (SELECT 1 FROM evaluation_templates WHERE form_code='AP-A-2026-VP') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Form code AP-A-2026-VP already exists';
   END IF;
   INSERT INTO evaluation_templates
     (template_name, description, target_department, target_department_id, target_job_title_id,
      behavior_framework_code, behavior_framework_version, evaluation_type, individual_workflow,
      assessment_from, assessment_to, kra_weight, behavior_weight, form_code, revision_date, effective_date_form, status, created_by)
   SELECT 'Annual - VP for Acquired Properties', 'Annual performance review for VP for Acquired Properties', 'Acquired Properties', 1, 100, 'ANNUAL-CORE', '1', 'Annual', 1,
-    '2027-01-01','2027-12-31',80,20,'AP-A-2027-VP','2027-01-01','2027-01-01','Active', MIN(u.user_id)
+    '2026-01-01','2026-12-31',80,20,'AP-A-2026-VP','2026-01-01','2026-01-01','Active', MIN(u.user_id)
   FROM job_titles j JOIN employees e ON e.job_title_id=j.reports_to AND e.is_active=1 AND e.deleted_at IS NULL
   JOIN users u ON u.employee_id=e.employee_id AND u.role='President and CEO'
     AND u.is_active=1 AND u.deleted_at IS NULL AND COALESCE(u.account_hold,0)=0

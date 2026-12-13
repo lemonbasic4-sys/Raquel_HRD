@@ -1,4 +1,4 @@
--- Annual HR forms for calendar year 2027. Run in the intended HR database.
+-- Annual HR forms for calendar year 2026. Run in the intended HR database.
 DELIMITER //
 BEGIN NOT ATOMIC
   DECLARE v_template INT;
@@ -8,15 +8,15 @@ BEGIN NOT ATOMIC
   IF (SELECT COUNT(DISTINCT job_title) FROM job_titles WHERE department_id=7 AND is_active=1 AND job_title IN ('HR Supervisor I', 'HR Supervisor II', 'HR Supervisor III', 'HR Supervisor IV', 'HR Supervisor V')) <> 5 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Expected five active HR Supervisor positions';
   END IF;
-  IF EXISTS (SELECT 1 FROM evaluation_templates WHERE form_code='HR-A-2027-SUPERVISOR') THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Form code HR-A-2027-SUPERVISOR already exists';
+  IF EXISTS (SELECT 1 FROM evaluation_templates WHERE form_code='HR-A-2026-SUPERVISOR') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Form code HR-A-2026-SUPERVISOR already exists';
   END IF;
   INSERT INTO evaluation_templates
     (template_name, description, target_department, target_department_id, target_job_title_id,
      behavior_framework_code, behavior_framework_version, evaluation_type, individual_workflow,
      assessment_from, assessment_to, kra_weight, behavior_weight, form_code, revision_date, effective_date_form, status, created_by)
   SELECT 'Annual - HR Supervisor', 'Annual performance review for HR Supervisor', 'Human Resources', 7, 705, 'ANNUAL-CORE', '1', 'Annual', 1,
-    '2027-01-01','2027-12-31',80,20,'HR-A-2027-SUPERVISOR','2027-01-01','2027-01-01','Active', MIN(u.user_id)
+    '2026-01-01','2026-12-31',80,20,'HR-A-2026-SUPERVISOR','2026-01-01','2026-01-01','Active', MIN(u.user_id)
   FROM job_titles j JOIN employees e ON e.job_title_id=j.reports_to AND e.is_active=1 AND e.deleted_at IS NULL
   JOIN users u ON u.employee_id=e.employee_id AND u.role='HR Manager'
     AND u.is_active=1 AND u.deleted_at IS NULL AND COALESCE(u.account_hold,0)=0
