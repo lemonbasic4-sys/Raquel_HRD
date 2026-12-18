@@ -2414,6 +2414,33 @@ function updateSetting($conn, $key, $value)
 
 }
 
+function passwordPolicyRules($conn)
+{
+    $minimum = max(6, min(32, (int)getSetting($conn, 'pwd_min_length', '8')));
+    $rules = ["at least $minimum characters" => ".{" . $minimum . ",}"];
+    foreach ([
+        'pwd_require_upper' => ['an uppercase letter', '[A-Z]'],
+        'pwd_require_number' => ['a number', '[0-9]'],
+        'pwd_require_special' => ['a special character (#?!@$%^&*)', '[#?!@$%^&*]'],
+    ] as $key => [$description, $pattern]) {
+        if (getSetting($conn, $key, '1') === '1') {
+            $rules[$description] = $pattern;
+        }
+    }
+    return $rules;
+}
+
+function passwordPolicyError($password, $rules)
+{
+    $missing = [];
+    foreach ($rules as $description => $pattern) {
+        if (!preg_match('/' . $pattern . '/su', $password)) {
+            $missing[] = $description;
+        }
+    }
+    return $missing ? 'New password needs ' . implode(', ', $missing) . '.' : '';
+}
+
 // Serialize password checks for each account, including simultaneous submissions.
 function checkEmployeePortalCredentials($conn, $username, $password, $exactUsername)
 {

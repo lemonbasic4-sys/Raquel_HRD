@@ -30,12 +30,15 @@ if (!$passwordRequestProfile) { http_response_code(404); exit('Request unavailab
 require '../includes/header.php';
 ?>
 <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/admin-member-directory.css">
-<div class="admin-members-page">
+<div class="admin-members-page mx-auto" style="max-width:72rem">
 <div class="page-hero fadeup">
     <div class="text-uppercase text-white-50 small mb-1">System Admin &middot; Employee Access</div>
     <h1 class="h4 text-white fw-bold mb-0"><i class="fas fa-user-lock me-2" aria-hidden="true"></i>Employee password verification</h1>
     <a href="password-requests.php" class="text-white small d-inline-block mt-3">&larr; Back to password requests</a>
 </div>
+<?php if ($error): ?><p role="alert" class="alert alert-danger"><?= e($error) ?></p><?php endif; ?>
+<div class="row g-3 align-items-start">
+<div class="<?= $passwordRequestProfile['status'] === 'Pending' ? 'col-lg-7' : 'col-12' ?>">
 <section class="content-card members-card fadeup-1">
 <div class="card-header">
     <div><h2 class="h5 mb-0"><i class="fas fa-id-card me-2"></i>Employee Profile</h2>
@@ -43,25 +46,40 @@ require '../includes/header.php';
     <span class="member-count"><?= e($passwordRequestProfile['status']) ?></span>
 </div>
 <div class="card-body">
-<img src="<?= e(getEmployeeAvatar($passwordRequestProfile['profile_picture'])) ?>" width="72" height="72" class="rounded-circle mb-2" alt="Employee profile photo">
-<h2 class="h5"><?= e(trim($passwordRequestProfile['first_name'].' '.$passwordRequestProfile['last_name']) ?: $passwordRequestProfile['full_name']) ?></h2>
-<dl class="row">
+<div class="d-flex align-items-center gap-3 mb-3">
+    <img src="<?= e(getEmployeeAvatar($passwordRequestProfile['profile_picture'])) ?>" width="56" height="56" class="rounded-circle border" style="object-fit:cover" alt="">
+    <h3 class="h5 fw-bold mb-0 text-break"><?= e(trim($passwordRequestProfile['first_name'].' '.$passwordRequestProfile['last_name']) ?: $passwordRequestProfile['full_name']) ?></h3>
+</div>
+<dl class="row g-3 mb-0 border-top">
 <?php foreach (['Company ID'=>'employee_code','Username'=>'username','Position'=>'job_title','Department'=>'department_name','Branch'=>'branch_name'] as $label=>$field): ?>
-<dt class="col-4"><?= e($label) ?></dt><dd class="col-8"><?= e($passwordRequestProfile[$field] ?: 'Unassigned') ?></dd>
+    <div class="col-sm-6">
+        <dt class="small text-muted"><?= e($label) ?></dt>
+        <dd class="mb-0 fw-semibold text-break"><?= e($passwordRequestProfile[$field] ?: 'Unassigned') ?></dd>
+    </div>
 <?php endforeach; ?>
 </dl>
-<?php if ($error): ?><p role="alert" class="text-danger"><?= e($error) ?></p><?php endif; ?>
-<?php if ($passwordRequestProfile['status']==='Pending'): ?>
-<form method="post" class="border-top pt-3">
-<?= csrfField() ?>
-<p>Verify the employee in person or through their registered contact. Ask for the reference shown when they chose their password.</p>
-<label for="reference" class="form-label">Employee's request reference</label>
-<input id="reference" name="reference" class="form-control mb-3" style="max-width:24rem" required maxlength="12" autocomplete="off">
-<button class="btn btn-primary" name="action" value="approve">Approve password reset</button>
-<button class="btn btn-outline-danger" name="action" value="decline" formnovalidate>Decline</button>
-</form>
-<?php endif; ?>
 </div>
 </section>
+</div>
+<?php if ($passwordRequestProfile['status']==='Pending'): ?>
+<div class="col-lg-5">
+<section class="content-card members-card fadeup-1">
+<div class="card-header">
+    <h2 class="h5 mb-0"><i class="fas fa-user-check me-2" aria-hidden="true"></i>Verify request</h2>
+</div>
+<form method="post" class="card-body">
+<?= csrfField() ?>
+<p class="small text-muted">Verify the employee in person or through their registered contact. Ask for the reference shown when they chose their password.</p>
+<label for="reference" class="form-label">Employee's request reference</label>
+<input id="reference" name="reference" class="form-control mb-3" required maxlength="12" autocomplete="off">
+<div class="d-flex flex-wrap gap-2">
+<button class="btn btn-primary" name="action" value="approve">Approve password reset</button>
+<button class="btn btn-outline-danger" name="action" value="decline" formnovalidate>Decline</button>
+</div>
+</form>
+</section>
+</div>
+<?php endif; ?>
+</div>
 </div>
 <?php require '../includes/footer.php'; ?>

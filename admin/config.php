@@ -8,9 +8,16 @@ require_once '../includes/functions.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_settings'])) {
     verifyCsrfToken();
 
+    $minimum = filter_var($_POST['pwd_min_length'] ?? null, FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 6, 'max_range' => 32],
+    ]);
+    if ($minimum === false) {
+        redirectWith(BASE_URL . '/admin/config.php', 'danger', 'Minimum password length must be between 6 and 32.');
+    }
+
     $settings_to_save = [
         'session_timeout'   => $_POST['session_timeout'],
-        'pwd_min_length'    => $_POST['pwd_min_length'],
+        'pwd_min_length'    => (string)$minimum,
         'pwd_require_special' => isset($_POST['pwd_require_special']) ? '1' : '0',
         'pwd_require_number'  => isset($_POST['pwd_require_number'])  ? '1' : '0',
         'pwd_require_upper'   => isset($_POST['pwd_require_upper'])   ? '1' : '0',

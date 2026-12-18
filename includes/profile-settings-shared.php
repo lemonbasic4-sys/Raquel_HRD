@@ -7,6 +7,7 @@
 
 require_once __DIR__ . '/functions.php';
 
+$passwordRules = passwordPolicyRules($conn);
 $user_id = $_SESSION['user_id'];
 $success_msg = '';
 $error_msg = '';
@@ -123,8 +124,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $error_msg = 'All password fields are required.';
     } elseif (!password_verify($current, $user['password_hash'])) {
         $error_msg = 'Current password is incorrect.';
-    } elseif (strlen($new) < 8) {
-        $error_msg = 'New password must be at least 8 characters long.';
+     } elseif (($policyError = passwordPolicyError($new, $passwordRules)) !== '') {
+        $error_msg = $policyError;
     } elseif ($new !== $confirm) {
         $error_msg = 'New passwords do not match.';
     } elseif ($current === $new) {
@@ -432,7 +433,7 @@ require_once __DIR__ . '/header.php';
                                 <div class="col-md-6">
                                     <label class="form-label small fw-semibold">New Password</label>
                                     <input type="password" name="new_password" class="form-control" id="newPassword" 
-                                        required placeholder="Minimum 8 characters" minlength="8">
+                                        required placeholder="Enter new password" aria-describedby="passwordPolicyHint">
                                     <div class="password-strength mt-2" id="strengthBar" style="display:none;">
                                         <div class="progress" style="height:4px;">
                                             <div class="progress-bar" id="strengthProgress" style="width:0%"></div>
@@ -443,7 +444,8 @@ require_once __DIR__ . '/header.php';
                                 <div class="col-md-6">
                                     <label class="form-label small fw-semibold">Confirm New Password</label>
                                     <input type="password" name="confirm_password" class="form-control" id="confirmPassword"
-                                        required placeholder="Re-enter new password" minlength="8">
+                                        required placeholder="Re-enter new password">
+                                    <small id="passwordPolicyHint" class="text-muted">New password requires <?= e(implode(", ", array_keys($passwordRules))) ?>.</small>
                                     <small class="text-danger d-none" id="matchError">Passwords do not match</small>
                                 </div>
                             </div>
@@ -614,35 +616,23 @@ document.addEventListener('DOMContentLoaded', function() {
     const strengthText = document.getElementById('strengthText');
     const matchError = document.getElementById('matchError');
 
-    if (newPassword) {
-        newPassword.addEventListener('input', function() {
-            const val = this.value;
-            strengthBar.style.display = val.length > 0 ? 'block' : 'none';
-            
-            let strength = 0;
-            if (val.length >= 8) strength += 25;
-            if (val.match(/[a-z]/) && val.match(/[A-Z]/)) strength += 25;
-            if (val.match(/\d/)) strength += 25;
-            if (val.match(/[^a-zA-Z0-9]/)) strength += 25;
-
-            strengthProgress.style.width = strength + '%';
-            strengthProgress.className = 'progress-bar';
-            if (strength <= 25) { strengthProgress.classList.add('bg-danger'); strengthText.textContent = 'Weak'; }
-            else if (strength <= 50) { strengthProgress.classList.add('bg-warning'); strengthText.textContent = 'Fair'; }
-            else if (strength <= 75) { strengthProgress.classList.add('bg-info'); strengthText.textContent = 'Good'; }
-            else { strengthProgress.classList.add('bg-success'); strengthText.textContent = 'Strong'; }
-        });
+    const rules = Object.entries(<?= json_encode($passwordRules) ?>);
+    function updatePasswordFeedback() {
+        const value = newPassword.value;
+        const missing = rules.filter(([, pattern]) => !new RegExp(pattern, 'su').test(value));
+        const message = missing.length ? 'New password needs ' + missing.map(([label]) => label).join(', ') + '.' : '';
+        newPassword.setCustomValidity(value ? message : '');
+        strengthBar.style.display = value ? 'block' : 'none';
+        strengthProgress.style.width = Math.max(10, 100 * (rules.length - missing.length) / rules.length) + '%';
+        strengthProgress.className = 'progress-bar ' + (message ? 'bg-danger' : 'bg-success');
+        strengthText.textContent = message ? 'Weak' : 'Meets requirements';
+        const mismatch = confirmPassword.value && confirmPassword.value !== value;
+        confirmPassword.setCustomValidity(mismatch ? 'Passwords do not match.' : '');
+        matchError.classList.toggle('d-none', !mismatch);
     }
-
-    if (confirmPassword) {
-        confirmPassword.addEventListener('input', function() {
-            if (this.value && newPassword.value !== this.value) {
-                matchError.classList.remove('d-none');
-            } else {
-                matchError.classList.add('d-none');
-            }
-        });
-    }
+    newPassword.addEventListener('input', updatePasswordFeedback);
+    confirmPassword.addEventListener('input', updatePasswordFeedback);
+    updatePasswordFeedback();
 });
 </script>
 

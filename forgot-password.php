@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/functions.php';
+$passwordRules = passwordPolicyRules($conn);
 
 $portal = ($_GET['portal'] ?? '') === 'employee' ? 'employee' : 'hris';
 $login = BASE_URL . ($portal === 'employee' ? '/employee/index.php' : '/index.php');
@@ -30,8 +31,10 @@ if ($view === 'ticket') {
     verifyCsrfToken();
     $username = trim((string) ($_POST['username'] ?? ''));
     $password = (string) ($_POST['new_password'] ?? '');
-    if ((strlen($password) < 6 || strlen($password) > 72 || str_contains($password, "\0"))) {
-        $error = 'Choose a password between 6 and 72 bytes.';
+    if ((strlen($password) > 72 || str_contains($password, "\0"))) {
+        $error = 'Choose a password up to 72 bytes without null characters.';
+    } elseif (($policyError = passwordPolicyError($password, $passwordRules)) !== '') {
+        $error = $policyError;
     } elseif ($password !== ($_POST['confirmation'] ?? null)) {
         $error = 'The passwords do not match.';
     } elseif ($username === '' || strlen($username) > 255) {
@@ -117,7 +120,7 @@ body {
 <?php foreach (['new-password' => ['new_password', 'New password'], 'confirm-password' => ['confirmation', 'Confirm new password']] as $inputId => [$name, $label]): ?>
 <label for="<?= $inputId ?>"><?= $label ?></label>
 <div class="password-field">
-    <input type="password" id="<?= $inputId ?>" name="<?= $name ?>" autocomplete="new-password" minlength="6" maxlength="72" required>
+    <input type="password" id="<?= $inputId ?>" name="<?= $name ?>" autocomplete="new-password"  maxlength="72" required>
     <button type="button" class="password-eye" aria-controls="<?= $inputId ?>" aria-label="<?= $label ?> visibility" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
@@ -126,6 +129,7 @@ body {
     </button>
 </div>
 <?php endforeach; ?>
+<p class="small">New password requires <?= e(implode(", ", array_keys($passwordRules))) ?>.</p>
 <button type="submit">Request password reset</button>
 </form>
 <?php endif; ?>

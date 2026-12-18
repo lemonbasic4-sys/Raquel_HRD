@@ -3,6 +3,7 @@ $page_title = 'Employee Portal Account';
 require_once '../includes/session-check.php';
 checkRole(['Admin']);
 require_once '../includes/functions.php';
+$passwordRules = passwordPolicyRules($conn);
 ensureUserAccountSecuritySchema($conn);
 
 $user_id = isset($_GET['user_id']) ? (int)$_GET['user_id'] : 0;
@@ -92,8 +93,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Username is required.';
     }
 
-    if ($new_password !== '' && strlen($new_password) < 6) {
-        $errors[] = 'Password must be at least 6 characters.';
+    if ($new_password !== '' && ($policyError = passwordPolicyError($new_password, $passwordRules)) !== '') {
+        $errors[] = $policyError;
     }
     if ($new_password !== $confirm_password) {
         $errors[] = 'New passwords do not match.';
@@ -310,20 +311,20 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                     <label class="epu-field-label" for="portal_password">New Password</label>
                     <div class="epu-password-field">
                         <input type="password" class="epu-form-control" name="password" id="portal_password"
-                               minlength="6" autocomplete="new-password">
+                                autocomplete="new-password">
                         <button type="button" class="epu-password-toggle" aria-controls="portal_password"
                                 aria-label="Show new password" aria-pressed="false">
                             <i class="fas fa-eye" aria-hidden="true"></i>
                         </button>
                     </div>
-                    <div class="epu-field-hint">Enter a new password (at least 6 characters). Leave blank to keep the current password.</div>
+                    <div class="epu-field-hint">New password requires <?= e(implode(", ", array_keys($passwordRules))) ?>. Leave blank to keep the current password.</div>
                 </div>
 
                 <div class="epu-field">
                     <label class="epu-field-label" for="portal_confirm_password">Confirm Password</label>
                     <div class="epu-password-field">
                         <input type="password" class="epu-form-control" name="confirm_password" id="portal_confirm_password"
-                               minlength="6" autocomplete="new-password">
+                                autocomplete="new-password">
                         <button type="button" class="epu-password-toggle" aria-controls="portal_confirm_password"
                                 aria-label="Show password confirmation" aria-pressed="false">
                             <i class="fas fa-eye" aria-hidden="true"></i>

@@ -13,6 +13,7 @@ $page_title = 'Profile Settings';
 require_once '../includes/session-check.php';
 checkRole(['Employee']);
 require_once '../includes/functions.php';
+$passwordRules = passwordPolicyRules($conn);
 
 $user_id = (int)$_SESSION['user_id'];
 $success = '';
@@ -65,8 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'updat
 
     if ($new === '') {
         $field_errors['new_password'] = 'New password is required.';
-    } elseif (strlen($new) < 6) {
-        $field_errors['new_password'] = 'New password must be at least 6 characters.';
+    } elseif (($policyError = passwordPolicyError($new, $passwordRules)) !== '') {
+        $field_errors['new_password'] = $policyError;
     }
 
     if ($confirm === '') {
@@ -362,10 +363,9 @@ require_once '../includes/header.php';
                                name="new_password"
                                id="new_password"
                                class="form-control<?php echo fieldInvalidClass('new_password', $field_errors); ?>"
-                               placeholder="Minimum 6 characters"
+                               placeholder="Enter new password"
                                required
                                aria-required="true"
-                               minlength="6"
                                autocomplete="new-password"
                                style="min-height:48px;"
                                aria-describedby="new_password_help" aria-invalid="<?php echo $field_errors['new_password'] !== '' ? 'true' : 'false'; ?>">
@@ -386,13 +386,12 @@ require_once '../includes/header.php';
                                placeholder="Repeat your new password"
                                required
                                aria-required="true"
-                               minlength="6"
                                autocomplete="new-password"
                                style="min-height:48px;"
                                aria-invalid="<?php echo $field_errors['confirm_password'] !== '' ? 'true' : 'false'; ?>">
                     </div>
 
-                    <!-- Submit -->
+                    <p class="small text-muted">New password requires <?= e(implode(", ", array_keys($passwordRules))) ?>.</p>
                     <button type="submit"
                             class="btn btn-primary w-100 fw-bold"
                             style="min-height:48px;">
