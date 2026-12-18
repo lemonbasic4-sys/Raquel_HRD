@@ -52,6 +52,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
     redirectWith(BASE_URL . '/admin/users.php', 'danger', 'User could not be deleted.');
 }
 
+$adminPasswordRules = passwordPolicyRules($conn);
+$adminRetry = $_SESSION['admin_create_retry'] ?? [];
+unset($_SESSION['admin_create_retry']);
 require_once '../includes/header.php';
 
 // Pagination settings
@@ -64,7 +67,7 @@ $total_users_result = $conn->query("
     SELECT COUNT(*) AS total
     FROM users u
     LEFT JOIN employees e ON u.employee_id = e.employee_id
-    WHERE (u.role = 'Admin')
+    WHERE (u.role IN ('Admin','Regular Admin'))
        OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')
            AND e.employee_id IS NOT NULL
            AND e.department_id = (SELECT department_id FROM departments WHERE department_name = 'Human Resources' LIMIT 1))
@@ -79,16 +82,16 @@ $hris_users_result = $conn->query("
       AND d.department_name = 'Human Resources'
 ");
 $hris_users_count = (int) ($hris_users_result->fetch_assoc()['total'] ?? 0);
-$active_users_result = $conn->query("\n    SELECT COUNT(*) AS total\n    FROM users u\n    LEFT JOIN employees e ON u.employee_id = e.employee_id\n    WHERE u.is_active = 1 AND COALESCE(u.account_hold, 0) = 0\n      AND ((u.role = 'Admin')\n       OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')\n           AND e.employee_id IS NOT NULL\n           AND e.department_id = (SELECT department_id FROM departments WHERE department_name = 'Human Resources' LIMIT 1)))\n");
+$active_users_result = $conn->query("\n    SELECT COUNT(*) AS total\n    FROM users u\n    LEFT JOIN employees e ON u.employee_id = e.employee_id\n    WHERE u.is_active = 1 AND COALESCE(u.account_hold, 0) = 0\n      AND ((u.role IN ('Admin','Regular Admin'))\n       OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')\n           AND e.employee_id IS NOT NULL\n           AND e.department_id = (SELECT department_id FROM departments WHERE department_name = 'Human Resources' LIMIT 1)))\n");
 $active_users_count = (int) ($active_users_result->fetch_assoc()['total'] ?? 0);
-$inactive_users_result = $conn->query("\n    SELECT COUNT(*) AS total\n    FROM users u\n    LEFT JOIN employees e ON u.employee_id = e.employee_id\n    WHERE u.is_active = 0\n      AND ((u.role = 'Admin')\n       OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')\n           AND e.employee_id IS NOT NULL\n           AND e.department_id = (SELECT department_id FROM departments WHERE department_name = 'Human Resources' LIMIT 1)))\n");
+$inactive_users_result = $conn->query("\n    SELECT COUNT(*) AS total\n    FROM users u\n    LEFT JOIN employees e ON u.employee_id = e.employee_id\n    WHERE u.is_active = 0\n      AND ((u.role IN ('Admin','Regular Admin'))\n       OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')\n           AND e.employee_id IS NOT NULL\n           AND e.department_id = (SELECT department_id FROM departments WHERE department_name = 'Human Resources' LIMIT 1)))\n");
 $inactive_users_count = (int) ($inactive_users_result->fetch_assoc()['total'] ?? 0);
 $held_users_result = $conn->query("
     SELECT COUNT(*) AS total
     FROM users u
     LEFT JOIN employees e ON u.employee_id = e.employee_id
     WHERE u.account_hold = 1
-      AND ((u.role = 'Admin')
+      AND ((u.role IN ('Admin','Regular Admin'))
        OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')
            AND e.employee_id IS NOT NULL
            AND e.department_id = (SELECT department_id FROM departments WHERE department_name = 'Human Resources' LIMIT 1)))
@@ -109,7 +112,7 @@ $users = $conn->query("
     LEFT JOIN branches b ON u.branch_id = b.branch_id
     LEFT JOIN employees e ON u.employee_id = e.employee_id
     LEFT JOIN rank_categories rc ON e.rank_category_id = rc.rank_category_id
-    WHERE (u.role = 'Admin')
+    WHERE (u.role IN ('Admin','Regular Admin'))
        OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')
            AND e.employee_id IS NOT NULL
            AND e.department_id = (SELECT department_id FROM departments WHERE department_name = 'Human Resources' LIMIT 1))
@@ -327,7 +330,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
         </div>
         <select class="form-select form-select-sm" id="roleFilter" aria-label="Filter by role">
             <option value="">All roles</option>
-            <option value="Admin">Admin</option>
+            <option value="Superadmin">Superadmin</option><option value="Regular Admin">Regular Admin</option>
             <option value="HR Manager">HR Manager</option>
             <option value="HR Supervisor">HR Supervisor</option>
             <option value="HR Staff">HR Staff</option>
@@ -360,7 +363,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                 <tbody>
                     <?php $row_number = $offset + 1; ?>
                     <?php while ($user = $users->fetch_assoc()): ?>
-                        <tr data-role="<?php echo e($user['role']); ?>" data-status="<?php echo !empty($user['account_hold']) ? 'hold' : ($user['is_active'] ? 'active' : 'inactive'); ?>">
+                        <tr data-role="<?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?>" data-status="<?php echo !empty($user['account_hold']) ? 'hold' : ($user['is_active'] ? 'active' : 'inactive'); ?>">
                             <td><strong><?php echo $row_number++; ?></strong></td>
                             <td>
                                 <img src="<?php echo getUserAvatar($user['user_profile_picture'], $user['employee_profile_picture']); ?>"
@@ -370,7 +373,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                             <td><strong><?php echo e($user['username']); ?></strong></td>
                             <td><?php echo e($user['full_name']); ?></td>
                             <td><?php echo e($user['email']); ?></td>
-                            <td><span class="badge bg-primary"><?php echo e($user['role']); ?></span></td>
+                            <td><span class="badge bg-primary"><?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?></span></td>
                             <td>
                                 <?php if ($user['role'] === 'Admin'): ?>
                                     <span class="text-muted small">Standalone admin account</span>
@@ -439,7 +442,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                         }
                         if (empty($initials)) $initials = 'US';
                     ?>
-                        <div class="student-item" data-role="<?php echo e($user['role']); ?>" data-status="<?php echo !empty($user['account_hold']) ? 'hold' : ($user['is_active'] ? 'active' : 'inactive'); ?>">
+                        <div class="student-item" data-role="<?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?>" data-status="<?php echo !empty($user['account_hold']) ? 'hold' : ($user['is_active'] ? 'active' : 'inactive'); ?>">
                             <div class="student-avatar">
                                 <img src="<?php echo getUserAvatar($user['user_profile_picture'], $user['employee_profile_picture']); ?>" alt="Profile" class="avatar-img">
                             </div>
@@ -448,7 +451,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                                     <?php echo e($user['full_name']); ?>
                                 </div>
                                 <div class="student-meta">
-                                    Username: <code><?php echo e($user['username']); ?></code> &bull; <span class="badge bg-primary"><?php echo e($user['role']); ?></span>
+                                    Username: <code><?php echo e($user['username']); ?></code> &bull; <span class="badge bg-primary"><?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?></span>
                                 </div>
                                 <div class="student-meta" style="margin-top: 2px;">
                                     <?php if ($user['role'] === 'Admin'): ?>
@@ -628,8 +631,17 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                         <div class="form-text"><i class="fas fa-lock me-1"></i>Automatically uses the employee profile picture.</div>
                     </div>
                     <div class="form-field form-span-2">
-                        <label class="form-label">Password <span class="text-danger">*</span></label>
-                        <input type="password" class="form-control" name="password" required minlength="6">
+                        <label for="newHrPassword" class="form-label">Password <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="password" id="newHrPassword" class="form-control" name="password" autocomplete="new-password" required minlength="6">
+                            <button type="button" id="newHrPasswordToggle" class="btn btn-outline-secondary" aria-controls="newHrPassword" aria-label="Show password" aria-pressed="false">
+                                <i class="fas fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    <div id="hrStrength" class="mt-2" hidden>
+                        <div class="progress" style="height:4px"><div class="progress-bar"></div></div>
+                        <small aria-live="polite"></small>
+                    </div>
                     </div>
                 </div></div>
                 <div class="modal-footer">
@@ -645,32 +657,62 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                     <div class="account-note form-span-2">
                         <i class="fas fa-info-circle mt-1"></i><span>Admin accounts are standalone and are not linked to employee records.</span>
                     </div>
-                    <input type="hidden" name="role" value="Admin">
                     <input type="hidden" name="redirect" value="users.php">
                     <div class="compact-form-grid">
+                    <div class="form-field form-span-2">
+                        <label for="newAdminRole" class="form-label">Role <span class="text-danger">*</span></label>
+                        <select id="newAdminRole" class="form-select" name="role" required>
+                            <option value="Regular Admin">Regular Admin</option>
+                            <option value="Admin" <?= ($adminRetry['role'] ?? '') === 'Admin' ? 'selected' : '' ?>>Superadmin</option>
+                        </select>
+                    </div>
                     <div class="form-field">
                         <label class="form-label">Full Name <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" name="full_name" required>
+                        <input type="text" class="form-control" name="full_name" value="<?= e($adminRetry['full_name'] ?? '') ?>" required>
                     </div>
                     <div class="form-field">
                         <label class="form-label">Email <span class="text-danger">*</span></label>
-                        <input type="email" class="form-control" name="email" required>
+                        <input type="email" class="form-control" name="email" value="<?= e($adminRetry['email'] ?? '') ?>" required>
                     </div>
                     <div class="form-field">
                         <label class="form-label">Username <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" name="username" required>
+                        <input type="text" class="form-control" name="username" value="<?= e($adminRetry['username'] ?? '') ?>" required>
                         <div class="form-text">Use a custom admin username.</div>
                     </div>
                     <div class="form-field">
-                        <label class="form-label">Password <span class="text-danger">*</span></label>
-                        <input type="password" class="form-control" name="password" required minlength="6">
+                        <label for="newAdminPassword" class="form-label">Password <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="password" id="newAdminPassword" class="form-control" name="password" autocomplete="new-password" required minlength="6">
+                            <button type="button" id="newAdminPasswordToggle" class="btn btn-outline-secondary" aria-controls="newAdminPassword" aria-label="Show password" aria-pressed="false">
+                                <i class="fas fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    <div id="adminStrength" class="mt-2" hidden>
+                        <div class="progress" style="height:4px"><div class="progress-bar"></div></div>
+                        <small aria-live="polite"></small>
+                    </div>
+                    <div class="form-text">Password requires <?= e(implode(", ", array_keys($adminPasswordRules))) ?>.</div>
                     </div></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>Create Admin</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>Create Admin account</button>
                 </div>
             </form>
+            <script>
+            document.querySelectorAll('#newHrPasswordToggle, #newAdminPasswordToggle').forEach(button => {
+                const input = document.getElementById(button.getAttribute('aria-controls'));
+                const icon = button.querySelector('i');
+                function setVisible(visible) {
+                    input.type = visible ? 'text' : 'password';
+                    button.setAttribute('aria-pressed', String(visible));
+                    icon.classList.toggle('fa-eye', !visible);
+                    icon.classList.toggle('fa-eye-slash', visible);
+                }
+                button.addEventListener('click', () => setVisible(input.type === 'password'));
+                input.closest('.modal').addEventListener('hidden.bs.modal', () => setVisible(false));
+            });
+            </script>
             </div>
             </div>
             </div>
@@ -748,6 +790,48 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        const rules = Object.entries(<?= json_encode($adminPasswordRules) ?>);
+        function bindPasswordMeter(inputId, meterId) {
+            const input = document.getElementById(inputId);
+            const meter = document.getElementById(meterId);
+            function missingRules() {
+                return rules.filter(([, pattern]) => !new RegExp(pattern, 'su').test(input.value));
+            }
+            function updateStrength() {
+                const missing = missingRules().length;
+                const fraction = (rules.length - missing) / rules.length;
+                let label = 'Weak', color = 'danger';
+                if (!missing) {
+                    label = 'Strong'; color = 'success';
+                } else if (fraction >= 0.5) {
+                    label = 'Fair'; color = 'warning';
+                }
+                meter.hidden = !input.value;
+                const bar = meter.querySelector('.progress-bar');
+                bar.style.width = Math.max(10, fraction * 100) + '%';
+                bar.className = 'progress-bar bg-' + color;
+                meter.querySelector('small').textContent = label;
+            }
+            input.addEventListener('input', updateStrength);
+            input.removeAttribute('minlength'); // Route length errors through the same policy toast.
+            input.form.addEventListener('submit', event => {
+                const missing = missingRules();
+                if (missing.length) {
+                    event.preventDefault();
+                    updateStrength();
+                    input.focus();
+                    showHrdToast('New password needs ' + missing.map(([label]) => label).join(', ') + '.', 'error');
+                }
+            });
+            updateStrength();
+        }
+        bindPasswordMeter('newHrPassword', 'hrStrength');
+        bindPasswordMeter('newAdminPassword', 'adminStrength');
+        <?php if ($adminRetry): ?>
+        showHrdToast(<?= json_encode($adminRetry['error'], JSON_HEX_TAG | JSON_HEX_AMP) ?>, 'error');
+        bootstrap.Tab.getOrCreateInstance(document.getElementById('addAdminUserTab')).show();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('addUserModal')).show();
+        <?php endif; ?>
         const empSelect = document.querySelector('#addUserModal [name="employee_id"]');
         if (empSelect && empSelect.value) {
             prefillUserInfo(empSelect);

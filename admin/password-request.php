@@ -1,7 +1,7 @@
 <?php
 $page_title = 'Verify employee password request';
 require_once '../includes/session-check.php';
-checkRole(['Admin']);
+checkRole(['Admin', 'Regular Admin']);
 require_once '../includes/employee-password-recovery.php';
 $id = (int) ($_GET['id'] ?? 0);
 $url = BASE_URL . '/admin/password-request.php?id=' . $id;
@@ -25,7 +25,7 @@ $passwordRequestProfile = annualQuery($conn, "SELECT r.status,r.created_at,u.ful
     e.job_title,d.department_name,b.branch_name FROM employee_password_requests r
     JOIN users u ON u.user_id=r.user_id AND COALESCE(u.employee_id,0)=r.employee_id LEFT JOIN employees e ON e.employee_id=r.employee_id
     LEFT JOIN departments d ON d.department_id=e.department_id LEFT JOIN branches b ON b.branch_id=e.branch_id
-    WHERE r.request_id=?", [$id])[0] ?? null;
+    WHERE r.request_id=? AND (r.employee_id > 0 OR ? = 'Admin')", [$id, $_SESSION['role']])[0] ?? null;
 if (!$passwordRequestProfile) { http_response_code(404); exit('Request unavailable.'); }
 require '../includes/header.php';
 ?>

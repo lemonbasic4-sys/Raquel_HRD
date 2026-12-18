@@ -29,6 +29,8 @@ if ($current_page === 'succession-candidate.php') $current_page = 'succession-pl
 $current_dir = basename(dirname($_SERVER['PHP_SELF']));
 
 $effective_role = $_SESSION['role'] ?? '';
+$is_regular_admin = $effective_role === 'Regular Admin';
+if ($is_regular_admin) $effective_role = 'Admin';
 if ($current_dir === 'employee' && $effective_role === 'President and CEO') {
     $effective_role = 'Employee';
 }
@@ -106,6 +108,11 @@ switch ($effective_role) {
                 ['icon' => 'fas fa-cogs', 'label' => 'System Config', 'url' => BASE_URL . '/admin/config.php', 'page' => 'config.php'],
             ],
         ];
+        if ($is_regular_admin) {
+            unset($sidebar_menus['SYSTEM']);
+            $sidebar_menus['MANAGEMENT'] = array_filter($sidebar_menus['MANAGEMENT'], static fn($item) =>
+                in_array($item['page'], ['employee-accounts.php', 'password-requests.php', 'audit-trail.php'], true));
+        }
         break;
 
     case 'HR Manager':
@@ -162,7 +169,6 @@ switch ($effective_role) {
             ],
             'ANALYTICS' => [
                 ['icon' => 'fas fa-chart-bar', 'label' => 'Analytics', 'url' => BASE_URL . '/manager/analytics.php', 'page' => 'analytics.php'],
-                ['icon' => 'fas fa-clipboard-list', 'label' => 'Audit Trail', 'url' => BASE_URL . '/manager/audit-trail.php', 'page' => 'audit-trail.php'],
             ],
         ];
         break;
@@ -208,7 +214,6 @@ switch ($effective_role) {
             ],
             'ANALYTICS' => [
                 ['icon' => 'fas fa-chart-bar', 'label' => 'Analytics', 'url' => BASE_URL . '/supervisor/analytics.php', 'page' => 'analytics.php'],
-                ['icon' => 'fas fa-clipboard-list', 'label' => 'My Audit Trail', 'url' => BASE_URL . '/supervisor/audit-trail.php', 'page' => 'audit-trail.php'],
             ],
         ];
         break;
@@ -243,7 +248,6 @@ switch ($effective_role) {
             'CAREER' => [
             ],
             'SYSTEM' => [
-                ['icon' => 'fas fa-clipboard-list', 'label' => 'My Audit Trail', 'url' => BASE_URL . '/staff/audit-trail.php', 'page' => 'audit-trail.php'],
             ],
         ];
         break;
@@ -801,7 +805,7 @@ if (in_array($effective_role, ['HR Staff', 'HR Supervisor', 'HR Manager'], true)
             <?php if ($effective_role === 'Employee'): ?>
                 <small>Your HRMS Employee Portal</small>
             <?php else: ?>
-                <small>HRMS &bull; <?php echo e($effective_role); ?></small>
+                <small>HRMS &bull; <?php echo e($effective_role === 'Admin' && !$is_regular_admin ? 'Superadmin' : $effective_role); ?></small>
             <?php endif; ?>
         </div>
 

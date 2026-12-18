@@ -1,8 +1,137 @@
 <?php
 $page_title = 'Admin Dashboard';
 require_once '../includes/session-check.php';
-checkRole(['Admin']);
+checkRole(['Admin', 'Regular Admin']);
 require_once '../includes/header.php';
+
+$regularAdmin = $_SESSION['role'] === 'Regular Admin';
+?>
+
+<style>
+    .admin-dashboard .page-hero { position: relative; overflow: hidden; }
+    .admin-dashboard .stat-card.admin-summary-card.page-hero { height:100%; margin:0; padding:20px; background:linear-gradient(135deg,var(--hero-from) 0%,var(--hero-mid) 50%,var(--hero-to) 100%); border:1px solid rgba(255,255,255,.12); box-shadow:0 8px 22px rgba(23,75,18,.16); }
+    .admin-dashboard .admin-summary-card::before,
+    .admin-dashboard .admin-summary-card::after { content:none; background:none; }
+    .admin-dashboard .admin-summary-card .stat-info h3 { color:#fff; }
+    .admin-dashboard .admin-summary-card .stat-info p { color:rgba(255,255,255,.75); }
+    .admin-dashboard .admin-summary-card .stat-icon { background:rgba(255,255,255,.12) !important; color:#f4cb53 !important; }
+    .admin-dashboard .dashboard-hero-content { position: relative; z-index: 1; }
+    .admin-dashboard .hero-refresh { color: rgba(255,255,255,.7); font-size: .8rem; }
+    .admin-dashboard .hero-refresh i { color: #ffd97d; }
+    .admin-dashboard .dashboard-section-heading { margin-bottom: .75rem; }
+    .admin-dashboard .dashboard-section-heading h5 { color: var(--text-dark); font-weight: 750; margin: 0; }
+    .admin-dashboard .dashboard-section-heading p { margin: .2rem 0 0; color: var(--text-muted); font-size: .84rem; }
+    .admin-dashboard .chart-card .card-body { padding: 1rem 1.25rem 1.25rem; }
+    .admin-dashboard .chart-card canvas { height: 230px !important; max-height: 230px; }
+    .admin-dashboard .audit-card .card-body { min-height: 288px; }
+    .admin-dashboard .audit-card .table thead th { font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+    .admin-dashboard .audit-card .table td { vertical-align: middle; }
+    .admin-dashboard .audit-card .table td:first-child { font-weight: 600; }
+    @media (max-width: 767.98px) {
+        .admin-dashboard .hero-actions { width: 100%; }
+        .admin-dashboard .hero-actions .btn { width: 100%; }
+        .admin-dashboard .chart-card canvas { height: 210px !important; }
+    }
+</style>
+
+<div class="admin-dashboard">
+<div class="page-hero fadeup">
+    <div class="dashboard-hero-content">
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-3">
+        <div>
+            <div class="mb-1" style="color:#FFD97D;font-size:.88rem;font-weight:600;letter-spacing:.3px;"><?php echo getGreeting($_SESSION['full_name'] ?? ''); ?></div>
+            <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">
+                <?= $regularAdmin ? 'Regular Admin &middot; Account Support' : 'System Admin &middot; Control Center' ?></div>
+            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-shield-alt me-2"
+                    style="color:var(--primary-light);"></i><?= $regularAdmin ? 'Account Overview' : 'System Overview' ?></h4>
+        </div>
+        <div class="hero-actions d-flex align-items-center gap-3">
+            <div class="hero-refresh"><i class="fas fa-sync-alt me-1"></i>Updated <?php echo date('H:i'); ?></div>
+            <?php if ($regularAdmin): ?>
+            <a href="employee-accounts.php" class="btn btn-sm btn-light fw-semibold text-primary"><i class="fas fa-user-lock me-1"></i>Portal accounts</a>
+            <?php else: ?>
+            <a href="<?php echo BASE_URL; ?>/admin/users.php" class="btn btn-sm btn-light fw-semibold text-primary"><i class="fas fa-users-cog me-1"></i>Manage users</a>
+            <?php endif; ?>
+        </div>
+    </div>
+    <p class="text-white-50 small mb-0"><i class="fas fa-lock me-1"></i><?= $regularAdmin ? 'Review employee password requests and account activity.' : 'Security oversight and user management control center for Raquel Pawnshop HRIS.' ?></p>
+    </div>
+</div>
+
+<?php if ($regularAdmin):
+    require_once '../includes/employee-password-recovery.php';
+    ensureEmployeeRecoverySchema($conn);
+    $pending = $conn->query("SELECT r.request_id, r.created_at, u.full_name, COUNT(*) OVER () AS pending_count
+        FROM employee_password_requests r
+        JOIN users u ON u.user_id = r.user_id AND u.employee_id = r.employee_id
+        WHERE r.status = 'Pending' AND r.employee_id > 0
+        ORDER BY r.created_at, r.request_id LIMIT 5")->fetch_all(MYSQLI_ASSOC);
+    $accounts = $conn->query("SELECT COUNT(*) AS total,
+        COUNT(CASE WHEN u.is_active = 1 AND e.is_active = 1 THEN 1 END) AS active
+        FROM employees e JOIN users u ON u.user_id = (SELECT MIN(p.user_id) FROM users p
+            WHERE p.employee_id = e.employee_id AND p.role = 'Employee')
+        WHERE e.deleted_at IS NULL AND u.deleted_at IS NULL AND NOT EXISTS
+            (SELECT 1 FROM users a WHERE a.employee_id = e.employee_id AND a.role = 'Admin')")->fetch_assoc();
+    $activity = $conn->query("SELECT details, timestamp FROM audit_logs
+        WHERE entity_type IN ('User', 'employee_password_requests')
+        ORDER BY timestamp DESC, log_id DESC LIMIT 4")->fetch_all(MYSQLI_ASSOC);
+    $pendingCount = (int)($pending[0]['pending_count'] ?? 0);
+?>
+<div class="row g-3 mb-3">
+    <?php foreach ([
+        ['Portal accounts', $accounts['total'], 'fa-users', '#fff3da'],
+        ['Active accounts', $accounts['active'], 'fa-check-circle', '#e6f5e9'],
+        ['Pending requests', $pendingCount, 'fa-key', '#fff3da'],
+    ] as [$label, $count, $icon, $tint]): ?>
+        <div class="col-sm-4"><div class="content-card h-100 mb-0 p-3 d-flex align-items-center gap-3">
+            <span class="rounded-3 p-3 text-success" style="background:<?= $tint ?>"><i class="fas <?= $icon ?> fa-lg" aria-hidden="true"></i></span>
+            <div><div class="small fw-semibold"><?= $label ?></div><strong class="fs-3 lh-1"><?= number_format($count) ?></strong></div>
+        </div></div>
+    <?php endforeach; ?>
+</div>
+<div class="row g-3">
+<section class="col-lg-7">
+    <div class="content-card h-100 d-flex flex-column">
+        <div class="card-header"><h2 class="h5 fw-bold mb-0"><i class="fas fa-key me-2 text-warning"></i>Pending password requests <span class="badge rounded-pill bg-warning text-dark"><?= $pendingCount ?></span></h2></div>
+        <div class="card-body flex-grow-1">
+            <?php if (!$pending): ?>
+                <p class="text-muted small mb-0">No password requests are waiting for review.</p>
+            <?php else: ?>
+                <div class="table-responsive"><table class="table align-middle mb-0">
+                    <thead><tr><th>Employee</th><th>Requested</th><th class="text-end">Action</th></tr></thead>
+                    <tbody><?php foreach ($pending as $request): ?>
+                        <tr><td class="fw-semibold"><?= e($request['full_name']) ?></td>
+                        <td class="small text-muted" title="<?= e(formatDateTime($request['created_at'])) ?>"><?= e(timeAgoFormat($request['created_at'])) ?></td>
+                        <td class="text-end"><a class="btn btn-sm btn-outline-success" href="password-request.php?id=<?= (int)$request['request_id'] ?>">Review</a></td></tr>
+                    <?php endforeach; ?></tbody>
+                </table></div>
+            <?php endif; ?>
+        </div>
+        <div class="border-top px-3 py-2"><a class="small fw-semibold" href="password-requests.php">View all requests &rarr;</a></div>
+    </div>
+</section>
+<section class="col-lg-5">
+    <div class="content-card h-100 d-flex flex-column">
+        <div class="card-header"><h2 class="h5 fw-bold mb-0"><i class="fas fa-layer-group me-2 text-success"></i>Recent activity</h2></div>
+        <div class="card-body flex-grow-1">
+            <?php if (!$activity): ?><p class="text-muted small mb-0">No account activity recorded yet.</p><?php endif; ?>
+            <ul class="list-unstyled mb-0">
+                <?php foreach ($activity as $event): ?>
+                    <li class="d-flex align-items-start gap-2 py-2"><i class="fas fa-history rounded bg-light text-success p-2" aria-hidden="true"></i>
+                        <div class="small text-break"><?= e($event['details']) ?><small class="d-block text-muted"><?= e(timeAgoFormat($event['timestamp'])) ?></small></div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+        <div class="border-top px-3 py-2"><a class="small fw-semibold" href="audit-trail.php">View audit trail &rarr;</a></div>
+    </div>
+</section>
+</div>
+</div>
+<?php
+    require '../includes/footer.php';
+    return;
+endif;
 
 // Account cards count employee-linked HRIS accounts; standalone admins are separate.
 $total_users = $conn->query("
@@ -173,55 +302,6 @@ if (!$auto_backup_enabled) {
 
 $audit_logs = $conn->query("SELECT al.*, u.full_name FROM audit_logs al LEFT JOIN users u ON al.user_id = u.user_id ORDER BY al.timestamp DESC LIMIT 10");
 ?>
-
-<style>
-    .admin-dashboard .page-hero { position: relative; overflow: hidden; }
-    .admin-dashboard .stat-card.admin-summary-card.page-hero { height:100%; margin:0; padding:20px; background:linear-gradient(135deg,var(--hero-from) 0%,var(--hero-mid) 50%,var(--hero-to) 100%); border:1px solid rgba(255,255,255,.12); box-shadow:0 8px 22px rgba(23,75,18,.16); }
-    .admin-dashboard .admin-summary-card::before,
-    .admin-dashboard .admin-summary-card::after { content:none; background:none; }
-    .admin-dashboard .admin-summary-card .stat-info h3 { color:#fff; }
-    .admin-dashboard .admin-summary-card .stat-info p { color:rgba(255,255,255,.75); }
-    .admin-dashboard .admin-summary-card .stat-icon { background:rgba(255,255,255,.12) !important; color:#f4cb53 !important; }
-    .admin-dashboard .dashboard-hero-content { position: relative; z-index: 1; }
-    .admin-dashboard .hero-refresh { color: rgba(255,255,255,.7); font-size: .8rem; }
-    .admin-dashboard .hero-refresh i { color: #ffd97d; }
-    .admin-dashboard .dashboard-section-heading { margin-bottom: .75rem; }
-    .admin-dashboard .dashboard-section-heading h5 { color: var(--text-dark); font-weight: 750; margin: 0; }
-    .admin-dashboard .dashboard-section-heading p { margin: .2rem 0 0; color: var(--text-muted); font-size: .84rem; }
-    .admin-dashboard .chart-card .card-body { padding: 1rem 1.25rem 1.25rem; }
-    .admin-dashboard .chart-card canvas { height: 230px !important; max-height: 230px; }
-    .admin-dashboard .audit-card .card-body { min-height: 288px; }
-    .admin-dashboard .audit-card .table thead th { font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
-    .admin-dashboard .audit-card .table td { vertical-align: middle; }
-    .admin-dashboard .audit-card .table td:first-child { font-weight: 600; }
-    @media (max-width: 767.98px) {
-        .admin-dashboard .hero-actions { width: 100%; }
-        .admin-dashboard .hero-actions .btn { width: 100%; }
-        .admin-dashboard .chart-card canvas { height: 210px !important; }
-    }
-</style>
-
-<div class="admin-dashboard">
-<div class="page-hero fadeup">
-    <div class="dashboard-hero-content">
-    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-3">
-        <div>
-            <div class="mb-1" style="color:#FFD97D;font-size:.88rem;font-weight:600;letter-spacing:.3px;"><?php echo getGreeting($_SESSION['full_name'] ?? ''); ?></div>
-            <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">
-                System Admin · Control Center</div>
-            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-shield-alt me-2"
-                    style="color:var(--primary-light);"></i>System Overview</h4>
-        </div>
-        <div class="hero-actions d-flex align-items-center gap-3">
-            <div class="hero-refresh"><i class="fas fa-sync-alt me-1"></i>Updated <?php echo date('H:i'); ?></div>
-            <a href="<?php echo BASE_URL; ?>/admin/users.php" class="btn btn-sm btn-light fw-semibold text-primary"><i class="fas fa-users-cog me-1"></i>Manage users</a>
-        </div>
-    </div>
-    <p class="text-white-50 small mb-0"><i class="fas fa-lock me-1"></i>Security oversight and user management control
-        center for Raquel Pawnshop HRIS.</p>
-    </div>
-</div>
-
 <!-- Statistics Cards -->
 <div class="row g-3 mb-4">
     <div class="col-lg-3 col-md-6">

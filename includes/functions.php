@@ -2377,7 +2377,19 @@ function displayFlashMessage()
 function getSetting($conn, $key, $default = null)
 {
 
-    $stmt = $conn->prepare("SELECT setting_value FROM system_settings WHERE setting_key = ?");
+    try {
+        $stmt = $conn->prepare("SELECT setting_value FROM system_settings WHERE setting_key = ?");
+    } catch (mysqli_sql_exception $exception) {
+        // Settings may be unavailable while a fresh schema is being imported.
+        if ((int)$exception->getCode() === 1146) {
+            return $default;
+        }
+        throw $exception;
+    }
+    if ($stmt === false) {
+        if ($conn->errno === 1146) return $default;
+        throw new mysqli_sql_exception($conn->error, $conn->errno);
+    }
 
     $stmt->bind_param("s", $key);
 
@@ -3847,7 +3859,7 @@ function ensureHierarchicalEvaluationSchema($conn)
         $result = $conn->query("SHOW COLUMNS FROM users LIKE 'role'");
         if ($row = $result->fetch_assoc()) $user_columns['role'] = $row['Type'];
         if (!empty($user_columns['role']) && strpos($user_columns['role'], "'President and CEO'") === false) {
-            $conn->query("ALTER TABLE users MODIFY COLUMN role ENUM('Admin','HR Manager','HR Supervisor','HR Staff','Employee','President and CEO') NOT NULL");
+            $conn->query("ALTER TABLE users MODIFY COLUMN role ENUM('Admin','HR Manager','HR Supervisor','HR Staff','Employee','President and CEO','Regular Admin') NOT NULL");
         }
         $ensured = true;
         return true;

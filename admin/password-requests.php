@@ -1,13 +1,14 @@
 <?php
 $page_title = 'Password Requests';
 require_once '../includes/session-check.php';
-checkRole(['Admin']);
+checkRole(['Admin', 'Regular Admin']);
 require_once '../includes/employee-password-recovery.php';
 ensureEmployeeRecoverySchema($conn);
 $requests = annualQuery($conn, "SELECT r.request_id,r.status,r.created_at,u.full_name,u.username
     FROM employee_password_requests r
     JOIN users u ON u.user_id=r.user_id AND COALESCE(u.employee_id,0)=r.employee_id
-    ORDER BY (r.status='Pending') DESC,r.created_at DESC,r.request_id DESC");
+    WHERE (r.employee_id > 0 OR ? = 'Admin')
+    ORDER BY (r.status='Pending') DESC,r.created_at DESC,r.request_id DESC", [$_SESSION['role']]);
 require '../includes/header.php';
 $statuses = ['Pending', 'Approved', 'Declined', 'Closed'];
 $status = in_array($_GET['status'] ?? '', $statuses, true) ? $_GET['status'] : '';

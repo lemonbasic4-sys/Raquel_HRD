@@ -4,6 +4,7 @@ require_once '../includes/session-check.php';
 checkRole(['Admin']);
 require_once '../includes/functions.php';
 ensureUserAccountSecuritySchema($conn);
+$passwordRules = passwordPolicyRules($conn);
 
 $uid = (int)($_GET['id'] ?? 0);
 if ($uid <= 0) {
@@ -31,13 +32,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $new_username = $can_edit_username ? trim((string)($_POST['username'] ?? '')) : $user['username'];
     $username_changed = $new_username !== $user['username'];
     if ($can_edit_username && !preg_match('/^[A-Za-z0-9._-]{3,50}$/', $new_username)) {
-        redirectWith(BASE_URL . "/admin/edit-user.php?id=$uid", 'danger', 'Username must be 3–50 characters and use only letters, numbers, dots, underscores, or hyphens.');
+        redirectWith(BASE_URL . "/admin/edit-user.php?id=$uid", 'danger', 'Username must be 3â€“50 characters and use only letters, numbers, dots, underscores, or hyphens.');
     }
     if ($password === '' && !$release_hold && !$username_changed) {
         redirectWith(BASE_URL . "/admin/edit-user.php?id=$uid", 'danger', 'Change the username, enter a new password, or select Release hold.');
     }
-    if ($password !== '' && strlen($password) < 6) {
-        redirectWith(BASE_URL . "/admin/edit-user.php?id=$uid", 'danger', 'New passwords must have at least 6 characters.');
+    if ($password !== '' && ($policyError = passwordPolicyError($password, $passwordRules)) !== '') {
+        redirectWith(BASE_URL . "/admin/edit-user.php?id=$uid", 'danger', $policyError);
     }
     if ($password !== $confirmation) {
         redirectWith(BASE_URL . "/admin/edit-user.php?id=$uid", 'danger', 'New passwords do not match. Try again.');
@@ -141,6 +142,16 @@ require_once '../includes/header.php';
 .admin-edit-user-page .account-field { margin-bottom:.85rem; }
 .admin-edit-user-page .account-field label { display:block; margin-bottom:.3rem; font-size:.75rem; font-weight:800; }
 .admin-edit-user-page .account-field .form-control { min-height:39px; border-radius:7px; font-size:.86rem; }
+.admin-edit-user-page .credential-password { position:relative; }
+.admin-edit-user-page .credential-password input { width:100%; padding-right:3rem; }
+.admin-edit-user-page .credential-password input::-ms-reveal { display:none; }
+.admin-edit-user-page .credential-eye {
+    position:absolute; top:50%; right:1px; transform:translateY(-50%); width:2.75rem; height:100%; min-height:0;
+    display:grid; place-items:center; padding:0; border:0; border-radius:6px;
+    color:#506253; background:transparent; cursor:pointer;
+}
+.admin-edit-user-page .credential-eye:hover { background:#edf4ed; }
+.admin-edit-user-page .credential-eye:focus-visible { outline:2px solid #366735; outline-offset:-3px; }
 .admin-edit-user-page .account-field .form-text { margin-top:.25rem; font-size:.7rem; }
 .admin-edit-user-page .account-info-row { margin-top:1rem; padding:.75rem .9rem; border-radius:9px; background:#f2f8f1; font-size:.82rem; }
 .admin-edit-user-page .account-actions { display:flex; justify-content:flex-end; gap:.6rem; margin-top:1rem; padding-top:.9rem; border-top:1px solid #e8eee6; }
@@ -174,7 +185,7 @@ require_once '../includes/header.php';
             <div class="d-flex align-items-center gap-3 mb-4">
                 <img src="<?php echo getUserAvatar($user['user_profile_picture'], $user['employee_profile_picture']); ?>"
                     alt="Profile" class="rounded-circle" style="width:64px;height:64px;object-fit:cover;">
-                <div><strong><?php echo e($user['username']); ?></strong><div class="text-muted small"><?php echo e($user['role']); ?><?php if (!empty($user['job_title'])): ?> · <?php echo e($user['job_title']); ?><?php endif; ?></div></div>
+                <div><strong><?php echo e($user['username']); ?></strong><div class="text-muted small"><?php echo e($user['role']); ?><?php if (!empty($user['job_title'])): ?> Â· <?php echo e($user['job_title']); ?><?php endif; ?></div></div>
             </div>
             <form method="post">
                 <?php echo csrfField(); ?>
@@ -193,13 +204,27 @@ require_once '../includes/header.php';
                 <?php endif; ?>
                 <div class="account-field">
                     <label class="form-label" for="newPassword">New Password</label>
-                    <input type="password" class="form-control" name="password" id="newPassword" minlength="6" autocomplete="new-password">
-                    <div class="form-text">Enter a new password (at least 6 characters). Leave blank to keep the current password.</div>
+                    <div class="credential-password">
+                        <input type="password" class="form-control" name="password" id="newPassword" autocomplete="new-password">
+                        <button type="button" class="credential-eye" aria-label="Show new password" aria-controls="newPassword" aria-pressed="false">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div id="credentialStrength" class="mt-2" hidden>
+                        <div class="progress" style="height:4px"><div class="progress-bar"></div></div>
+                        <small aria-live="polite"></small>
+                    </div>
+                    <div class="form-text" id="credentialHint">Use <?= e(implode(', ', array_keys($passwordRules))) ?>. Leave blank to keep the current password.</div>
                 </div>
                 <div class="account-field">
                     <label class="form-label" for="confirmPassword">Confirm Password</label>
-                    <input type="password" class="form-control" name="confirm_password" id="confirmPassword" minlength="6" autocomplete="new-password">
-                    <div class="form-text">Re-enter the new password to confirm.</div>
+                    <div class="credential-password">
+                        <input type="password" class="form-control" name="confirm_password" id="confirmPassword" autocomplete="new-password">
+                        <button type="button" class="credential-eye" aria-label="Show password confirmation" aria-controls="confirmPassword" aria-pressed="false">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="form-text" id="passwordFeedback" aria-live="polite"></div>
                 </div>
                 </div>
                 <?php if (!empty($user['account_hold'])): ?>
@@ -219,4 +244,41 @@ require_once '../includes/header.php';
         </div>
     </div>
 </div>
+<script>
+const passwordInput = document.getElementById('newPassword');
+const confirmationInput = document.getElementById('confirmPassword');
+const passwordRules = Object.entries(<?= json_encode($passwordRules) ?>);
+const strengthMeter = document.getElementById('credentialStrength');
+const credentialHint = document.getElementById('credentialHint');
+const initialHint = credentialHint.textContent;
+function updateCredentialFeedback() {
+    const value = passwordInput.value;
+    const missing = passwordRules.filter(([, pattern]) => !new RegExp(pattern, 'su').test(value));
+    const error = value && missing.length ? 'Still needed: ' + missing.map(([label]) => label).join(' · ') : '';
+    const fraction = 1 - missing.length / passwordRules.length;
+    const level = !missing.length ? 'Strong' : fraction >= 0.5 ? 'Fair' : 'Weak';
+    strengthMeter.hidden = !value;
+    const bar = strengthMeter.querySelector('.progress-bar');
+    bar.style.width = Math.max(10, fraction * 100) + '%';
+    bar.className = 'progress-bar ' + ({Weak:'bg-danger', Fair:'bg-warning', Strong:'bg-success'})[level];
+    strengthMeter.querySelector('small').textContent = value ? level : '';
+    credentialHint.textContent = value ? error : initialHint;
+    const mismatch = confirmationInput.value !== value;
+    passwordInput.setCustomValidity(error);
+    confirmationInput.setCustomValidity(mismatch ? 'Passwords must match.' : '');
+    const feedback = document.getElementById('passwordFeedback');
+    feedback.textContent = confirmationInput.value ? (mismatch ? 'Passwords do not match.' : 'Passwords match.') : '';
+    feedback.className = 'form-text ' + (mismatch ? 'text-danger' : 'text-success');
+}
+[passwordInput, confirmationInput].forEach(input => input.addEventListener('input', updateCredentialFeedback));
+document.querySelectorAll('.credential-eye').forEach(button => {
+    const input = document.getElementById(button.getAttribute('aria-controls'));
+    button.addEventListener('click', () => {
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        button.setAttribute('aria-pressed', String(show));
+        button.querySelector('i').className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
+    });
+});
+</script>
 <?php require_once '../includes/footer.php'; ?>

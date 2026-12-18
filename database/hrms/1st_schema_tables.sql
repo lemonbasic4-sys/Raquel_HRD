@@ -142,7 +142,7 @@ CREATE TABLE users (
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(100) NOT NULL,
     profile_picture VARCHAR(255) NULL,
-    role ENUM('Admin', 'HR Manager', 'HR Supervisor', 'HR Staff', 'Employee', 'President and CEO') NOT NULL,
+    role ENUM('Admin', 'HR Manager', 'HR Supervisor', 'HR Staff', 'Employee', 'President and CEO', 'Regular Admin') NOT NULL,
     branch_id INT NULL,
     is_active TINYINT(1) DEFAULT 1,
     portal_login_failures TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -701,16 +701,6 @@ CREATE TABLE employee_voluntary_work (
     position_nature VARCHAR(255) NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_vol_employee FOREIGN KEY (employee_id) REFERENCES employees(employee_id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
--- ============================================
--- 30. System Settings
--- ============================================
-DROP TABLE IF EXISTS system_settings;
-CREATE TABLE system_settings (
-    setting_key VARCHAR(100) PRIMARY KEY,
-    setting_value TEXT NULL,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ============================================

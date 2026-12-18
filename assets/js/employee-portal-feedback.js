@@ -177,18 +177,16 @@
      Disables submit button + shows spinner on form submit
   ================================================================ */
   document.querySelectorAll('form').forEach(function (form) {
-    form.addEventListener('submit', function () {
-      var submitBtns = form.querySelectorAll('[type="submit"]');
-      submitBtns.forEach(function (btn) {
-        // Only disable if not already loading (prevents double-fire)
-        if (!btn.classList.contains('is-loading')) {
+    form.addEventListener('submit', function (event) {
+      // Wait for all validators and the browser's form-data collection.
+      setTimeout(function () {
+        if (event.defaultPrevented) return;
+        form.querySelectorAll('[type="submit"]').forEach(function (btn) {
           btn.classList.add('is-loading');
           btn.setAttribute('aria-busy', 'true');
-          setTimeout(function () {
-            btn.disabled = true;
-          }, 1);
-        }
-      });
+          btn.disabled = true;
+        });
+      }, 1);
     });
   });
 

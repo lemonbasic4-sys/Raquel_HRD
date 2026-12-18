@@ -674,6 +674,40 @@ function _hrdDismissToast(toast) {
     }, 380);
 }
 
+function showHrdToast(message, type) {
+    var iconMap = { success: '✓', error: '⚠', warning: '⚠', info: 'ℹ' };
+    var labelMap = { success: 'Success', error: 'Error', warning: 'Warning', info: 'Notice' };
+    var borderMap = { success: 'flash-message-success', error: 'flash-message-danger',
+                      warning: 'flash-message-warning', info: 'flash-message-info' };
+
+    var toast = document.createElement('div');
+    toast.className = 'flash-message-banner ' + (borderMap[type] || 'flash-message-info');
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    toast.innerHTML =
+        '<div class="flash-message-icon">' + (iconMap[type] || 'ℹ') + '</div>' +
+        '<div class="flash-message-copy">' +
+        '  <span class="flash-message-app">Raquel HRMS</span>' +
+        '  <span class="flash-message-title">' + (labelMap[type] || 'Notice') + '</span>' +
+        '  <span class="flash-message-text"></span>' +
+        '</div>' +
+        '<div class="hrd-toast__dot" aria-hidden="true"></div>' +
+        '<button type="button" class="flash-message-close" aria-label="Close">&times;</button>';
+
+    toast.querySelector('.flash-message-text').textContent = message;
+    var closeBtn = toast.querySelector('.flash-message-close');
+    closeBtn.addEventListener('click', function () { _hrdDismissToast(toast); });
+
+    getHrdToastStack().appendChild(toast);
+    void toast.offsetWidth;
+    toast.classList.add('show');
+
+    var isMobileToast = window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
+    var autoDismissMs = (type === 'error' && !isMobileToast) ? 0 : (type === 'error' ? 6000 : 5000);
+    if (autoDismissMs > 0) {
+        setTimeout(function () { _hrdDismissToast(toast); }, autoDismissMs);
+    }
+}
+
 /**
  * Override window.alert so every native alert() call is routed
  * through the unified toast system instead of the browser dialog.
@@ -699,36 +733,6 @@ function _hrdDismissToast(toast) {
             return;
         }
 
-        // Fallback: build an inline hrd-toast
-        var iconMap = { success: '✓', error: '⚠', warning: '⚠', info: 'ℹ' };
-        var labelMap = { success: 'Success', error: 'Error', warning: 'Warning', info: 'Notice' };
-        var borderMap = { success: 'flash-message-success', error: 'flash-message-danger',
-                          warning: 'flash-message-warning', info: 'flash-message-info' };
-
-        var toast = document.createElement('div');
-        toast.className = 'flash-message-banner ' + (borderMap[type] || 'flash-message-info');
-        toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
-        toast.innerHTML =
-            '<div class="flash-message-icon">' + (iconMap[type] || 'ℹ') + '</div>' +
-            '<div class="flash-message-copy">' +
-            '  <span class="flash-message-app">Raquel HRMS</span>' +
-            '  <span class="flash-message-title">' + (labelMap[type] || 'Notice') + '</span>' +
-            '  <span class="flash-message-text">' + str + '</span>' +
-            '</div>' +
-            '<div class="hrd-toast__dot" aria-hidden="true"></div>' +
-            '<button type="button" class="flash-message-close" aria-label="Close">&times;</button>';
-
-        var closeBtn = toast.querySelector('.flash-message-close');
-        closeBtn.addEventListener('click', function () { _hrdDismissToast(toast); });
-
-        getHrdToastStack().appendChild(toast);
-        void toast.offsetWidth;
-        toast.classList.add('show');
-
-        var isMobileToast = window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
-        var autoDismissMs = (type === 'error' && !isMobileToast) ? 0 : (type === 'error' ? 6000 : 5000);
-        if (autoDismissMs > 0) {
-            setTimeout(function () { _hrdDismissToast(toast); }, autoDismissMs);
-        }
+        showHrdToast(str, type);
     };
 })();

@@ -28,8 +28,8 @@ function submitEmployeeRecovery($conn, string $identifier, string $password, str
     $recent = annualQuery($conn, "SELECT COUNT(*) AS total FROM employee_password_requests
         WHERE user_id=? AND created_at > NOW()-INTERVAL 1 HOUR", [$account['user_id']]);
     if ($recent[0]['total'] >= 5) throw new DomainException('Too many requests. Please try again later.');
-    $admins = annualQuery($conn, "SELECT user_id FROM users WHERE role='Admin' AND is_active=1
-        AND deleted_at IS NULL AND COALESCE(account_hold,0)=0 AND user_id<>?", [$account['user_id']]);
+    $admins = annualQuery($conn, "SELECT user_id FROM users WHERE (role='Admin' OR (role='Regular Admin' AND ? > 0)) AND is_active=1
+        AND deleted_at IS NULL AND COALESCE(account_hold,0)=0 AND user_id<>?", [$account['employee_id'], $account['user_id']]);
     if (!$admins) throw new RuntimeException('No available recovery reviewer');
     $stmt = $conn->prepare('INSERT INTO employee_password_requests
         (user_id,employee_id,proposed_hash,previous_digest,reference_digest) VALUES (?,?,?,?,?)');
@@ -53,6 +53,7 @@ function reviewEmployeeRecovery($conn, int $id, int $admin, string $action, stri
         LEFT JOIN employees e ON e.employee_id=u.employee_id
         WHERE r.request_id=? AND r.status='Pending' AND u.user_id<>?
         AND u.deleted_at IS NULL AND e.deleted_at IS NULL FOR UPDATE", [$id,$admin])[0] ?? null;
+    if ($request && ($_SESSION['role'] ?? '') === 'Regular Admin' && !(int)$request['employee_id']) throw new DomainException('Standalone accounts require Superadmin review.');
     if (!$request) throw new DomainException('This request is no longer available.');
     $status = 'Declined';
     if ($action === 'approve') {

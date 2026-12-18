@@ -1,7 +1,7 @@
 <?php
 $page_title = 'Portal Accounts';
 require_once '../includes/session-check.php';
-checkRole(['Admin']);
+checkRole(['Admin', 'Regular Admin']);
 require_once '../includes/functions.php';
 
 require_once '../includes/header.php';
@@ -450,7 +450,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                                     <?php echo $emp['username'] ? '<code>' . e($emp['username']) . '</code>' : '<span class="text-muted small">Not Set</span>'; ?>
                                 </td>
                                 <td data-label="Actions">
-                                    <?php if (!$emp['user_id']): ?>
+                                    <?php if ($_SESSION['role'] === 'Regular Admin'): ?> &mdash; <?php elseif (!$emp['user_id']): ?>
                                         <button class="btn btn-sm btn-primary"
                                                 onclick="openCreateAccountModal(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>', '<?php echo e(addslashes($emp['personal_email'] ?? '')); ?>', '<?php echo e(addslashes(getEmployeeDisplayId($emp))); ?>')">
                                             <i class="fas fa-plus me-1"></i>Create Account
@@ -523,7 +523,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                                 </div>
                             </div>
                             <div class="ms-auto text-end align-self-center">
-                                <?php if (!$emp['user_id']): ?>
+                                <?php if ($_SESSION['role'] === 'Regular Admin'): ?> &mdash; <?php elseif (!$emp['user_id']): ?>
                                     <button class="btn btn-sm btn-primary"
                                             onclick="openCreateAccountModal(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>', '<?php echo e(addslashes($emp['personal_email'] ?? '')); ?>', '<?php echo e(addslashes(getEmployeeDisplayId($emp))); ?>')"
                                             title="Create Account" style="padding: 6px 12px; border-radius: 8px;">

@@ -1,7 +1,7 @@
 <?php
 $page_title = 'Admin Audit Trail';
 require_once '../includes/session-check.php';
-checkRole(['Admin']);
+checkRole(['Admin', 'Regular Admin']);
 require_once '../includes/functions.php';
 require_once '../includes/header.php';
 ?>

@@ -20,7 +20,8 @@ if (isset($_SESSION['user_id'])) {
     $_SESSION['role'] = normalizeLoginRole($_SESSION['role'] ?? '');
 
     switch ($_SESSION['role']) {
-        case 'Admin':
+        case 'Regular Admin':
+                    case 'Admin':
             header("Location: " . BASE_URL . "/admin/dashboard.php");
             break;
         case 'HR Manager':
@@ -137,6 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Redirect based on role
                 switch ($user['role']) {
+                    case 'Regular Admin':
                     case 'Admin':
                         header("Location: " . BASE_URL . "/admin/dashboard.php");
                         break;

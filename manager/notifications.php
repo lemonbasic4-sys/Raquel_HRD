@@ -2,7 +2,11 @@
 $page_title = 'Notifications';
 require_once '../includes/session-check.php';
 $notification_center_role = $notification_center_role ?? 'HR Manager';
-checkRole($notification_center_role === 'Employee' ? ['Employee', 'President and CEO'] : [$notification_center_role]);
+checkRole(match ($notification_center_role) {
+    'Admin' => ['Admin', 'Regular Admin'],
+    'Employee' => ['Employee', 'President and CEO'],
+    default => [$notification_center_role],
+});
 require_once '../includes/functions.php';
 $notification_center_portal = ['HR Manager' => 'manager', 'HR Supervisor' => 'supervisor', 'HR Staff' => 'staff', 'Employee' => 'employee', 'Admin' => 'admin'][$notification_center_role] ?? 'manager';
 $schema_ready = match ($notification_center_role) {

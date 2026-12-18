@@ -16,13 +16,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $redirect = $_POST['redirect'] ?? 'users.php';
 
     // Admin accounts are standalone security accounts and never inherit employee or branch access.
-    if ($role === 'Admin') {
+    $is_standalone_admin = in_array($role, ['Regular Admin', 'Admin'], true);
+    if ($is_standalone_admin) {
         $employee_id = null;
         $branch_id = null;
     }
 
     $employee_username = '';
-    $is_standalone_admin = ($role === 'Admin');
 
     if ($employee_id !== null) {
         $employee_lookup = $conn->prepare("SELECT e.employee_code, e.employment_status, e.is_active, e.deleted_at,
@@ -63,8 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($username)) $errors[] = 'Username is required.';
     if (!$email) $errors[] = $is_standalone_admin ? 'Valid email is required.' : 'Valid email is required (Check employee contact info).';
     if (empty($full_name)) $errors[] = 'Full name is required.';
-    if (!in_array($role, ['Admin', 'HR Manager', 'HR Supervisor', 'HR Staff', 'Employee'])) $errors[] = 'Invalid role.';
-    if ($role !== 'Admin' && empty($employee_id)) $errors[] = 'Employee selection is required.';
+    if (!in_array($role, ['Admin', 'Regular Admin', 'HR Manager', 'HR Supervisor', 'HR Staff', 'Employee'])) $errors[] = 'Invalid role.';
+    if (!$is_standalone_admin && empty($employee_id)) $errors[] = 'Employee selection is required.';
     if ($employee_id !== null && $role !== 'Employee') {
         $account_check = $conn->prepare("SELECT user_id FROM users WHERE employee_id = ? AND role != 'Employee' LIMIT 1");
         $account_check->bind_param('i', $employee_id);
@@ -72,6 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($account_check->get_result()->fetch_assoc()) $errors[] = 'This employee already has an HRIS account.';
         $account_check->close();
     }
+    if ($role !== 'Employee' && ($policyError = passwordPolicyError($password, passwordPolicyRules($conn))) !== '') $errors[] = $policyError;
     if (strlen($password) < 6) $errors[] = 'Password must be at least 6 characters.';
     if ($role !== 'Employee' && $employee_username !== '' && $username === $employee_username) $errors[] = 'HR and admin usernames must be custom and must not use the Employee ID.';
 
@@ -101,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($existing_email) {
             // Allow same employee to have both HR and Employee accounts with same email
-            if ((int)($existing_email['employee_id'] ?? 0) === (int)$employee_id) {
+            if ($employee_id !== null && (int)($existing_email['employee_id'] ?? 0) === (int)$employee_id) {
                 // Same employee - generate a safe unique email
                 if ($role === 'Employee') {
                     $email = 'employee-' . $employee_id . '@portal.raquel.local';
@@ -119,6 +120,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!empty($errors)) {
+        if ($is_standalone_admin) {
+            $_SESSION['admin_create_retry'] = [
+                'role' => $role, 'username' => $username, 'full_name' => $full_name,
+                'email' => $email ?: '', 'error' => implode(' ', $errors),
+            ];
+            header('Location: ' . BASE_URL . '/admin/users.php', true, 303);
+            exit;
+        }
         redirectWith(BASE_URL . '/admin/' . $redirect, 'danger', implode(' ', $errors));
     }
 

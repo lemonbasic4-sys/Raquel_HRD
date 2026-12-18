@@ -3,7 +3,8 @@
 ensureAuditTrailSchema($conn);
 
 $viewer_role = $_SESSION['role'] ?? '';
-$is_admin = $viewer_role === 'Admin';
+$is_admin = in_array($viewer_role, ['Admin', 'Regular Admin'], true);
+if (!$is_admin) { http_response_code(403); exit('Forbidden'); }
 $scope_label = $viewer_role === 'Admin' ? 'System-wide oversight' : ($viewer_role === 'HR Manager' ? 'HR activity oversight' : 'Your authorized activity');
 $scope_sql = '1=1';
 $scope_params = [];
@@ -262,7 +263,7 @@ if (defined('AUDIT_TRAIL_EXPORT_ONLY')) {
         <div class="audit-hero-copy"><div class="audit-admin-label"><i class="fas fa-home me-1"></i> <?php echo $is_admin ? 'System Administration' : e($viewer_role); ?> <i class="fas fa-chevron-right mx-1"></i> Audit Trail</div><div class="audit-hero-title"><i class="fas fa-shield-alt"></i><h2 class="fw-bold mb-0">Audit Trail</h2></div><p class="small"><?php echo $is_admin ? 'Track system activity, changes, and access for security and accountability.' : 'Review activity within your authorized audit scope.'; ?></p></div>
         <div class="d-flex align-items-center gap-2 audit-hero-actions">
             <details class="audit-date-picker"><summary><i class="far fa-calendar-alt"></i><span><?php echo $filters['date_from'] || $filters['date_to'] ? e(($filters['date_from'] ?: 'Start') . ' – ' . ($filters['date_to'] ?: 'Today')) : 'All dates'; ?></span><i class="fas fa-chevron-down"></i></summary><form method="get"><?php foreach ($filters as $key => $value): if (!in_array($key, ['date_from', 'date_to'], true)): ?><input type="hidden" name="<?php echo e($key); ?>" value="<?php echo e($value); ?>"><?php endif; endforeach; ?><label>From<input type="date" name="date_from" value="<?php echo e($filters['date_from']); ?>"></label><label>To<input type="date" name="date_to" value="<?php echo e($filters['date_to']); ?>"></label><button type="submit">Apply date range</button></form></details>
-            <?php if ($is_admin): ?><form method="post" action="export-audit-trail.php">
+            <?php if ($viewer_role === 'Admin'): ?><form method="post" action="export-audit-trail.php">
                 <?php echo csrfField(); ?>
                 <?php foreach ($filters as $key => $value): ?><input type="hidden" name="<?php echo e($key); ?>" value="<?php echo e($value); ?>"><?php endforeach; ?>
                 <button class="btn btn-sm btn-light"><i class="fas fa-download me-1"></i>Export</button>
@@ -394,7 +395,7 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 <?php else: ?>
 <div class="audit-hero fadeup mb-4">
-    <div class="position-relative d-flex flex-wrap justify-content-between align-items-center gap-3" style="z-index:1"><div><div class="small text-uppercase" style="letter-spacing:.12em;color:#f4dc9d"><?php echo e($scope_label); ?></div><h2 class="fw-bold mb-1"><?php echo $is_admin ? 'Audit Trail' : 'System Activity Monitor'; ?></h2><p class="mb-0 text-white-50"><?php echo $is_admin ? 'Search and investigate changes, access events, and sign-in activity across the system.' : 'Review system changes and successful or failed sign-ins across your authorized activity.'; ?></p></div><?php if ($is_admin): ?><form method="post" action="export-audit-trail.php"><?php echo csrfField(); ?><?php foreach ($filters as $key => $value): ?><input type="hidden" name="<?php echo e($key); ?>" value="<?php echo e($value); ?>"><?php endforeach; ?><button class="btn btn-light"><i class="fas fa-download me-1"></i>Export filtered</button></form><?php endif; ?></div>
+    <div class="position-relative d-flex flex-wrap justify-content-between align-items-center gap-3" style="z-index:1"><div><div class="small text-uppercase" style="letter-spacing:.12em;color:#f4dc9d"><?php echo e($scope_label); ?></div><h2 class="fw-bold mb-1"><?php echo $is_admin ? 'Audit Trail' : 'System Activity Monitor'; ?></h2><p class="mb-0 text-white-50"><?php echo $is_admin ? 'Search and investigate changes, access events, and sign-in activity across the system.' : 'Review system changes and successful or failed sign-ins across your authorized activity.'; ?></p></div><?php if ($viewer_role === 'Admin'): ?><form method="post" action="export-audit-trail.php"><?php echo csrfField(); ?><?php foreach ($filters as $key => $value): ?><input type="hidden" name="<?php echo e($key); ?>" value="<?php echo e($value); ?>"><?php endforeach; ?><button class="btn btn-light"><i class="fas fa-download me-1"></i>Export filtered</button></form><?php endif; ?></div>
 </div>
 <?php if ($is_admin): ?>
 <div class="audit-view-tabs d-flex flex-wrap gap-2 mb-3 fadeup-1">

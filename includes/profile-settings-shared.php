@@ -13,6 +13,7 @@ $success_msg = '';
 $error_msg = '';
 $sidebar_preference_portals = [
     'Admin' => 'admin',
+    'Regular Admin' => 'admin',
     'HR Manager' => 'manager',
     'HR Supervisor' => 'supervisor',
     'HR Staff' => 'staff',
@@ -43,7 +44,7 @@ if (!empty($_SESSION['employee_id'])) {
     $emp_stmt->execute();
     $linked_employee = $emp_stmt->get_result()->fetch_assoc();
     $emp_stmt->close();
-} elseif (($_SESSION['role'] ?? '') !== 'Admin' && !empty($_SESSION['email'])) {
+} elseif (!in_array($_SESSION['role'] ?? '', ['Admin','Regular Admin'], true) && !empty($_SESSION['email'])) {
     // Legacy HR accounts may have no employee ID in their session.
     $emp_stmt = $conn->prepare("SELECT e.*, b.branch_name, d.department_name as department, ec.personal_email, ec.mobile_number, ec.telephone_number 
         FROM employees e 
@@ -221,7 +222,7 @@ require_once __DIR__ . '/header.php';
             <div class="stat-card">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
-                        <div class="stat-value" style="font-size:1rem;"><?php echo e($user['role']); ?></div>
+                        <div class="stat-value" style="font-size:1rem;"><?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?></div>
                         <div class="stat-label">Access Role</div>
                     </div>
                     <i class="fas fa-id-badge stat-icon text-white-50"></i>
@@ -279,7 +280,7 @@ require_once __DIR__ . '/header.php';
                     </button>
                 </div>
                 <h5 class="fw-bold mb-1"><?php echo e($user['full_name']); ?></h5>
-                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 mb-2"><?php echo e($user['role']); ?></span>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 mb-2"><?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?></span>
                 <p class="text-muted small mb-0"><?php echo e($user['email']); ?></p>
                 
                 <hr class="my-3 opacity-10">
@@ -381,7 +382,7 @@ require_once __DIR__ . '/header.php';
                                 <div class="col-md-6">
                                     <label class="form-label small fw-semibold">Role</label>
                                     <input type="text" class="form-control bg-light" 
-                                        value="<?php echo e($user['role']); ?>" disabled>
+                                        value="<?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?>" disabled>
                                     <small class="text-muted">Role is assigned by administrator.</small>
                                 </div>
                                 <?php if ($is_sidebar_visibility_preferences): ?>
