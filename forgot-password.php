@@ -76,6 +76,12 @@ h1 { margin-top: 0; }
 input, button { width: 100%; padding: .75rem; border-radius: .5rem; font: inherit; }
 input { border: 1px solid #97a696; margin: .25rem 0 1rem; }
 button { background: gold; color: #18481f; border: 0; cursor: pointer; }
+.password-field { position: relative; margin: .25rem 0 1rem; }
+.password-field input { margin: 0; padding-right: 3rem; }
+.password-field input::-ms-reveal { display: none; }
+.password-eye { position: absolute; inset: 0 0 0 auto; width: 3rem; background: transparent; display: grid; place-items: center; }
+.password-eye svg { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; }
+.password-eye[aria-pressed="false"] .eye-slash { display: none; }
 a { display: inline-block; margin-top: 1rem; color: white; text-decoration: underline; }
 body {
     background: linear-gradient(160deg, #0f2d0d 0%, var(--green-forest, #1f5a28) 60%, var(--green-dark, #0a2109) 100%);
@@ -108,14 +114,32 @@ body {
 <?= csrfField() ?>
 <label for="username">Company ID or username</label>
 <input id="username" name="username" autocomplete="username" maxlength="255" required>
-<label for="new-password">New password</label>
-<input type="password" id="new-password" name="new_password" autocomplete="new-password" minlength="6" maxlength="72" required>
-<label for="confirm-password">Confirm new password</label>
-<input type="password" id="confirm-password" name="confirmation" autocomplete="new-password" minlength="6" maxlength="72" required>
+<?php foreach (['new-password' => ['new_password', 'New password'], 'confirm-password' => ['confirmation', 'Confirm new password']] as $inputId => [$name, $label]): ?>
+<label for="<?= $inputId ?>"><?= $label ?></label>
+<div class="password-field">
+    <input type="password" id="<?= $inputId ?>" name="<?= $name ?>" autocomplete="new-password" minlength="6" maxlength="72" required>
+    <button type="button" class="password-eye" aria-controls="<?= $inputId ?>" aria-label="<?= $label ?> visibility" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+            <path class="eye-slash" d="M3 3l18 18"/>
+        </svg>
+    </button>
+</div>
+<?php endforeach; ?>
 <button type="submit">Request password reset</button>
 </form>
 <?php endif; ?>
 <a href="<?= e($login) ?>">Back to login</a>
 </main>
+<script>
+document.querySelectorAll('.password-eye').forEach(button => {
+    const input = document.getElementById(button.getAttribute('aria-controls'));
+    button.addEventListener('click', () => {
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        button.setAttribute('aria-pressed', String(show));
+    });
+});
+</script>
 </body>
 </html>
