@@ -3858,7 +3858,10 @@ function ensureHierarchicalEvaluationSchema($conn)
         $user_columns = [];
         $result = $conn->query("SHOW COLUMNS FROM users LIKE 'role'");
         if ($row = $result->fetch_assoc()) $user_columns['role'] = $row['Type'];
-        if (!empty($user_columns['role']) && strpos($user_columns['role'], "'President and CEO'") === false) {
+        if (!empty($user_columns['role']) && (
+            strpos($user_columns['role'], "'President and CEO'") === false
+            || strpos($user_columns['role'], "'Regular Admin'") === false
+        )) {
             $conn->query("ALTER TABLE users MODIFY COLUMN role ENUM('Admin','HR Manager','HR Supervisor','HR Staff','Employee','President and CEO','Regular Admin') NOT NULL");
         }
         $ensured = true;
