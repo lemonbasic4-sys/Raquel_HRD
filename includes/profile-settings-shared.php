@@ -424,16 +424,20 @@ require_once __DIR__ . '/header.php';
                             <input type="hidden" name="action" value="change_password">
                             <div class="row g-3">
                                 <div class="col-md-12">
-                                    <label class="form-label small fw-semibold">Current Password</label>
+                                    <label class="form-label small fw-semibold" for="currentPassword">Current Password</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light"><i class="fas fa-lock text-muted"></i></span>
-                                        <input type="password" name="current_password" class="form-control" required placeholder="Enter current password">
+                                        <input type="password" id="currentPassword" name="current_password" class="form-control" required placeholder="Enter current password">
+                                        <button type="button" class="btn btn-outline-secondary profile-password-toggle" aria-controls="currentPassword" aria-label="Show current password" aria-pressed="false"><i class="fas fa-eye" aria-hidden="true"></i></button>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-semibold">New Password</label>
-                                    <input type="password" name="new_password" class="form-control" id="newPassword" 
+                                    <label class="form-label small fw-semibold" for="newPassword">New Password</label>
+                                    <div class="input-group">
+                                        <input type="password" name="new_password" class="form-control" id="newPassword" 
                                         required placeholder="Enter new password" aria-describedby="passwordPolicyHint">
+                                        <button type="button" class="btn btn-outline-secondary profile-password-toggle" aria-controls="newPassword" aria-label="Show new password" aria-pressed="false"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                                    </div>
                                     <div class="password-strength mt-2" id="strengthBar" style="display:none;">
                                         <div class="progress" style="height:4px;">
                                             <div class="progress-bar" id="strengthProgress" style="width:0%"></div>
@@ -442,9 +446,12 @@ require_once __DIR__ . '/header.php';
                                     </div>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-semibold">Confirm New Password</label>
-                                    <input type="password" name="confirm_password" class="form-control" id="confirmPassword"
+                                    <label class="form-label small fw-semibold" for="confirmPassword">Confirm New Password</label>
+                                    <div class="input-group">
+                                        <input type="password" name="confirm_password" class="form-control" id="confirmPassword"
                                         required placeholder="Re-enter new password">
+                                        <button type="button" class="btn btn-outline-secondary profile-password-toggle" aria-controls="confirmPassword" aria-label="Show confirm new password" aria-pressed="false"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                                    </div>
                                     <small id="passwordPolicyHint" class="text-muted">New password requires <?= e(implode(", ", array_keys($passwordRules))) ?>.</small>
                                     <small class="text-danger d-none" id="matchError">Passwords do not match</small>
                                 </div>
@@ -607,6 +614,18 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
+
+    document.querySelectorAll('.profile-password-toggle').forEach(button => {
+        const input = document.getElementById(button.getAttribute('aria-controls'));
+        button.addEventListener('click', () => {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            button.setAttribute('aria-pressed', String(show));
+            const icon = button.querySelector('i');
+            icon.classList.toggle('fa-eye', !show);
+            icon.classList.toggle('fa-eye-slash', show);
+        });
+    });
 
     // Password strength meter
     const newPassword = document.getElementById('newPassword');
