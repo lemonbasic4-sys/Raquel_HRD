@@ -1,4 +1,4 @@
-# Raquel Pawnshop Human Resource Management System: A PHP-Based Workforce Analytics and Performance Evaluation Platform
+# Raquel Pawnshop Human Resource Management System: A Web-based Workforce Analytics and Performance Evaluation Platform
 
 A role-based Human Resource Information System for employee records, performance evaluations, approvals, career movements, reports, notifications, audit trails, and backups.
 
@@ -109,7 +109,7 @@ justine gaming
 
 
 new title
-Raquel Pawnshop Human Resource Management System: A PHP-Based Workforce Analytics and Performance Evaluation Platform
+Raquel Pawnshop Human Resource Management System: A Web-based Workforce Analytics and Performance Evaluation Platform
 
 hindi nagsave ang mga push ko sa daily contribution history ko
 

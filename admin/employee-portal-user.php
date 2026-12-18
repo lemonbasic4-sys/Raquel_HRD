@@ -238,6 +238,16 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
     .admin-portal-user-page .epu-field-label { margin-bottom:.3rem; font-size:.75rem; text-transform:none; letter-spacing:0; color:#203123; }
     .admin-portal-user-page .epu-form-control { width:100%; min-height:39px; padding:.5rem .7rem; border:1px solid #cbd5e1 !important; border-radius:7px; font-size:.86rem; }
     .admin-portal-user-page .epu-form-control:focus { border-color:#2e6f18 !important; box-shadow:0 0 0 3px rgba(46,111,24,.12) !important; }
+    .epu-password-field { position:relative; }
+    .admin-portal-user-page .epu-password-field input { padding-right:2.8rem; }
+    .epu-password-toggle {
+        position:absolute;
+        inset:0 0 0 auto;
+        width:2.65rem;
+        border:0;
+        background:transparent;
+        color:#506253;
+    }
     .admin-portal-user-page .epu-field-hint { margin-top:.25rem; font-size:.7rem; }
     .admin-portal-user-page .epu-switch-row { margin-top:1rem; padding:.75rem .9rem; background:#f2f8f1; border:0; border-radius:9px; }
     .admin-portal-user-page .epu-switch-info { gap:0; }
@@ -298,15 +308,27 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
 
                 <div class="epu-field">
                     <label class="epu-field-label" for="portal_password">New Password</label>
-                    <input type="password" class="epu-form-control" name="password" id="portal_password"
-                           minlength="6" autocomplete="new-password">
+                    <div class="epu-password-field">
+                        <input type="password" class="epu-form-control" name="password" id="portal_password"
+                               minlength="6" autocomplete="new-password">
+                        <button type="button" class="epu-password-toggle" aria-controls="portal_password"
+                                aria-label="Show new password" aria-pressed="false">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     <div class="epu-field-hint">Enter a new password (at least 6 characters). Leave blank to keep the current password.</div>
                 </div>
 
                 <div class="epu-field">
                     <label class="epu-field-label" for="portal_confirm_password">Confirm Password</label>
-                    <input type="password" class="epu-form-control" name="confirm_password" id="portal_confirm_password"
-                           minlength="6" autocomplete="new-password">
+                    <div class="epu-password-field">
+                        <input type="password" class="epu-form-control" name="confirm_password" id="portal_confirm_password"
+                               minlength="6" autocomplete="new-password">
+                        <button type="button" class="epu-password-toggle" aria-controls="portal_confirm_password"
+                                aria-label="Show password confirmation" aria-pressed="false">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     <div class="epu-field-hint">Re-enter the new password to confirm.</div>
                 </div>
             </div>
@@ -389,4 +411,17 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
 </div>
 
 </div>
+<script>
+document.querySelectorAll('.epu-password-toggle').forEach(button => {
+    const input = document.getElementById(button.getAttribute('aria-controls'));
+    button.addEventListener('click', () => {
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        button.setAttribute('aria-pressed', String(show));
+        const icon = button.querySelector('i');
+        icon.classList.toggle('fa-eye', !show);
+        icon.classList.toggle('fa-eye-slash', show);
+    });
+});
+</script>
 <?php require_once '../includes/footer.php'; ?>
