@@ -29,10 +29,20 @@ $passwordRequestProfile = annualQuery($conn, "SELECT r.status,r.created_at,u.ful
 if (!$passwordRequestProfile) { http_response_code(404); exit('Request unavailable.'); }
 require '../includes/header.php';
 ?>
-<section class="card p-4 mx-auto" style="max-width:44rem">
-<a href="password-requests.php" class="mb-2">Back to password requests</a>
-<h1 class="h4">Employee password verification</h1>
-<p>Requested <?= e($passwordRequestProfile['created_at']) ?> &middot; <?= e($passwordRequestProfile['status']) ?></p>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/admin-member-directory.css">
+<div class="admin-members-page">
+<div class="page-hero fadeup">
+    <div class="text-uppercase text-white-50 small mb-1">System Admin &middot; Employee Access</div>
+    <h1 class="h4 text-white fw-bold mb-0"><i class="fas fa-user-lock me-2" aria-hidden="true"></i>Employee password verification</h1>
+    <a href="password-requests.php" class="text-white small d-inline-block mt-3">&larr; Back to password requests</a>
+</div>
+<section class="content-card members-card fadeup-1">
+<div class="card-header">
+    <div><h2 class="h5 mb-0"><i class="fas fa-id-card me-2"></i>Employee Profile</h2>
+    <div class="text-muted small mt-1">Requested <?= e(formatDateTime($passwordRequestProfile['created_at'])) ?></div></div>
+    <span class="member-count"><?= e($passwordRequestProfile['status']) ?></span>
+</div>
+<div class="card-body">
 <img src="<?= e(getEmployeeAvatar($passwordRequestProfile['profile_picture'])) ?>" width="72" height="72" class="rounded-circle mb-2" alt="Employee profile photo">
 <h2 class="h5"><?= e(trim($passwordRequestProfile['first_name'].' '.$passwordRequestProfile['last_name']) ?: $passwordRequestProfile['full_name']) ?></h2>
 <dl class="row">
@@ -42,14 +52,16 @@ require '../includes/header.php';
 </dl>
 <?php if ($error): ?><p role="alert" class="text-danger"><?= e($error) ?></p><?php endif; ?>
 <?php if ($passwordRequestProfile['status']==='Pending'): ?>
-<form method="post">
+<form method="post" class="border-top pt-3">
 <?= csrfField() ?>
 <p>Verify the employee in person or through their registered contact. Ask for the reference shown when they chose their password.</p>
 <label for="reference" class="form-label">Employee's request reference</label>
-<input id="reference" name="reference" class="form-control mb-3" required maxlength="12" autocomplete="off">
+<input id="reference" name="reference" class="form-control mb-3" style="max-width:24rem" required maxlength="12" autocomplete="off">
 <button class="btn btn-primary" name="action" value="approve">Approve password reset</button>
 <button class="btn btn-outline-danger" name="action" value="decline" formnovalidate>Decline</button>
 </form>
 <?php endif; ?>
+</div>
 </section>
+</div>
 <?php require '../includes/footer.php'; ?>
