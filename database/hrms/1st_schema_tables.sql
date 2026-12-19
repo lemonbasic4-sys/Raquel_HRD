@@ -1011,6 +1011,235 @@ CREATE TABLE succession_endorsements (
     CONSTRAINT fk_succession_ceo_decider FOREIGN KEY (ceo_decided_by) REFERENCES users(user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- ============================================
+-- Annual consolidation access
+-- ============================================
+CREATE TABLE annual_consolidation_access (
+    employee_id INT PRIMARY KEY,
+    department_id INT NOT NULL,
+    job_title_id INT NOT NULL,
+    FOREIGN KEY (employee_id) REFERENCES employees(employee_id) ON DELETE CASCADE,
+    FOREIGN KEY (department_id) REFERENCES departments(department_id),
+    FOREIGN KEY (job_title_id) REFERENCES job_titles(job_title_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================
+-- Annual peer evaluations
+-- ============================================
+CREATE TABLE annual_cycle_department_owners (
+    department_id INT NOT NULL PRIMARY KEY,
+    owner_position_id INT NOT NULL,
+    CONSTRAINT fk_annual_cycle_owner_department FOREIGN KEY (department_id) REFERENCES departments(department_id),
+    CONSTRAINT fk_annual_cycle_owner_position FOREIGN KEY (owner_position_id) REFERENCES job_titles(job_title_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE annual_evaluation_cycles (
+    cycle_id INT AUTO_INCREMENT PRIMARY KEY,
+    department_id INT NOT NULL,
+    period_start DATE NOT NULL,
+    period_end DATE NOT NULL,
+    started_at DATETIME NULL,
+    started_by INT NULL,
+    self_rating_deadline DATE NULL,
+    first_finalized_at DATETIME NULL,
+    completed_at DATETIME NULL,
+    first_completed_at DATETIME NULL,
+    ready_for_approval_at DATETIME NULL,
+    cycle_approved_by INT NULL,
+    cancelled_at DATETIME NULL,
+    cancelled_by INT NULL,
+    cancellation_reason TEXT NULL,
+    active_period_key TINYINT GENERATED ALWAYS AS (IF(cancelled_at IS NULL, 1, NULL)) STORED,
+    individual_evaluation_id INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY annual_department_active_period (department_id, period_start, period_end, active_period_key, individual_evaluation_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE annual_kra_approvals (
+    approval_id INT AUTO_INCREMENT PRIMARY KEY,
+    member_id INT NOT NULL,
+    approved_by INT NOT NULL,
+    approved_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    remarks TEXT NOT NULL,
+    ratings_json LONGTEXT NOT NULL,
+    rater_signature_data LONGTEXT NULL,
+    rater_signed_at DATETIME NULL,
+    INDEX annual_kra_member (member_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE annual_evaluation_members (
+    member_id INT AUTO_INCREMENT PRIMARY KEY,
+    cycle_id INT NOT NULL,
+    employee_id INT NOT NULL,
+    evaluation_id INT NULL,
+    position_id INT NOT NULL,
+    reviewer_position_id INT NULL,
+    position_name VARCHAR(150) NOT NULL,
+    self_values_json TEXT NULL,
+    current_version INT NOT NULL DEFAULT 0,
+    revision_pending TINYINT NOT NULL DEFAULT 0,
+    finalized_at DATETIME NULL,
+    is_late_participant TINYINT NOT NULL DEFAULT 0,
+    head_approved_by INT NULL,
+    head_approved_at DATETIME NULL,
+    UNIQUE KEY annual_member (cycle_id, employee_id),
+    UNIQUE KEY annual_evaluation (evaluation_id),
+    CONSTRAINT annual_member_cycle FOREIGN KEY (cycle_id) REFERENCES annual_evaluation_cycles(cycle_id),
+    INDEX annual_employee (employee_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE annual_peer_submissions (
+    submission_id INT AUTO_INCREMENT PRIMARY KEY,
+    cycle_id INT NOT NULL,
+    rater_employee_id INT NOT NULL,
+    target_employee_id INT NOT NULL,
+    submitted_by INT NOT NULL,
+    scores_json TEXT NOT NULL,
+    rater_signature_data LONGTEXT NULL,
+    rater_signed_at DATETIME NULL,
+    behavior_justifications_json LONGTEXT NULL,
+    is_late TINYINT NOT NULL DEFAULT 0,
+    submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY annual_peer_once (cycle_id, rater_employee_id, target_employee_id),
+    CONSTRAINT annual_peer_cycle FOREIGN KEY (cycle_id) REFERENCES annual_evaluation_cycles(cycle_id),
+    INDEX annual_peer_target (cycle_id, target_employee_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE annual_evaluation_versions (
+    version_id INT AUTO_INCREMENT PRIMARY KEY,
+    member_id INT NOT NULL,
+    version_number INT NOT NULL,
+    finalized_by INT NOT NULL,
+    finalized_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    remarks TEXT NOT NULL,
+    snapshot_json LONGTEXT NOT NULL,
+    UNIQUE KEY annual_version (member_id, version_number),
+    CONSTRAINT annual_version_member FOREIGN KEY (member_id) REFERENCES annual_evaluation_members(member_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE annual_required_raters (
+    cycle_id INT NOT NULL,
+    target_employee_id INT NOT NULL,
+    rater_employee_id INT NOT NULL,
+    PRIMARY KEY (cycle_id, target_employee_id, rater_employee_id),
+    FOREIGN KEY (cycle_id) REFERENCES annual_evaluation_cycles(cycle_id),
+    FOREIGN KEY (target_employee_id) REFERENCES employees(employee_id),
+    FOREIGN KEY (rater_employee_id) REFERENCES employees(employee_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================
+-- Quarterly peer evaluations
+-- ============================================
+CREATE TABLE quarterly_cycle_department_owners (
+    department_id INT NOT NULL PRIMARY KEY,
+    owner_position_id INT NOT NULL,
+    CONSTRAINT fk_quarterly_cycle_owner_department FOREIGN KEY (department_id) REFERENCES departments(department_id),
+    CONSTRAINT fk_quarterly_cycle_owner_position FOREIGN KEY (owner_position_id) REFERENCES job_titles(job_title_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE quarterly_evaluation_cycles (
+    cycle_id INT AUTO_INCREMENT PRIMARY KEY,
+    department_id INT NOT NULL,
+    period_start DATE NOT NULL,
+    period_end DATE NOT NULL,
+    started_at DATETIME NULL,
+    started_by INT NULL,
+    self_rating_deadline DATE NULL,
+    first_finalized_at DATETIME NULL,
+    completed_at DATETIME NULL,
+    first_completed_at DATETIME NULL,
+    ready_for_approval_at DATETIME NULL,
+    cycle_approved_by INT NULL,
+    cancelled_at DATETIME NULL,
+    cancelled_by INT NULL,
+    cancellation_reason TEXT NULL,
+    active_period_key TINYINT GENERATED ALWAYS AS (IF(cancelled_at IS NULL, 1, NULL)) STORED,
+    individual_evaluation_id INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY quarterly_department_active_period (department_id, period_start, period_end, active_period_key, individual_evaluation_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE quarterly_kra_approvals (
+    approval_id INT AUTO_INCREMENT PRIMARY KEY,
+    member_id INT NOT NULL,
+    approved_by INT NOT NULL,
+    approved_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    remarks TEXT NOT NULL,
+    ratings_json LONGTEXT NOT NULL,
+    rater_signature_data LONGTEXT NULL,
+    rater_signed_at DATETIME NULL,
+    INDEX quarterly_kra_member (member_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE quarterly_evaluation_members (
+    member_id INT AUTO_INCREMENT PRIMARY KEY,
+    cycle_id INT NOT NULL,
+    employee_id INT NOT NULL,
+    evaluation_id INT NULL,
+    position_id INT NOT NULL,
+    reviewer_position_id INT NULL,
+    position_name VARCHAR(150) NOT NULL,
+    self_values_json TEXT NULL,
+    current_version INT NOT NULL DEFAULT 0,
+    revision_pending TINYINT NOT NULL DEFAULT 0,
+    finalized_at DATETIME NULL,
+    is_late_participant TINYINT NOT NULL DEFAULT 0,
+    head_approved_by INT NULL,
+    head_approved_at DATETIME NULL,
+    UNIQUE KEY quarterly_member (cycle_id, employee_id),
+    UNIQUE KEY quarterly_evaluation (evaluation_id),
+    CONSTRAINT quarterly_member_cycle FOREIGN KEY (cycle_id) REFERENCES quarterly_evaluation_cycles(cycle_id),
+    INDEX quarterly_employee (employee_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE quarterly_peer_submissions (
+    submission_id INT AUTO_INCREMENT PRIMARY KEY,
+    cycle_id INT NOT NULL,
+    rater_employee_id INT NOT NULL,
+    target_employee_id INT NOT NULL,
+    submitted_by INT NOT NULL,
+    scores_json TEXT NOT NULL,
+    rater_signature_data LONGTEXT NULL,
+    rater_signed_at DATETIME NULL,
+    is_late TINYINT NOT NULL DEFAULT 0,
+    submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY quarterly_peer_once (cycle_id, rater_employee_id, target_employee_id),
+    CONSTRAINT quarterly_peer_cycle FOREIGN KEY (cycle_id) REFERENCES quarterly_evaluation_cycles(cycle_id),
+    INDEX quarterly_peer_target (cycle_id, target_employee_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE quarterly_evaluation_versions (
+    version_id INT AUTO_INCREMENT PRIMARY KEY,
+    member_id INT NOT NULL,
+    version_number INT NOT NULL,
+    finalized_by INT NOT NULL,
+    finalized_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    remarks TEXT NOT NULL,
+    snapshot_json LONGTEXT NOT NULL,
+    UNIQUE KEY quarterly_version (member_id, version_number),
+    CONSTRAINT quarterly_version_member FOREIGN KEY (member_id) REFERENCES quarterly_evaluation_members(member_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE quarterly_required_raters (
+    cycle_id INT NOT NULL,
+    target_employee_id INT NOT NULL,
+    rater_employee_id INT NOT NULL,
+    PRIMARY KEY (cycle_id, target_employee_id, rater_employee_id),
+    FOREIGN KEY (cycle_id) REFERENCES quarterly_evaluation_cycles(cycle_id),
+    FOREIGN KEY (target_employee_id) REFERENCES employees(employee_id),
+    FOREIGN KEY (rater_employee_id) REFERENCES employees(employee_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================
+-- Probation reminder delivery history
+-- ============================================
+CREATE TABLE notification_reminder_deliveries (
+    user_id INT NOT NULL,
+    reminder_key CHAR(64) NOT NULL,
+    delivered_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, reminder_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ============================================
