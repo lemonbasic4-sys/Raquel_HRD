@@ -14,6 +14,12 @@ function ensureAnnualVpSettings($conn): void
         WHERE j.job_title='VP for Finance' AND e.is_active=1 AND e.deleted_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM annual_vp_participation WHERE initial_finance=1)
         ORDER BY e.employee_id LIMIT 1 ON DUPLICATE KEY UPDATE initial_finance=initial_finance");
+    $conn->query("CREATE TABLE IF NOT EXISTS annual_vp_position_settings (
+        job_title_id INT NOT NULL, effective_year SMALLINT NOT NULL,
+        participates TINYINT NOT NULL, changed_by INT NOT NULL,
+        PRIMARY KEY(job_title_id,effective_year),
+        FOREIGN KEY(job_title_id) REFERENCES job_titles(job_title_id) ON DELETE CASCADE
+    ) ENGINE=InnoDB");
     $ready = true;
 }
 
@@ -21,16 +27,27 @@ function ensureAnnualVpSettings($conn): void
 function annualParticipantSql(string $employee, string $year): string
 {
     return "(COALESCE((SELECT jt.job_title FROM job_titles jt WHERE jt.job_title_id=$employee.job_title_id),$employee.job_title,'')
-        NOT REGEXP '^(VP |Vice President )' OR COALESCE((SELECT vp.participates FROM annual_vp_participation vp
-        WHERE vp.employee_id=$employee.employee_id AND vp.effective_year<=$year ORDER BY vp.effective_year DESC LIMIT 1),0)=1)";
+        NOT REGEXP '^(VP |Vice President )' OR " . annualVpSettingSql("$employee.job_title_id", "$employee.employee_id", $year) . "=1)";
+}
+
+// Position settings take precedence from their effective year. Keep earlier employee settings as fallback.
+function annualVpSettingSql(string $position, string $employee, string $year): string
+{
+    return "COALESCE((SELECT settings.participates FROM (
+        SELECT job_title_id, NULL AS employee_id, effective_year, participates FROM annual_vp_position_settings
+        UNION ALL
+        SELECT NULL, employee_id, effective_year, participates FROM annual_vp_participation
+    ) settings WHERE (settings.job_title_id=$position OR settings.employee_id=$employee)
+        AND settings.effective_year<=$year
+        ORDER BY settings.job_title_id IS NOT NULL DESC, settings.effective_year DESC LIMIT 1),0)";
 }
 
 function annualReviewOnlyVp($conn,array $actor,string $periodEnd): bool
 {
     if (!preg_match('/^(VP |Vice President )/i',$actor['position_title'] ?? '')) return false;
-    $setting = annualQuery($conn,'SELECT participates FROM annual_vp_participation WHERE employee_id=? AND effective_year<=?
-        ORDER BY effective_year DESC LIMIT 1',[(int)$actor['employee_id'],(int)substr($periodEnd,0,4)]);
-    return empty($setting[0]['participates']);
+    $participant = annualParticipantSql('e', '?');
+    return !annualQuery($conn, "SELECT 1 FROM employees e WHERE e.employee_id=? AND $participant",
+        [(int)$actor['employee_id'], (int)substr($periodEnd,0,4)]);
 }
 
 /** Submission-led evaluations coexist with legacy department cycles. */

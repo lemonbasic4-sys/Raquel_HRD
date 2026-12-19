@@ -219,6 +219,9 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 ?>
 
 <style>
+    .stat-card[role="button"] { cursor: pointer; }
+    .stat-card[role="button"]:focus-visible,
+    .stat-card[data-employee-filter][aria-pressed="true"] { outline: 3px solid #ffc107; outline-offset: 2px; }
     /* ── Job Title Rank Badges ───────────────────────── */
     .job-badge {
         display: inline-block;
@@ -464,7 +467,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 
     <div class="row g-3">
         <div class="col-6 col-md-3">
-            <div class="stat-card">
+            <div class="stat-card" data-employee-filter="all" role="button" tabindex="0" aria-label="Show all employees" aria-pressed="false">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <div class="stat-value"><?php echo $employee_total; ?></div>
@@ -475,7 +478,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="stat-card">
+            <div class="stat-card" data-employee-filter="active" role="button" tabindex="0" aria-label="Show active employees" aria-pressed="false">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <div class="stat-value"><?php echo $employee_active; ?></div>
@@ -486,7 +489,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="stat-card">
+            <div class="stat-card" data-employee-filter="inactive" role="button" tabindex="0" aria-label="Show inactive employees" aria-pressed="false">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <div class="stat-value"><?php echo $employee_inactive; ?></div>
@@ -497,7 +500,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="stat-card">
+            <div class="stat-card" data-action="filters" role="button" tabindex="0" aria-label="Open employee filters">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <div class="stat-value">4</div>
@@ -1062,7 +1065,47 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 
     // State Variables
     let currentPage = 1;
+    let activityFilter = 'default';
     const ITEMS_PER_PAGE = 10;
+
+    document.querySelectorAll('.stat-card[data-employee-filter]').forEach(card => {
+        const selectActivityFilter = function () {
+            activityFilter = card.dataset.employeeFilter;
+            document.querySelectorAll('.stat-card[data-employee-filter]').forEach(filterCard => {
+                filterCard.setAttribute('aria-pressed', String(filterCard === card));
+            });
+            currentPage = 1;
+            renderTable();
+        };
+        card.addEventListener('click', selectActivityFilter);
+        card.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                selectActivityFilter();
+            }
+        });
+    });
+
+    const filterStatCard = document.querySelector('.stat-card[data-action="filters"]');
+    if (filterStatCard) {
+        const openEmployeeFilters = function () {
+            const mobileFilterButton = document.getElementById('mobileFilterOpenBtn');
+            if (mobileFilterButton && window.getComputedStyle(mobileFilterButton).display !== 'none') {
+                mobileFilterButton.click();
+                return;
+            }
+            const filterToolbar = document.getElementById('filterToolbar');
+            filterToolbar?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            filterToolbar?.querySelector('select')?.focus({ preventScroll: true });
+        };
+        filterStatCard.addEventListener('click', openEmployeeFilters);
+        filterStatCard.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openEmployeeFilters();
+            }
+        });
+    }
 
     document.getElementById('customSearchEmp').addEventListener('input', function () {
         currentPage = 1;
@@ -1373,7 +1416,10 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                     (normFDept     === '' || normText(row.dataset.department) === normFDept) &&
                     (normFBranch   === '' || normText(row.dataset.branch) === normFBranch) &&
                     (normFStatus   === '' || normText(row.dataset.status) === normFStatus);
-                const activeMatch = row.dataset.active === '1' || showInactive;
+                const activeMatch = activityFilter === 'all'
+                    || (activityFilter === 'active' && row.dataset.active === '1')
+                    || (activityFilter === 'inactive' && row.dataset.active === '0')
+                    || (activityFilter === 'default' && (row.dataset.active === '1' || showInactive));
 
                 if (textMatch && dropdownMatch && activeMatch) {
                     visibleRows.push(row);
@@ -1397,7 +1443,10 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                 (normFDept     === '' || normText(card.dataset.department) === normFDept) &&
                 (normFBranch   === '' || normText(card.dataset.branch) === normFBranch) &&
                 (normFStatus   === '' || normText(card.dataset.status) === normFStatus);
-            const activeMatch = card.dataset.active === '1' || showInactive;
+            const activeMatch = activityFilter === 'all'
+                || (activityFilter === 'active' && card.dataset.active === '1')
+                || (activityFilter === 'inactive' && card.dataset.active === '0')
+                || (activityFilter === 'default' && (card.dataset.active === '1' || showInactive));
 
             if (textMatch && dropdownMatch && activeMatch) {
                 visibleCards.push(card);
@@ -1443,13 +1492,13 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 
         updatePaginationUI(activeCount, totalPages);
         handleNoResults(isMobile ? visibleCards.length : visibleRows.length, filterInput, tbody);
-        updateStatCards(visibleRows);
+        updateStatCards(allRows);
     }
 
-    function updateStatCards(visibleRows) {
-        const total = visibleRows.length;
+    function updateStatCards(allRows) {
+        const total = allRows.length;
         let active = 0;
-        visibleRows.forEach(row => {
+        allRows.forEach(row => {
             if (row.dataset.active === '1') active++;
         });
         const inactive = total - active;

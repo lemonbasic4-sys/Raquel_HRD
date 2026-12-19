@@ -6,13 +6,14 @@ require_once '../includes/functions.php';
 
 ensureAnnualVpSettings($conn);
 $vpYear = (int)date('Y');
-$currentParticipation = annualParticipantSql('e',(string)$vpYear);
-$nextParticipation = annualParticipantSql('e',(string)($vpYear+1));
-$vpRoster = array_column(annualQuery($conn,"SELECT e.employee_id,e.job_title_id,
-    $currentParticipation AS current_setting,$nextParticipation AS next_setting
-    FROM employees e JOIN job_titles j USING(job_title_id)
-    WHERE j.job_title REGEXP '^(VP |Vice President )' AND e.is_active=1 AND e.deleted_at IS NULL
-    ORDER BY j.job_title,e.last_name"),null,'employee_id');
+$currentParticipation = annualVpSettingSql('j.job_title_id', 'e.employee_id', (string)$vpYear);
+$nextParticipation = annualVpSettingSql('j.job_title_id', 'e.employee_id', (string)($vpYear+1));
+$vpRoster = array_column(annualQuery($conn,"SELECT j.job_title_id, COUNT(e.employee_id) AS assigned,
+    MAX($currentParticipation) AS current_setting, MAX($nextParticipation) AS next_setting
+    FROM job_titles j LEFT JOIN employees e ON e.job_title_id=j.job_title_id
+        AND e.is_active=1 AND e.deleted_at IS NULL
+    WHERE j.job_title REGEXP '^(VP |Vice President )'
+    GROUP BY j.job_title_id"), null, 'job_title_id');
 
 function respondToPositionSave(string $message, string $type = 'success'): void
 {
@@ -91,12 +92,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             respondToPositionSave('Invalid position selected.', 'danger');
         }
 
-        $vpUpdates = $_POST['vp_setting'] ?? [];
-        foreach ($vpUpdates as $employeeId => $value) {
-            if ((int)($vpRoster[$employeeId]['job_title_id'] ?? 0) !== $position_id
-                || (int)($_POST['vp_year'] ?? 0) !== $vpYear+1 || !in_array($value,['0','1'],true)) {
-                respondToPositionSave('The VP assignment or effective year changed. Refresh and try again.', 'danger');
-            }
+        $vpSetting = $_POST['vp_setting'] ?? null;
+        if ($vpSetting !== null && (!isset($vpRoster[$position_id])
+            || (int)($_POST['vp_year'] ?? 0) !== $vpYear+1 || !in_array($vpSetting, ['0','1'], true))) {
+            respondToPositionSave('The VP position or effective year changed. Refresh and try again.', 'danger');
         }
         $conn->begin_transaction();
         if ($reports_to === null) {
@@ -108,11 +107,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
         $stmt->execute();
         $stmt->close();
-        foreach ($vpUpdates as $employeeId => $value) {
-            if ((int)$value === (int)$vpRoster[$employeeId]['next_setting']) continue;
-            annualQuery($conn,'INSERT INTO annual_vp_participation(employee_id,effective_year,participates,changed_by)
+        if ($vpSetting !== null) {
+            annualQuery($conn, 'INSERT INTO annual_vp_position_settings(job_title_id,effective_year,participates,changed_by)
                 VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE participates=VALUES(participates),changed_by=VALUES(changed_by)',
-                [(int)$employeeId,$vpYear+1,(int)$value,(int)$_SESSION['user_id']]);
+                [$position_id, $vpYear+1, (int)$vpSetting, (int)$_SESSION['user_id']]);
         }
         logAudit($conn, $_SESSION['user_id'], 'UPDATE', 'Position', $position_id, "Updated position: $position_name");
         $conn->commit();
@@ -710,16 +708,17 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
                     </div>
                     <div id="editVpParticipation">
                         <input type="hidden" name="vp_year" value="<?= $vpYear+1 ?>">
-                        <div class="mt-3" id="vacantVpParticipation" hidden>
-                            <label class="form-check form-switch"><input class="form-check-input" type="checkbox" disabled> Annual participant (<?= $vpYear+1 ?> onward)</label>
-                            <small class="text-muted">Vacant position</small>
-                        </div>
-                        <?php foreach ($vpRoster as $vp): $vpId = (int)$vp['employee_id']; ?>
+                        <?php foreach ($vpRoster as $vp): ?>
                         <fieldset class="mt-3" data-vp-position="<?= (int)$vp['job_title_id'] ?>" hidden disabled>
-                            <div><?= $vpYear ?>: <?= $vp['current_setting'] ? 'Participating' : 'Review only' ?></div>
-                            <input type="hidden" name="vp_setting[<?= $vpId ?>]" value="0">
-                            <label class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox"
-                                name="vp_setting[<?= $vpId ?>]" value="1" <?= $vp['next_setting'] ? 'checked' : '' ?>> Annual participant (<?= $vpYear+1 ?> onward)</label>
+                            <small class="text-muted"><?= $vp['assigned']
+                                ? $vpYear . ': ' . ($vp['current_setting'] ? 'Participating' : 'Review only')
+                                : 'Vacant position' ?></small>
+                            <input type="hidden" name="vp_setting" value="0">
+                            <label class="form-check form-switch mt-2">
+                                <input class="form-check-input" type="checkbox" role="switch"
+                                    name="vp_setting" value="1" <?= $vp['next_setting'] ? 'checked' : '' ?>>
+                                Annual participant (<?= $vpYear+1 ?> onward)
+                            </label>
                         </fieldset>
                         <?php endforeach; ?>
                     </div>
@@ -759,8 +758,6 @@ $employeesWithManagedPositions = (int) $conn->query("SELECT COUNT(*) AS cnt FROM
             const toggle = group.querySelector('input[type=checkbox]');
             toggle.checked = toggle.defaultChecked;
         });
-        document.getElementById('vacantVpParticipation').hidden =
-            !/^(VP |Vice President )/i.test(name.trim()) || !!document.querySelector('#editVpParticipation fieldset:not([hidden])');
         document.getElementById('editPositionId').value = id;
         document.getElementById('editPositionName').value = name;
         document.getElementById('editPositionDepartment').value = departmentId || '';

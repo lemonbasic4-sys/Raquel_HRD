@@ -207,6 +207,9 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 ?>
 
 <style>
+    .stat-card[role="button"] { cursor: pointer; }
+    .stat-card[role="button"]:focus-visible,
+    .stat-card[data-employee-filter][aria-pressed="true"] { outline: 3px solid #ffc107; outline-offset: 2px; }
     #empTable th:last-child,#empTable td:last-child{text-align:center}
     .employee-row-actions{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid #b7cfad;border-radius:50%;background:#edf5e9;color:#17451d;box-shadow:0 2px 5px rgba(8,46,6,.12);font-size:16px;transition:background .15s,color .15s,box-shadow .15s}
     .employee-row-actions:hover,.employee-row-actions:focus-visible,.employee-row-actions[aria-expanded="true"]{background:#17451d;color:#fff;border-color:#17451d;box-shadow:0 3px 9px rgba(8,46,6,.22)}
@@ -417,7 +420,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 
         <div class="row g-3">
             <div class="col-6 col-md-3">
-                <div class="stat-card">
+                <div class="stat-card" data-employee-filter="all" role="button" tabindex="0" aria-label="Show all employees" aria-pressed="false">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
                             <div class="stat-value"><?php echo $employee_total; ?></div>
@@ -428,7 +431,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                 </div>
             </div>
             <div class="col-6 col-md-3">
-                <div class="stat-card">
+                <div class="stat-card" data-employee-filter="active" role="button" tabindex="0" aria-label="Show active employees" aria-pressed="false">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
                             <div class="stat-value"><?php echo $employee_active; ?></div>
@@ -439,7 +442,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                 </div>
             </div>
             <div class="col-6 col-md-3">
-                <div class="stat-card">
+                <div class="stat-card" data-employee-filter="inactive" role="button" tabindex="0" aria-label="Show inactive employees" aria-pressed="false">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
                             <div class="stat-value"><?php echo $employee_inactive; ?></div>
@@ -450,7 +453,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                 </div>
             </div>
             <div class="col-6 col-md-3">
-                <div class="stat-card">
+                <div class="stat-card" data-action="filters" role="button" tabindex="0" aria-label="Open employee filters">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
                             <div class="stat-value">4</div>
@@ -866,6 +869,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 
     // State Variables
     let currentPage = 1;
+    let activityFilter = 'default';
     const ITEMS_PER_PAGE = 10;
 
     // Dropdown Filter Logic
@@ -1048,8 +1052,11 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                     (fDepartment === '' || row.dataset.department === fDepartment) &&
                     (fBranch === '' || row.dataset.branch === fBranch) &&
                     (fStatus === '' || row.dataset.status === fStatus);
+                const activeMatch = activityFilter === 'all'
+                    || (activityFilter === 'active' && row.dataset.active === '1')
+                    || (activityFilter === 'inactive' && row.dataset.active === '0');
 
-                if (textMatch && dropdownMatch) {
+                if (textMatch && dropdownMatch && activeMatch) {
                     visibleRows.push(row);
                     row.classList.remove('filtered-out');
                 } else {
@@ -1069,8 +1076,11 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                 (fDepartment === '' || card.dataset.department === fDepartment) &&
                 (fBranch === '' || card.dataset.branch === fBranch) &&
                 (fStatus === '' || card.dataset.status === fStatus);
+            const activeMatch = activityFilter === 'all'
+                || (activityFilter === 'active' && card.dataset.active === '1')
+                || (activityFilter === 'inactive' && card.dataset.active === '0');
 
-            if (textMatch && dropdownMatch) {
+            if (textMatch && dropdownMatch && activeMatch) {
                 visibleCards.push(card);
             } else {
                 card.style.display = "none";
@@ -1114,13 +1124,13 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 
         updatePaginationUI(visibleRows.length, totalPages);
         handleNoResults(visibleRows.length, filterInput, tbody);
-        updateStatCards(visibleRows);
+        updateStatCards(allRows);
     }
 
-    function updateStatCards(visibleRows) {
-        const total = visibleRows.length;
+    function updateStatCards(allRows) {
+        const total = allRows.length;
         let active = 0;
-        visibleRows.forEach(row => {
+        allRows.forEach(row => {
             if (row.dataset.active === '1') active++;
         });
         const inactive = total - active;
@@ -1208,6 +1218,38 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 
     // Attach event listeners and run initial setup on DOM ready
     document.addEventListener("DOMContentLoaded", function () {
+        document.querySelectorAll('.stat-card[data-employee-filter]').forEach(card => {
+            const selectActivityFilter = function () {
+                activityFilter = card.dataset.employeeFilter;
+                document.querySelectorAll('.stat-card[data-employee-filter]').forEach(filterCard => {
+                    filterCard.setAttribute('aria-pressed', String(filterCard === card));
+                });
+                currentPage = 1;
+                renderTable();
+            };
+            card.addEventListener('click', selectActivityFilter);
+            card.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    selectActivityFilter();
+                }
+            });
+        });
+        const filterStatCard = document.querySelector('.stat-card[data-action="filters"]');
+        if (filterStatCard) {
+            const openEmployeeFilters = function () {
+                const filterToolbar = document.getElementById('filterToolbar');
+                filterToolbar?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                filterToolbar?.querySelector('select')?.focus({ preventScroll: true });
+            };
+            filterStatCard.addEventListener('click', openEmployeeFilters);
+            filterStatCard.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openEmployeeFilters();
+                }
+            });
+        }
         if (window.bootstrap?.Dropdown) {
             document.querySelectorAll('.employee-row-actions').forEach(button => {
                 bootstrap.Dropdown.getOrCreateInstance(button, {

@@ -252,7 +252,6 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
         padding: 0;
         width: 100%;
     }
-
     .hr-manager-dashboard .dashboard-stats-grid {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -261,21 +260,24 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
         margin: 0;
     }
     .hr-manager-dashboard .dashboard-stats-grid > div {
+        display: flex;
         width: auto;
         min-width: 0;
         padding: 0;
         margin: 0;
     }
     .hr-manager-dashboard .dashboard-stats-grid > div > a {
-        display: block;
+        display: flex;
+        width: 100%;
         height: 100%;
         color: inherit;
     }
     .hr-manager-dashboard .dashboard-stats-grid .stat-card {
+        width: 100%;
         height: 100%;
         min-height: 110px;
     }
-    .hr-manager-dashboard .dashboard-stats-grid .stat-card > .d-flex { gap: 10px; }
+    .hr-manager-dashboard .dashboard-stats-grid .stat-card > .d-flex { width: 100%; gap: 10px; }
     .hr-manager-dashboard .dashboard-stats-grid .stat-card > .d-flex > div { min-width: 0; flex: 1; }
     .hr-manager-dashboard .dashboard-stats-grid .stat-icon { flex-shrink: 0; }
     .hr-manager-dashboard .dashboard-stats-grid .stat-label { line-height: 1.4; }
@@ -364,37 +366,43 @@ $critical_count_watchlist = count(array_filter($expiring_staff, fn($r) => $r['ur
     </div>
     <div class="row g-3 dashboard-stats-grid">
     <div class="col-6 col-xl-3">
-        <div class="stat-card">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="stat-value"><?php echo $total_employees; ?></div>
-                    <div class="stat-label">Total Employees</div>
+        <a href="employees.php" class="text-decoration-none" aria-label="View all employees">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-value"><?php echo $total_employees; ?></div>
+                        <div class="stat-label">Total Employees</div>
+                    </div>
+                    <i class="fas fa-users stat-icon text-white-50"></i>
                 </div>
-                <i class="fas fa-users stat-icon text-white-50"></i>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="stat-card">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="stat-value"><?php echo $male_count; ?></div>
-                    <div class="stat-label">Male Employees</div>
+        <a href="analytics.php?tab=demographics#demoGenderChart" class="text-decoration-none" aria-label="View workforce gender demographics">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-value"><?php echo $male_count; ?></div>
+                        <div class="stat-label">Male Employees</div>
+                    </div>
+                    <i class="fas fa-mars stat-icon" style="color:#17a2b8;"></i>
                 </div>
-                <i class="fas fa-mars stat-icon" style="color:#17a2b8;"></i>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-6 col-xl-3">
-        <div class="stat-card">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <div class="stat-value"><?php echo $female_count; ?></div>
-                    <div class="stat-label">Female Employees</div>
+        <a href="analytics.php?tab=demographics#demoGenderChart" class="text-decoration-none" aria-label="View workforce gender demographics">
+            <div class="stat-card">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="stat-value"><?php echo $female_count; ?></div>
+                        <div class="stat-label">Female Employees</div>
+                    </div>
+                    <i class="fas fa-venus stat-icon" style="color:#e83e8c;"></i>
                 </div>
-                <i class="fas fa-venus stat-icon" style="color:#e83e8c;"></i>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-6 col-xl-3">
         <a href="analytics.php?tab=hiring#hiring-analytics" class="text-decoration-none" aria-label="View recently hired employee analytics">
