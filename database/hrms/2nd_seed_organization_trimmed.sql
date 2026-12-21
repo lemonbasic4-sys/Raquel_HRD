@@ -353,4 +353,18 @@ REPLACE INTO job_titles (job_title_id, job_title, rank_category_id, department_i
 REPLACE INTO users (user_id, employee_id, username, email, full_name, password_hash, role, branch_id, is_active, created_at) VALUES
 (1, NULL, 'superadmin', 'admin@company.com', 'System Admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Admin', 102, 1, NOW());
 
+-- VP for Finance participates in Annual evaluations from 2027 onward.
+CREATE TABLE IF NOT EXISTS annual_vp_position_settings (
+    job_title_id INT NOT NULL,
+    effective_year SMALLINT NOT NULL,
+    participates TINYINT NOT NULL,
+    changed_by INT NOT NULL,
+    PRIMARY KEY (job_title_id, effective_year),
+    FOREIGN KEY (job_title_id) REFERENCES job_titles(job_title_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+INSERT INTO annual_vp_position_settings (job_title_id, effective_year, participates, changed_by)
+VALUES (500, 2027, 1, 1)
+ON DUPLICATE KEY UPDATE participates = VALUES(participates), changed_by = VALUES(changed_by);
+
 SET FOREIGN_KEY_CHECKS = 1;
