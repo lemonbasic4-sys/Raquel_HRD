@@ -443,19 +443,27 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 
 
 <!-- ═══════════════════════  HERO  ═══════════════════════ -->
-<div class="page-hero fadeup">
+<div class="page-hero fadeup" style="overflow:visible;z-index:1030;">
     <div class="d-flex flex-wrap align-items-center justify-content-between mb-0 gap-3">
         <div>
             <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">HR Manager · Analytics · <?php echo $cohort === 'probationary' ? 'Probationary pathway' : 'Regular employees'; ?></div>
             <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-chart-bar me-2" style="color:#BD9414;"></i><?php echo $cohort === 'probationary' ? 'Probationary → Regularization Analytics' : 'Regular Employee Analytics'; ?></h4>
             <p class="text-white-50 small mb-0 mt-2"><?php echo $cohort === 'probationary' ? 'Initial and Final evaluation results are shown separately from annual employee performance.' : 'Annual evaluations are shown separately from the probationary regularization pathway.'; ?></p>
         </div>
-        <div style="color:rgba(255,255,255,.6);font-size:.8rem;">
-            <i class="fas fa-sync-alt me-1"></i>Data as of <?php echo date('F d, Y'); ?>
+        <div class="d-flex flex-column align-items-end gap-2">
+            <div style="color:rgba(255,255,255,.65);font-size:.8rem;">
+                <i class="fas fa-sync-alt me-1"></i>Data as of <?php echo date('F d, Y'); ?>
+            </div>
+            <div class="d-flex flex-wrap gap-2 justify-content-end no-print">
+                <button type="button" class="btn btn-sm" data-bs-toggle="modal" data-bs-target="#hrExecutiveReportModal" style="background:#BD9414;color:#1b2608;font-weight:700;padding:7px 15px;border-radius:8px;">
+                    <i class="fas fa-file-pdf me-1"></i>Generate HR Report
+                </button>
+                <a href="<?php echo BASE_URL; ?>/manager/reports.php" class="btn btn-sm btn-outline-light" style="padding:7px 12px;border-radius:8px;">
+                    <i class="fas fa-folder-open me-1"></i>Detailed Reports
+                </a>
+            </div>
         </div>
     </div>
-
-
 </div>
 
 <!-- ═══════════════════════  FILTERS  ═══════════════════════ -->
@@ -668,6 +676,151 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 .demo-mini-hbar-cnt {
     font-size: .7rem; font-weight: 700; color: #294306;
     min-width: 20px; text-align: right; flex-shrink: 0;
+}
+.analytics-print-only-header,
+.analytics-print-only-footer {
+    display: none;
+}
+.analytics-chart-print-img {
+    display: none;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+}
+@media print {
+    @page {
+        margin: 12mm;
+    }
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    .sidebar, .top-navbar, .navbar, #analyticsTabs, .analytics-filter-card,
+    .analytics-print-actions, .no-print, .btn, .toast-container, footer {
+        display: none !important;
+    }
+    .main-content, .content-wrapper, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        background: #fff !important;
+        color: #1f2937 !important;
+    }
+    .page-hero {
+        display: none !important;
+    }
+    .analytics-print-only-header {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        background: linear-gradient(135deg, #f4f8f0 0%, #ffffff 100%) !important;
+        border: 1px solid #d7e2cd !important;
+        border-top: 4px solid #294306 !important;
+        border-bottom: 2px solid #BD9414 !important;
+        border-radius: 8px;
+        padding: 14px 18px;
+        margin-bottom: 18px;
+        page-break-inside: avoid;
+    }
+    .apoh-brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+    .apoh-logo {
+        width: 52px;
+        height: 52px;
+        object-fit: contain;
+    }
+    .apoh-company {
+        font-size: 18px;
+        font-weight: 800;
+        color: #294306;
+        letter-spacing: -0.2px;
+        line-height: 1.15;
+    }
+    .apoh-sub {
+        font-size: 9.5px;
+        color: #4b5563;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-top: 2px;
+    }
+    .apoh-tab {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 3px 10px;
+        background: #294306 !important;
+        color: #fff !important;
+        font-size: 10px;
+        font-weight: 700;
+        border-radius: 999px;
+    }
+    .apoh-meta {
+        text-align: right;
+        font-size: 9.5px;
+        color: #374151;
+        line-height: 1.55;
+        border-left: 1px solid #d7e2cd;
+        padding-left: 14px;
+    }
+    .analytics-print-only-footer {
+        display: block !important;
+        margin-top: 26px;
+        padding-top: 12px;
+        border-top: 1px solid #d1d5db;
+        page-break-inside: avoid;
+    }
+    .apof-sigs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 28px;
+        text-align: center;
+    }
+    .apof-name {
+        min-height: 18px;
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #111827;
+    }
+    .apof-line {
+        border-top: 1px solid #374151;
+        padding-top: 4px;
+        margin-top: 2px;
+        font-size: 9px;
+        color: #4b5563;
+    }
+    .apof-note {
+        margin-top: 14px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 8px;
+        color: #6b7280;
+    }
+    .tab-content > .tab-pane {
+        display: none !important;
+    }
+    .tab-content > .tab-pane.active {
+        display: block !important;
+        opacity: 1 !important;
+    }
+    .card, .content-card, .stat-card, .demographics-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        box-shadow: none !important;
+        border: 1px solid #d7e2cd !important;
+        border-radius: 8px !important;
+    }
+    .analytics-chart-print-img {
+        display: block !important;
+        max-width: 100% !important;
+        border-radius: 4px;
+    }
+    canvas.analytics-canvas-hidden-for-print {
+        display: none !important;
+    }
 }
 </style>
 
@@ -1164,8 +1317,138 @@ $yoy_emp    = formatYoYData($yoy_emp_raw, $yoy_years);
 
 </div>
 
+<!-- HR Executive Report Builder Modal (Real PDF / CSV) -->
+<div class="modal fade" id="hrExecutiveReportModal" tabindex="-1" aria-labelledby="hrExecutiveReportModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form method="GET" action="<?php echo BASE_URL; ?>/manager/export-analytics-pdf.php" class="modal-content" id="hrExecutiveReportForm">
+            <div class="modal-header" style="background:#294306;color:#fff;">
+                <h5 class="modal-title fw-bold mb-0" id="hrExecutiveReportModalLabel">
+                    <i class="fas fa-file-pdf me-2" style="color:#BD9414;"></i>Generate HR Executive Report
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    Creates a downloadable, management-ready <strong>PDF</strong> (or Excel-ready CSV) with Raquel Pawnshop branding, executive highlights, KPI cards, and signatory lines.
+                </p>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-7">
+                        <label class="form-label fw-semibold small" for="execReportTitle">Report Title</label>
+                        <input type="text" class="form-control form-control-sm" id="execReportTitle" name="report_title" value="HR Executive Analytics Report">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold small" for="execCohort">Evaluation Cohort</label>
+                        <select class="form-select form-select-sm" id="execCohort" name="cohort">
+                            <option value="regular" <?php echo $cohort === 'regular' ? 'selected' : ''; ?>>Regular Employees (Annual)</option>
+                            <option value="probationary" <?php echo $cohort === 'probationary' ? 'selected' : ''; ?>>Probationary → Regularization</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label fw-semibold small mb-0">Sections to Include</label>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="execSelectAll">Select All</button>
+                            <span class="text-muted small">·</span>
+                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-secondary" id="execClearAll">Clear</button>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <?php
+                        $execSectionOptions = [
+                            'demographics' => ['Workforce Demographics', 'Dept, gender & civil status'],
+                            'org' => ['Branch Headcount', 'Active staff per branch'],
+                            'hiring' => ['Hiring Trend', 'Last 12 active months + YTD'],
+                            'separations' => ['Turnover & Separations', 'Resigned, retired, archived'],
+                            'probationary' => ['Probationary Due List', '6-month mark & readiness'],
+                            'overview' => ['Performance Summary', 'KRA vs. Behavior scores'],
+                            'yoy' => ['Year-Over-Year Trends', 'Annual evaluation progress'],
+                            'mobility' => ['Career Movements', 'Promotions, transfers & pending'],
+                        ];
+                        foreach ($execSectionOptions as $sKey => [$sTitle, $sDesc]): ?>
+                            <div class="col-md-6">
+                                <label class="d-flex align-items-start gap-2 border rounded-2 p-2 h-100" style="cursor:pointer;background:#f9fbf8;">
+                                    <input class="form-check-input mt-1 exec-section-cb" type="checkbox" name="sections[]" value="<?php echo e($sKey); ?>" checked>
+                                    <span>
+                                        <strong class="d-block small"><?php echo e($sTitle); ?></strong>
+                                        <span class="text-muted" style="font-size:.74rem;"><?php echo e($sDesc); ?></span>
+                                    </span>
+                                </label>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <div id="execSectionError" class="text-danger small mt-2" style="display:none;">Please select at least one section to include.</div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-3 col-6">
+                        <label class="form-label fw-semibold small" for="execPaper">Paper Size</label>
+                        <select class="form-select form-select-sm" id="execPaper" name="paper_size">
+                            <option value="a4" selected>A4</option>
+                            <option value="letter">Letter (Short)</option>
+                            <option value="legal">Legal (Long)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <label class="form-label fw-semibold small" for="execOrient">Orientation</label>
+                        <select class="form-select form-select-sm" id="execOrient" name="orientation">
+                            <option value="p" selected>Portrait</option>
+                            <option value="l">Landscape</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small" for="execPrepared">Prepared By</label>
+                        <input type="text" class="form-control form-control-sm" id="execPrepared" name="prepared_by" value="<?php echo e($_SESSION['full_name'] ?? 'HR Manager'); ?>">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small" for="execReviewed">Reviewed By (optional)</label>
+                        <input type="text" class="form-control form-control-sm" id="execReviewed" name="reviewed_by" placeholder="Name / Title">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small" for="execApproved">Approved By (optional)</label>
+                        <input type="text" class="form-control form-control-sm" id="execApproved" name="approved_by" placeholder="Name / Title">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <div class="d-flex gap-2">
+                    <button type="submit" name="format" value="csv" class="btn btn-success btn-sm">
+                        <i class="fas fa-file-csv me-1"></i>Download CSV
+                    </button>
+                    <button type="submit" name="format" value="pdf" class="btn btn-sm" style="background:#294306;color:#fff;font-weight:600;">
+                        <i class="fas fa-file-pdf me-1"></i>Download PDF Report
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const execForm = document.getElementById('hrExecutiveReportForm');
+    const execErr = document.getElementById('execSectionError');
+    const execCbs = () => Array.from(document.querySelectorAll('.exec-section-cb'));
+
+    document.getElementById('execSelectAll')?.addEventListener('click', () => {
+        execCbs().forEach(cb => { cb.checked = true; });
+        if (execErr) execErr.style.display = 'none';
+    });
+    document.getElementById('execClearAll')?.addEventListener('click', () => {
+        execCbs().forEach(cb => { cb.checked = false; });
+    });
+    execForm?.addEventListener('submit', function (e) {
+        if (!execCbs().some(cb => cb.checked)) {
+            e.preventDefault();
+            if (execErr) execErr.style.display = 'block';
+        } else if (execErr) {
+            execErr.style.display = 'none';
+        }
+    });
+
     const analyticsNav = document.getElementById('analyticsTabs');
     analyticsNav?.addEventListener('shown.bs.tab', function (event) {
         const selectedTab = event.target.id.replace(/-tab$/, '');

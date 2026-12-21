@@ -20,7 +20,7 @@ unset($_SESSION['new_employee_credentials']);
 // Fetch user + employee details
 $stmt = $conn->prepare("
     SELECT
-        u.user_id, u.employee_id, u.username, u.email, u.full_name, u.role, u.is_active, u.account_hold, u.account_hold_reason, u.portal_login_failures, u.created_at,
+        u.archive_reset_required, u.password_hash, EXISTS(SELECT 1 FROM employee_archives a WHERE a.employee_id=u.employee_id) AS archived, u.user_id, u.employee_id, u.username, u.email, u.full_name, u.role, u.is_active, u.account_hold, u.account_hold_reason, u.portal_login_failures, u.created_at,
         e.is_active AS employee_active, e.employee_code, e.first_name, e.last_name, e.job_title, e.profile_picture,
         b.branch_name
     FROM users u
@@ -88,6 +88,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $confirm_password = (string)($_POST['confirm_password'] ?? '');
     $is_active = !empty($user['employee_active']) && isset($_POST['is_active']) ? 1 : 0;
 
+    if ($user['archived'] || ($user['archive_reset_required'] && ($new_password === '' || password_verify($new_password, $user['password_hash'])))) {
+        redirectWith(BASE_URL . '/admin/employee-portal-user.php?user_id=' . $user_id, 'warning', $user['archived'] ? 'Restore the employee before updating credentials.' : 'Enter a new password to restore portal access.');
+    }
     $errors = [];
     if ($new_username === '') {
         $errors[] = 'Username is required.';
@@ -121,7 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($new_password !== '') {
         $hash = password_hash($new_password, PASSWORD_DEFAULT);
-        $upd = $conn->prepare("UPDATE users u JOIN employees e ON e.employee_id=u.employee_id SET u.username=?, u.is_active=IF(e.is_active=1, ?, 0), password_hash=?, portal_login_failures=0, portal_locked_until=NULL, account_hold=0, account_hold_reason=NULL, account_hold_at=NULL, account_hold_movement_id=NULL WHERE u.user_id=?");
+        $upd = $conn->prepare("UPDATE users u JOIN employees e ON e.employee_id=u.employee_id SET u.username=?, u.is_active=IF(e.is_active=1, ?, 0), password_hash=?, archive_reset_required=0, portal_login_failures=0, portal_locked_until=NULL, account_hold=0, account_hold_reason=NULL, account_hold_at=NULL, account_hold_movement_id=NULL WHERE u.user_id=?");
         $upd->bind_param("sisi", $new_username, $is_active, $hash, $user_id);
     } else {
         $upd = $conn->prepare("UPDATE users u JOIN employees e ON e.employee_id=u.employee_id SET u.username=?, u.is_active=IF(e.is_active=1, ?, 0) WHERE u.user_id=?");
@@ -297,6 +300,9 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
         </div>
     </div>
     <div class="epu-form-card-body">
+        <?php if ($user['archive_reset_required'] || $user['archived']): ?>
+        <div class="alert alert-warning"><?= $user['archived'] ? 'Archived employee. Restore the profile before resetting credentials.' : 'Portal access is blocked until an administrator assigns a new password.' ?></div>
+        <?php endif; ?>
         <form method="POST" id="updatePortalForm">
             <?php echo csrfField(); ?>
             <div class="epu-fields">

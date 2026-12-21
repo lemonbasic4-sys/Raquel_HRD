@@ -1,168 +1,54 @@
 <?php
 /**
  * Export Report - CSV & PDF Downloads
- * Handles both CSV streaming and FPDF-based PDF generation.
+ * Uses shared manager-reports-data builder for all 6 HR Manager printable reports.
  */
 require_once '../includes/session-check.php';
 checkRole(['HR Manager']);
+require_once '../includes/functions.php';
+require_once '../includes/manager-reports-data.php';
 
-$report_type = $_GET['report_type'] ?? '';
-$branch_id = intval($_GET['branch_id'] ?? 0);
+$report_type   = trim($_GET['report_type'] ?? '');
+$branch_id     = intval($_GET['branch_id'] ?? 0);
 $department_id = intval($_GET['department'] ?? 0);
-$date_from = trim($_GET['date_from'] ?? '');
-$date_to = trim($_GET['date_to'] ?? '');
-$export_type = strtolower(trim($_GET['export_type'] ?? 'csv'));
+$date_from     = trim($_GET['date_from'] ?? '');
+$date_to       = trim($_GET['date_to'] ?? '');
+$export_type   = strtolower(trim($_GET['export_type'] ?? 'csv'));
 
-// Build SQL based on report type
+try {
+    $extra = managerExtractReportFilters($_GET);
+    $report = managerBuildReportData($conn, $report_type, $branch_id, $department_id, $date_from, $date_to, $extra);
+} catch (Throwable $e) {
+    http_response_code(400);
+    die($e->getMessage());
+}
+
+$colKeys = array_keys($report['columns']);
+$headers = array_values($report['columns']);
+$report_title = $report['title'];
 $rows = [];
-$headers = [];
-$report_title = '';
-
-switch ($report_type) {
-
-    // ===========================
-    // EMPLOYEE MASTERLIST
-    // ===========================
-    case 'employee_masterlist':
-        $report_title = 'Employee Masterlist';
-        $headers = ['#', 'Last Name', 'First Name', 'Middle Name', 'Position', 'Department', 'Branch', 'Hire Date', 'Status', 'Type', 'Mobile', 'Email'];
-
-        $where = "WHERE e.is_active = 1 AND e.deleted_at IS NULL AND e.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)";
-        $params = [];
-        $types = '';
-
-        if ($branch_id > 0) {
-            $where .= " AND e.branch_id = ?";
-            $params[] = $branch_id;
-            $types .= 'i';
-        }
-        if ($department_id > 0) {
-            $where .= " AND e.department_id = ?";
-            $params[] = $department_id;
-            $types .= 'i';
-        }
-        if (!empty($date_from)) {
-            $where .= " AND e.hire_date >= ?";
-            $params[] = $date_from;
-            $types .= 's';
-        }
-        if (!empty($date_to)) {
-            $where .= " AND e.hire_date <= ?";
-            $params[] = $date_to;
-            $types .= 's';
-        }
-
-        $sql = "SELECT e.last_name, e.first_name, e.middle_name, e.job_title, d.department_name, e.hire_date,
-                       e.employment_status, e.employment_type, b.branch_name, c.mobile_number, c.personal_email
-                FROM employees e
-                LEFT JOIN branches b ON e.branch_id = b.branch_id
-                LEFT JOIN departments d ON e.department_id = d.department_id
-                LEFT JOIN employee_contacts c ON e.employee_id = c.employee_id
-                $where ORDER BY e.last_name, e.first_name";
-
-        $stmt = $conn->prepare($sql);
-        if (!empty($params))
-            $stmt->bind_param($types, ...$params);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $i = 1;
-        while ($r = $result->fetch_assoc()) {
-            $rows[] = [
-                $i++,
-                $r['last_name'],
-                $r['first_name'],
-                $r['middle_name'] ?? '',
-                $r['job_title'],
-                $r['department_name'] ?? 'N/A',
-                $r['branch_name'] ?? 'N/A',
-                $r['hire_date'] ? date('M d, Y', strtotime($r['hire_date'])) : 'N/A',
-                $r['employment_status'],
-                $r['employment_type'],
-                $r['mobile_number'] ?? 'N/A',
-                $r['personal_email'] ?? 'N/A'
-            ];
-        }
-        $stmt->close();
-        break;
-
-    // ===========================
-    // PERFORMANCE SUMMARY
-    // ===========================
-    case 'performance_summary':
-        $report_title = 'Performance Summary';
-        $headers = ['#', 'Employee', 'Position', 'Department', 'Branch', 'Form', 'Eval Period', 'Score (%)', 'Performance Level', 'Approved Date'];
-
-        $where = "WHERE ev.status = 'Approved' AND ev.deleted_at IS NULL AND ev.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)";
-        $params = [];
-        $types = '';
-
-        if ($branch_id > 0) {
-            $where .= " AND e.branch_id = ?";
-            $params[] = $branch_id;
-            $types .= 'i';
-        }
-        if ($department_id > 0) {
-            $where .= " AND e.department_id = ?";
-            $params[] = $department_id;
-            $types .= 'i';
-        }
-        if (!empty($date_from)) {
-            $where .= " AND ev.approved_date >= ?";
-            $params[] = $date_from;
-            $types .= 's';
-        }
-        if (!empty($date_to)) {
-            $where .= " AND ev.approved_date <= ?";
-            $params[] = $date_to . ' 23:59:59';
-            $types .= 's';
-        }
-
-        $sql = "SELECT CONCAT(e.last_name, ', ', e.first_name) as employee_name, e.job_title, d.department_name,
-                       b.branch_name, et.template_name, ev.total_score, ev.performance_level,
-                       ev.evaluation_period_start, ev.evaluation_period_end, ev.approved_date
-                FROM evaluations ev
-                LEFT JOIN employees e ON ev.employee_id = e.employee_id
-                LEFT JOIN branches b ON e.branch_id = b.branch_id
-                LEFT JOIN departments d ON e.department_id = d.department_id
-                LEFT JOIN evaluation_templates et ON ev.template_id = et.template_id
-                $where ORDER BY ev.approved_date DESC, e.last_name";
-
-        $stmt = $conn->prepare($sql);
-        if (!empty($params))
-            $stmt->bind_param($types, ...$params);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $i = 1;
-        while ($r = $result->fetch_assoc()) {
-            $period = '';
-            if ($r['evaluation_period_start'] && $r['evaluation_period_end']) {
-                $period = date('M Y', strtotime($r['evaluation_period_start'])) . ' - ' . date('M Y', strtotime($r['evaluation_period_end']));
-            }
-            $rows[] = [
-                $i++,
-                $r['employee_name'],
-                $r['job_title'],
-                $r['department_name'] ?? 'N/A',
-                $r['branch_name'] ?? 'N/A',
-                $r['template_name'] ?? '',
-                $period,
-                number_format($r['total_score'], 1),
-                $r['performance_level'] ?? 'N/A',
-                $r['approved_date'] ? date('M d, Y', strtotime($r['approved_date'])) : 'N/A'
-            ];
-        }
-        $stmt->close();
-        break;
-
-    default:
-        die('Invalid report type.');
+foreach ($report['rows'] as $row) {
+    $line = [];
+    foreach ($colKeys as $key) {
+        $line[] = (string) ($row[$key] ?? '');
+    }
+    $rows[] = $line;
 }
 
 // ===========================
 // EXPORT: CSV
 // ===========================
 if ($export_type === 'csv') {
-    $filename = strtolower(str_replace(' ', '_', $report_title)) . '_' . date('Y-m-d_His') . '.csv';
+    logAudit(
+        $conn,
+        (int) ($_SESSION['user_id'] ?? 0),
+        'Export',
+        'Report',
+        null,
+        'Exported CSV report: ' . $report_title . ' (' . count($rows) . ' rows) | ' . $report['scope']
+    );
+
+    $filename = $report['filename'] . '_' . date('Y-m-d_His') . '.csv';
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Pragma: no-cache');
@@ -171,19 +57,21 @@ if ($export_type === 'csv') {
     $output = fopen('php://output', 'w');
     fwrite($output, "\xEF\xBB\xBF");
 
-    // Report title row
-    fputcsv($output, [$report_title . ' - Generated ' . date('M d, Y h:i A')]);
-    fputcsv($output, []); // blank row
+    fputcsv($output, [managerCsvSafeCell($report_title . ' - Generated ' . date('M d, Y h:i A'))]);
+    fputcsv($output, [managerCsvSafeCell('Scope: ' . $report['scope'])]);
 
-    // Headers
-    fputcsv($output, $headers);
+    $summaryLine = [];
+    foreach ($report['summary'] as $item) {
+        $summaryLine[] = managerCsvSafeCell($item['label'] . ': ' . $item['value']);
+    }
+    fputcsv($output, $summaryLine);
+    fputcsv($output, []);
 
-    // Data
+    fputcsv($output, array_map('managerCsvSafeCell', $headers));
     foreach ($rows as $row) {
-        fputcsv($output, $row);
+        fputcsv($output, array_map('managerCsvSafeCell', $row));
     }
 
-    // Summary
     fputcsv($output, []);
     fputcsv($output, ['Total Records: ' . count($rows)]);
 
@@ -195,134 +83,247 @@ if ($export_type === 'csv') {
 // EXPORT: PDF (FPDF)
 // ===========================
 if ($export_type === 'pdf') {
+    logAudit(
+        $conn,
+        (int) ($_SESSION['user_id'] ?? 0),
+        'Export',
+        'Report',
+        null,
+        'Exported PDF report: ' . $report_title . ' (' . count($rows) . ' rows) | ' . $report['scope']
+    );
     require_once '../includes/plugins/fpdf/fpdf.php';
 
-    // Custom PDF class with header/footer
-    class ReportPDF extends FPDF
+    function pdfText(string $text): string
     {
-        public $reportTitle = '';
-        public $generatedDate = '';
+        $converted = @iconv('UTF-8', 'ISO-8859-1//TRANSLIT', $text);
+        return $converted !== false ? $converted : $text;
+    }
 
-        function Header()
+    class ManagerReportPDF extends FPDF
+    {
+        public string $reportTitle = '';
+        public string $reportScope = '';
+        public string $generatedDate = '';
+        public array $tableHeaders = [];
+        public array $colWidths = [];
+
+        function Header(): void
         {
-            // Logo
             $logoPath = dirname(__DIR__) . '/assets/img/logo/logo.png';
             if (file_exists($logoPath)) {
                 $this->Image($logoPath, 10, 6, 15);
             }
-            // Company
             $this->SetFont('Arial', 'B', 14);
-            $this->Cell(0, 7, 'Raquel Pawnshop', 0, 1, 'C');
+            $this->Cell(0, 6, 'Raquel Pawnshop', 0, 1, 'C');
             $this->SetFont('Arial', '', 9);
-            $this->Cell(0, 5, 'Human Resource Information System', 0, 1, 'C');
-            $this->Ln(2);
-            // Report title
+            $this->Cell(0, 4.5, 'Human Resource Information System', 0, 1, 'C');
+            $this->Ln(1.5);
             $this->SetFont('Arial', 'B', 12);
             $this->SetTextColor(41, 67, 6);
-            $this->Cell(0, 7, $this->reportTitle, 0, 1, 'C');
+            $this->Cell(0, 6, pdfText($this->reportTitle), 0, 1, 'C');
+            $this->SetTextColor(80);
+            $this->SetFont('Arial', '', 7.5);
+            $this->Cell(0, 4, pdfText($this->reportScope), 0, 1, 'C');
+            $this->Cell(0, 4, 'Generated: ' . $this->generatedDate, 0, 1, 'C');
             $this->SetTextColor(0);
-            $this->SetFont('Arial', '', 8);
-            $this->Cell(0, 5, 'Generated: ' . $this->generatedDate, 0, 1, 'C');
-            $this->Ln(3);
-            // Line
+            $this->Ln(2);
             $this->SetDrawColor(189, 148, 20);
             $this->SetLineWidth(0.5);
             $this->Line(10, $this->GetY(), $this->GetPageWidth() - 10, $this->GetY());
-            $this->Ln(4);
+            $this->Ln(3);
         }
 
-        function Footer()
+        function Footer(): void
         {
-            $this->SetY(-15);
-            $this->SetFont('Arial', 'I', 8);
+            $this->SetY(-13);
+            $this->SetFont('Arial', 'I', 7.5);
             $this->SetTextColor(128);
-            $this->Cell(0, 10, 'Page ' . $this->PageNo() . '/{nb}', 0, 0, 'C');
+            $this->Cell(0, 8, 'Page ' . $this->PageNo() . '/{nb}  |  Confidential HR Report', 0, 0, 'C');
+        }
+
+        function drawTableHeader(): void
+        {
+            $this->SetFont('Arial', 'B', 6.8);
+            $this->SetFillColor(41, 67, 6);
+            $this->SetTextColor(255);
+            $this->SetDrawColor(210);
+            $this->SetLineWidth(0.2);
+            foreach ($this->tableHeaders as $idx => $h) {
+                $this->Cell($this->colWidths[$idx], 7, pdfText($h), 1, 0, 'C', true);
+            }
+            $this->Ln();
+            $this->SetFont('Arial', '', 6.5);
+            $this->SetTextColor(0);
+        }
+
+        function nbLines(float $w, string $txt): int
+        {
+            $cw = &$this->CurrentFont['cw'];
+            if ($w == 0) {
+                $w = $this->w - $this->rMargin - $this->x;
+            }
+            $wmax = ($w - 2 * $this->cMargin) * 1000 / $this->FontSize;
+            $s = str_replace("\r", '', $txt);
+            $nb = strlen($s);
+            if ($nb > 0 && $s[$nb - 1] === "\n") {
+                $nb--;
+            }
+            $sep = -1;
+            $i = 0;
+            $j = 0;
+            $l = 0;
+            $nl = 1;
+            while ($i < $nb) {
+                $c = $s[$i];
+                if ($c === "\n") {
+                    $i++;
+                    $sep = -1;
+                    $j = $i;
+                    $l = 0;
+                    $nl++;
+                    continue;
+                }
+                if ($c === ' ') {
+                    $sep = $i;
+                }
+                $l += $cw[$c] ?? 500;
+                if ($l > $wmax) {
+                    if ($sep === -1) {
+                        if ($i === $j) {
+                            $i++;
+                        }
+                    } else {
+                        $i = $sep + 1;
+                    }
+                    $sep = -1;
+                    $j = $i;
+                    $l = 0;
+                    $nl++;
+                } else {
+                    $i++;
+                }
+            }
+            return $nl;
         }
     }
 
-    // Determine orientation based on column count
     $orientation = count($headers) > 7 ? 'L' : 'P';
-    $pdf = new ReportPDF($orientation, 'mm', 'A4');
+    $pdf = new ManagerReportPDF($orientation, 'mm', 'A4');
     $pdf->reportTitle = $report_title;
+    $pdf->reportScope = $report['scope'];
     $pdf->generatedDate = date('M d, Y h:i A');
     $pdf->AliasNbPages();
-    $pdf->SetAutoPageBreak(true, 20);
+    $pdf->SetAutoPageBreak(false);
+    $pdf->SetMargins(10, 10, 10);
+
+    $usableWidth = $pdf->GetPageWidth() - 20;
+    $rawWidths = $report['widths'] ?? array_fill(0, count($headers), 10);
+    $sumWeights = array_sum($rawWidths) ?: 1;
+    $colWidths = [];
+    foreach ($rawWidths as $w) {
+        $colWidths[] = $usableWidth * ($w / $sumWeights);
+    }
+
+    $pdf->tableHeaders = $headers;
+    $pdf->colWidths = $colWidths;
     $pdf->AddPage();
 
-    // Calculate column widths
-    $pageWidth = $pdf->GetPageWidth() - 20; // margins
-    $colCount = count($headers);
-    $colWidth = $pageWidth / $colCount;
-
-    // Flexible widths: give # column less, name columns more
-    $colWidths = array_fill(0, $colCount, $colWidth);
-    if ($colCount >= 3) {
-        $colWidths[0] = 8; // # column
-        $remaining = $pageWidth - 8;
-        $perCol = $remaining / ($colCount - 1);
-        for ($c = 1; $c < $colCount; $c++) {
-            $colWidths[$c] = $perCol;
+    // Summary KPI strip
+    $summaryCount = count($report['summary']);
+    if ($summaryCount > 0) {
+        $cardGap = 3;
+        $cardWidth = ($usableWidth - $cardGap * ($summaryCount - 1)) / $summaryCount;
+        $startX = $pdf->GetX();
+        $startY = $pdf->GetY();
+        foreach ($report['summary'] as $i => $item) {
+            $cx = $startX + $i * ($cardWidth + $cardGap);
+            $pdf->SetFillColor(246, 249, 243);
+            $pdf->SetDrawColor(215, 226, 205);
+            $pdf->Rect($cx, $startY, $cardWidth, 12, 'DF');
+            $pdf->SetXY($cx + 2, $startY + 1.8);
+            $pdf->SetFont('Arial', '', 6.5);
+            $pdf->SetTextColor(100);
+            $pdf->Cell($cardWidth - 4, 3.5, pdfText(strtoupper((string) $item['label'])), 0, 1, 'L');
+            $pdf->SetX($cx + 2);
+            $pdf->SetFont('Arial', 'B', 9.5);
+            $pdf->SetTextColor(41, 67, 6);
+            $pdf->Cell($cardWidth - 4, 5, pdfText((string) $item['value']), 0, 0, 'L');
         }
+        $pdf->SetXY(10, $startY + 15);
     }
 
-    // Table header
-    $pdf->SetFont('Arial', 'B', 7);
-    $pdf->SetFillColor(41, 67, 6);
-    $pdf->SetTextColor(255);
-    for ($c = 0; $c < $colCount; $c++) {
-        $pdf->Cell($colWidths[$c], 7, $headers[$c], 1, 0, 'C', true);
-    }
-    $pdf->Ln();
+    $pdf->drawTableHeader();
 
-    // Table data
-    $pdf->SetFont('Arial', '', 7);
-    $pdf->SetTextColor(0);
+    $lineHeight = 4.2;
     $fill = false;
-    foreach ($rows as $row) {
-        if ($fill) {
-            $pdf->SetFillColor(245, 245, 245);
-        } else {
-            $pdf->SetFillColor(255, 255, 255);
-        }
-
-        // Check if we need a new page
-        if ($pdf->GetY() + 6 > $pdf->GetPageHeight() - 25) {
-            $pdf->AddPage();
-            // Re-draw header row
-            $pdf->SetFont('Arial', 'B', 7);
-            $pdf->SetFillColor(41, 67, 6);
-            $pdf->SetTextColor(255);
-            for ($c = 0; $c < $colCount; $c++) {
-                $pdf->Cell($colWidths[$c], 7, $headers[$c], 1, 0, 'C', true);
+    if (empty($rows)) {
+        $pdf->SetFont('Arial', 'I', 8.5);
+        $pdf->SetTextColor(110);
+        $pdf->Cell($usableWidth, 10, pdfText($report['empty_message']), 1, 1, 'C');
+    } else {
+        foreach ($rows as $row) {
+            $texts = array_map('pdfText', $row);
+            $maxLines = 1;
+            foreach ($texts as $idx => $txt) {
+                $lines = $pdf->nbLines($colWidths[$idx], $txt);
+                if ($lines > $maxLines) {
+                    $maxLines = $lines;
+                }
             }
-            $pdf->Ln();
-            $pdf->SetFont('Arial', '', 7);
-            $pdf->SetTextColor(0);
-        }
+            $rowHeight = max(5.6, $maxLines * $lineHeight);
 
-        for ($c = 0; $c < $colCount; $c++) {
-            $value = isset($row[$c]) ? $row[$c] : '';
-            // Truncate long text
-            if (mb_strlen($value, 'UTF-8') > 25 && $c !== 0) {
-                $value = mb_substr($value, 0, 23, 'UTF-8') . '..';
+            if ($pdf->GetY() + $rowHeight > $pdf->GetPageHeight() - 18) {
+                $pdf->AddPage();
+                $pdf->drawTableHeader();
             }
-            $pdf->Cell($colWidths[$c], 6, utf8_decode($value), 1, 0, ($c === 0 ? 'C' : 'L'), true);
+
+            $xStart = $pdf->GetX();
+            $yStart = $pdf->GetY();
+            $pdf->SetFillColor($fill ? 245 : 255, $fill ? 247 : 255, $fill ? 243 : 255);
+            $pdf->SetDrawColor(220);
+
+            foreach ($texts as $idx => $txt) {
+                $w = $colWidths[$idx];
+                $x = $pdf->GetX();
+                $pdf->Rect($x, $yStart, $w, $rowHeight, 'DF');
+                $align = ($idx === 0) ? 'C' : 'L';
+                $pdf->SetXY($x, $yStart + 0.7);
+                $pdf->MultiCell($w, $lineHeight, $txt, 0, $align, false);
+                $pdf->SetXY($x + $w, $yStart);
+            }
+
+            $pdf->SetXY($xStart, $yStart + $rowHeight);
+            $fill = !$fill;
         }
-        $pdf->Ln();
-        $fill = !$fill;
     }
 
-    // Summary
-    $pdf->Ln(5);
-    $pdf->SetFont('Arial', 'B', 9);
+    // Total & signature lines
+    if ($pdf->GetY() + 26 > $pdf->GetPageHeight() - 16) {
+        $pdf->AddPage();
+    }
+    $pdf->Ln(4);
+    $pdf->SetFont('Arial', 'B', 8.5);
     $pdf->SetTextColor(41, 67, 6);
-    $pdf->Cell(0, 7, 'Total Records: ' . count($rows), 0, 1);
+    $pdf->Cell(0, 6, 'Total Records: ' . count($rows), 0, 1);
 
-    // Output PDF
-    $filename = strtolower(str_replace(' ', '_', $report_title)) . '_' . date('Y-m-d_His') . '.pdf';
+    $pdf->Ln(8);
+    $sigWidth = ($usableWidth - 20) / 3;
+    $sigY = $pdf->GetY();
+    $labels = ['Prepared By (HR)', 'Reviewed By', 'Approved By'];
+    $pdf->SetDrawColor(90);
+    $pdf->SetTextColor(60);
+    $pdf->SetFont('Arial', '', 7.5);
+    foreach ($labels as $i => $lbl) {
+        $sx = 10 + $i * ($sigWidth + 10);
+        $pdf->Line($sx, $sigY + 8, $sx + $sigWidth, $sigY + 8);
+        $pdf->SetXY($sx, $sigY + 9);
+        $pdf->Cell($sigWidth, 4, $lbl, 0, 0, 'C');
+    }
+
+    $filename = $report['filename'] . '_' . date('Y-m-d_His') . '.pdf';
     $pdf->Output('D', $filename);
     exit;
 }
 
+http_response_code(400);
 die('Invalid export type.');
-?>

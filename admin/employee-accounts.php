@@ -4,6 +4,7 @@ require_once '../includes/session-check.php';
 checkRole(['Admin', 'Regular Admin']);
 require_once '../includes/functions.php';
 
+require __DIR__ . '/../includes/admin-archive-password-reset.php';
 require_once '../includes/header.php';
 
 // Pagination settings
@@ -26,7 +27,7 @@ $department_options = $conn->query("
 
 $portalRoster = "e.deleted_at IS NULL AND ua.user_id IS NULL";
 $positionRoster = $portalRoster . ($selected_account_status === 'disabled'
-    ? " AND EXISTS (SELECT 1 FROM users p WHERE p.employee_id=e.employee_id AND p.role='Employee' AND p.is_active=0)"
+    ? " AND EXISTS (SELECT 1 FROM users p WHERE p.employee_id=e.employee_id AND p.role='Employee' AND (p.is_active=0 OR p.archive_reset_required=1))"
     : ' AND e.is_active=1');
 $position_options = $conn->query("
     SELECT DISTINCT e.job_title
@@ -87,9 +88,9 @@ $portal_account_join = "LEFT JOIN users uportal ON uportal.employee_id = e.emplo
     AND uportal.user_id = (SELECT MIN(u2.user_id) FROM users u2
                            WHERE u2.employee_id = e.employee_id AND u2.role = 'Employee')";
 $account_counts_result = $conn->query("
-    SELECT COUNT(CASE WHEN e.is_active = 1 AND uportal.is_active = 1 THEN 1 END) AS has_account,
+    SELECT COUNT(CASE WHEN e.is_active = 1 AND (uportal.is_active = 1 AND uportal.archive_reset_required=0) THEN 1 END) AS has_account,
            COUNT(CASE WHEN e.is_active = 1 AND uportal.user_id IS NULL THEN 1 END) AS no_account,
-           SUM(CASE WHEN uportal.user_id IS NOT NULL AND uportal.is_active = 0 THEN 1 ELSE 0 END) AS disabled
+           SUM(CASE WHEN uportal.user_id IS NOT NULL AND (uportal.is_active = 0 OR uportal.archive_reset_required=1) THEN 1 ELSE 0 END) AS disabled
     FROM employees e
     LEFT JOIN users ua ON ua.employee_id = e.employee_id AND ua.role = 'Admin'
     $portal_account_join
@@ -101,11 +102,11 @@ if ($selected_account_status !== 'disabled') {
     $base_where_conditions .= ' AND e.is_active = 1';
 }
 if ($selected_account_status === 'has') {
-    $base_where_conditions .= ' AND uportal.is_active = 1';
+    $base_where_conditions .= ' AND (uportal.is_active = 1 AND uportal.archive_reset_required=0)';
 } elseif ($selected_account_status === 'none') {
     $base_where_conditions .= ' AND uportal.user_id IS NULL';
 } elseif ($selected_account_status === 'disabled') {
-    $base_where_conditions .= ' AND uportal.user_id IS NOT NULL AND uportal.is_active = 0';
+    $base_where_conditions .= ' AND uportal.user_id IS NOT NULL AND (uportal.is_active = 0 OR uportal.archive_reset_required=1)';
 }
 
 $total_accounts_result = $conn->query("
@@ -160,7 +161,7 @@ if (!empty($emp_ids)) {
             uemp.user_id,
             uemp.username,
             uemp.role,
-            uemp.is_active AS user_active,
+            (uemp.is_active AND NOT uemp.archive_reset_required) AS user_active,
             -- HR account (non-correlated)
             uhr.role     AS hr_role,
             uhr.username AS hr_username,
@@ -311,6 +312,22 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
     }
     @media (prefers-reduced-motion:reduce) { .admin-employee-accounts-page .portal-status-match > td, .admin-employee-accounts-page .student-item.portal-status-match { animation:none; background:#fff0b8; } }
 </style>
+<?php if ($archiveResetAccounts->num_rows): ?>
+<section class="card mb-3"><div class="card-body">
+    <h5>Reset password for a restored employee</h5>
+    <form method="post" class="row g-2 align-items-end">
+        <?= csrfField() ?>
+        <div class="col-md-4"><label class="form-label" for="archiveResetUser">Portal account</label>
+            <select class="form-select" id="archiveResetUser" name="archive_reset_user" required><option value="">Select account</option>
+                <?php foreach ($archiveResetAccounts as $account): ?><option value="<?= (int)$account['user_id'] ?>"><?= e(trim($account['first_name'].' '.$account['last_name']).' ('.$account['employee_code'].') - '.$account['role'].' / '.$account['username']) ?></option><?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-md-3"><label class="form-label" for="archiveNewPassword">New password</label><input class="form-control" id="archiveNewPassword" name="new_password" type="password" required autocomplete="new-password"></div>
+        <div class="col-md-3"><label class="form-label" for="archiveConfirmPassword">Confirm password</label><input class="form-control" id="archiveConfirmPassword" name="confirm_password" type="password" required autocomplete="new-password"></div>
+        <div class="col-md-2"><button class="btn btn-primary" type="submit">Assign password</button></div>
+    </form>
+</div></section>
+<?php endif; ?>
 
 <div class="admin-employee-accounts-page">
 <div class="page-hero fadeup">

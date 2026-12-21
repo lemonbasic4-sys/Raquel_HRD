@@ -11,7 +11,7 @@ if ($uid <= 0) {
     redirectWith(BASE_URL . '/admin/users.php', 'danger', 'Invalid user ID.');
 }
 
-$stmt = $conn->prepare('SELECT u.user_id, u.username, u.full_name, u.role, u.is_active, u.account_hold, u.account_hold_reason,
+$stmt = $conn->prepare('SELECT u.archive_reset_required, u.password_hash, EXISTS(SELECT 1 FROM employee_archives a WHERE a.employee_id=u.employee_id) AS archived, u.user_id, u.username, u.full_name, u.role, u.is_active, u.account_hold, u.account_hold_reason,
     u.profile_picture AS user_profile_picture, e.profile_picture AS employee_profile_picture, e.job_title
     FROM users u LEFT JOIN employees e ON u.employee_id = e.employee_id WHERE u.user_id = ? LIMIT 1');
 $stmt->bind_param('i', $uid);
@@ -29,6 +29,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = (string)($_POST['password'] ?? '');
     $confirmation = (string)($_POST['confirm_password'] ?? '');
     $release_hold = !empty($user['account_hold']) && isset($_POST['release_hold']);
+    if ($user['archived'] || ($user['archive_reset_required'] && ($password === '' || password_verify($password, $user['password_hash'])))) {
+        redirectWith(BASE_URL . '/admin/edit-user.php?id=' . $uid, 'warning', $user['archived'] ? 'Restore the employee before updating credentials.' : 'Enter a new password to restore portal access.');
+    }
     $new_username = $can_edit_username ? trim((string)($_POST['username'] ?? '')) : $user['username'];
     $username_changed = $new_username !== $user['username'];
     if ($can_edit_username && !preg_match('/^[A-Za-z0-9._-]{3,50}$/', $new_username)) {
@@ -66,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($password !== '') {
             $hash = password_hash($password, PASSWORD_DEFAULT);
-            $update = $conn->prepare('UPDATE users SET password_hash = ? WHERE user_id = ?');
+            $update = $conn->prepare('UPDATE users SET password_hash = ?, archive_reset_required=0 WHERE user_id = ? AND NOT EXISTS(SELECT 1 FROM employee_archives a WHERE a.employee_id=users.employee_id)');
             $update->bind_param('si', $hash, $uid);
             if (!$update->execute()) {
                 throw new RuntimeException('Password update failed.');
@@ -187,7 +190,10 @@ require_once '../includes/header.php';
                     alt="Profile" class="rounded-circle" style="width:64px;height:64px;object-fit:cover;">
                 <div><strong><?php echo e($user['username']); ?></strong><div class="text-muted small"><?php echo e($user['role']); ?><?php if (!empty($user['job_title'])): ?> Â· <?php echo e($user['job_title']); ?><?php endif; ?></div></div>
             </div>
-            <form method="post">
+            <?php if ($user['archive_reset_required'] || $user['archived']): ?>
+        <div class="alert alert-warning"><?= $user['archived'] ? 'Archived employee. Restore the profile before resetting credentials.' : 'Portal access is blocked until an administrator assigns a new password.' ?></div>
+        <?php endif; ?>
+        <form method="post">
                 <?php echo csrfField(); ?>
                 <div class="account-fields">
                 <?php if ($can_edit_username): ?>

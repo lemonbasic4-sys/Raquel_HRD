@@ -19,7 +19,9 @@ function getJobTitleBadgeClass(int $rankId): string {
 }
 ?>
 <?php
-$page_title = 'Employee Information';
+$archiveView = defined('EMPLOYEE_ARCHIVE_VIEW');
+$page_title = $archiveView ? 'Archived Employees' : 'All Employees';
+$archiveFilter = ($archiveView ? 'EXISTS' : 'NOT EXISTS') . ' (SELECT 1 FROM employee_archives a WHERE a.employee_id = e.employee_id)';
 require_once '../includes/session-check.php';
 checkRole(['HR Supervisor']);
 require_once '../includes/functions.php';
@@ -54,6 +56,7 @@ ensureEmployeeSeparationColumns($conn);
 
 if (isset($_GET['deactivate']) && is_numeric($_GET['deactivate'])) {
     $eid = (int) $_GET['deactivate'];
+    if ($conn->query("SELECT 1 FROM employee_archives WHERE employee_id=$eid")->num_rows) redirectWith('archived-employees.php','warning','Archived profiles are read-only.');
     $status = $_GET['status'] ?? 'Separated';
     $raw_eff_date = trim($_GET['effective_date'] ?? '');
     $separation_date = !empty($raw_eff_date) ? date('Y-m-d', strtotime($raw_eff_date)) : date('Y-m-d');
@@ -72,46 +75,10 @@ if (isset($_GET['deactivate']) && is_numeric($_GET['deactivate'])) {
 }
 if (isset($_GET['activate']) && is_numeric($_GET['activate'])) {
     $eid = (int) $_GET['activate'];
+    if ($conn->query("SELECT 1 FROM employee_archives WHERE employee_id=$eid")->num_rows) redirectWith('archived-employees.php','warning','Archived profiles are read-only.');
     $conn->query("UPDATE employees SET is_active = 1, employment_status = 'Regular', separation_date = NULL, separation_remarks = NULL WHERE employee_id = $eid");
     logAudit($conn, $_SESSION['user_id'], 'UPDATE', 'Employee', $eid, 'Reactivated employee and reset separation record');
     redirectWith($buildRedirectWithFilters('activate'), 'success', 'Employee reactivated successfully.');
-}
-
-if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
-    $eid = (int) $_GET['delete'];
-    $affected_shared_behavior_cohorts = getEmployeeSharedBehaviorPackageCohorts($conn, $eid);
-    $conn->query("DELETE FROM users WHERE employee_id = $eid");
-    $tables = [
-        'employee_details',
-        'employee_government_ids',
-        'employee_addresses',
-        'employee_contacts',
-        'employee_emergency_contacts',
-        'employee_disclosures',
-        'employee_family',
-        'employee_children',
-        'employee_siblings',
-        'employee_education',
-        'employee_work_experience',
-        'employee_trainings',
-        'employee_voluntary_work',
-        'employee_eligibility',
-        'employee_skills',
-        'employee_recognitions',
-        'employee_memberships',
-        'employee_real_properties',
-        'employee_personal_properties',
-        'employee_liabilities',
-        'employee_references'
-    ];
-    foreach ($tables as $tbl) {
-        $conn->query("DELETE FROM $tbl WHERE employee_id = $eid");
-    }
-
-    $conn->query("DELETE FROM employees WHERE employee_id = $eid");
-    refreshSharedBehaviorAfterEmployeeDeletion($conn, $affected_shared_behavior_cohorts, (int)($_SESSION['user_id'] ?? 0));
-    logAudit($conn, $_SESSION['user_id'], 'DELETE', 'Employee', $eid, 'Permanently deleted employee');
-    redirectWith($buildRedirectWithFilters('delete'), 'success', 'Employee deleted permanently.');
 }
 
 require_once '../includes/header.php';
@@ -123,7 +90,7 @@ $employees = $conn->query("
     LEFT JOIN branches b ON e.branch_id = b.branch_id
     LEFT JOIN departments d ON e.department_id = d.department_id
     LEFT JOIN job_titles jt ON e.job_title_id = jt.job_title_id
-    WHERE e.employee_id NOT IN (
+    WHERE $archiveFilter AND e.employee_id NOT IN (
         SELECT employee_id
         FROM users
         WHERE role = 'Admin'
@@ -135,7 +102,7 @@ $employee_total = (int) $employees->num_rows;
 $employee_active = (int) $conn->query("
     SELECT COUNT(*) as cnt
     FROM employees e
-    WHERE e.is_active = 1
+    WHERE $archiveFilter AND e.is_active = 1
       AND e.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
 ")->fetch_assoc()['cnt'];
 $employee_inactive = max(0, $employee_total - $employee_active);
@@ -410,17 +377,20 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
         <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
             <div>
                 <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">HR Supervisor · Employees</div>
-                <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-users me-2" style="color:#BD9414;"></i>All Employees</h4>
+                <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-users me-2" style="color:#BD9414;"></i><?= e($page_title) ?></h4>
                 <p class="text-white-50 small mb-0 mt-2">View, search, and manage employee records, employment status, and assigned organizational details.</p>
             </div>
-            <div style="color:rgba(255,255,255,.6);font-size:.8rem;">
-                <i class="fas fa-sync-alt me-1"></i>Data as of <?php echo date('F d, Y'); ?>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a class="btn btn-sm btn-warning fw-bold text-dark px-3 py-2 shadow-sm rounded-pill d-inline-flex align-items-center gap-1" href="<?= $archiveView ? 'employees.php' : 'archived-employees.php' ?>"><i aria-hidden="true" class="fas <?= $archiveView ? 'fa-users' : 'fa-archive' ?>"></i> <?= $archiveView ? 'All Employees' : 'Archived Employees' ?></a>
+                <div style="color:rgba(255,255,255,.6);font-size:.8rem;">
+                    <i class="fas fa-sync-alt me-1"></i>Data as of <?php echo date('F d, Y'); ?>
+                </div>
             </div>
         </div>
 
         <div class="row g-3">
             <div class="col-6 col-md-3">
-                <div class="stat-card" data-employee-filter="all" role="button" tabindex="0" aria-label="Show all employees" aria-pressed="false">
+                <div class="stat-card" data-employee-filter="all" role="button" tabindex="0" aria-label="Show all employees" aria-pressed="true">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
                             <div class="stat-value"><?php echo $employee_total; ?></div>
@@ -468,7 +438,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
 
     <div class="chart-card fadeup">
         <div class="cc-header">
-            <h5 class="d-none d-md-block"><i class="fas fa-users me-2"></i>All Employees</h5>
+            <h5 class="d-none d-md-block"><i class="fas fa-users me-2"></i><?= e($page_title) ?></h5>
             <div class="search-box">
                 <i class="fas fa-search search-icon"></i>
                 <input type="search" class="form-control form-control-sm" id="customSearchEmp"
@@ -623,6 +593,9 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                                         <div class="dropdown">
                                             <button class="btn employee-row-actions" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for <?php echo e($emp['first_name'] . ' ' . $emp['last_name']); ?>" title="Actions"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>
                                             <ul class="dropdown-menu dropdown-menu-end shadow" aria-label="Employee actions" style="z-index:1095;">
+                                    <?php require __DIR__ . '/../includes/employee-record-actions.php'; ?><?php if ($archiveView): ?>
+                                    <li><a class="dropdown-item" href="view-employee.php?id=<?= (int)$emp['employee_id'] ?>"><i class="fas fa-eye me-2"></i>View Details</a></li>
+                                    <?php else: ?>
                                             <li>
                                             <a href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>"
                                                 class="dropdown-item employee-view-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>"><i class="fas fa-eye me-2 text-info" aria-hidden="true"></i>View Details</a></li>
@@ -641,11 +614,8 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                                                     data-bs-toggle="modal" data-bs-target="#activateModal">
                                                     <i class="fas fa-user-check me-2" aria-hidden="true"></i>Activate</button></li>
                                             <?php endif; ?>
-                                            <li><button type="button" class="dropdown-item text-danger"
-                                                onclick="setDeleteTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')"
-                                                data-bs-toggle="modal" data-bs-target="#deleteModal">
-                                                <i class="fas fa-trash me-2" aria-hidden="true"></i>Delete Permanently</button></li>
-                                            </ul>
+                                            <?php endif; ?>
+                                    </ul>
                                         </div>
                                     </td>
                                 </tr>
@@ -663,6 +633,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                     while ($emp = $employees->fetch_assoc()):
                     ?>
                     <div class="student-item hr-mobile-card mb-3 p-3 bg-white rounded-3 shadow-sm border"
+                         data-active="<?php echo $emp['is_active'] ? '1' : '0'; ?>"
                          data-jobtitle="<?php echo e($emp['job_title']); ?>"
                          data-department="<?php echo e($emp['department_name'] ?? 'N/A'); ?>"
                          data-branch="<?php echo e($emp['branch_name'] ?? 'N/A'); ?>"
@@ -674,6 +645,9 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                             <div class="dropdown">
                                 <button class="btn employee-row-actions" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for <?php echo e($emp['first_name'] . ' ' . $emp['last_name']); ?>" title="Actions"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow" aria-label="Employee actions" style="z-index:1095;">
+                                    <?php require __DIR__ . '/../includes/employee-record-actions.php'; ?><?php if ($archiveView): ?>
+                                    <li><a class="dropdown-item" href="view-employee.php?id=<?= (int)$emp['employee_id'] ?>"><i class="fas fa-eye me-2"></i>View Details</a></li>
+                                    <?php else: ?>
                                 <li><a href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item employee-view-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>"><i class="fas fa-eye me-2 text-info" aria-hidden="true"></i>View Details</a></li>
                                 <li><a href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item employee-edit-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $emp['employee_id']; ?>"><i class="fas fa-edit me-2 text-primary" aria-hidden="true"></i>Edit Info</a></li>
                                 <li><hr class="dropdown-divider"></li>
@@ -682,8 +656,8 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                                 <?php else: ?>
                                     <li><button type="button" class="dropdown-item text-success" onclick="setActivateTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')" data-bs-toggle="modal" data-bs-target="#activateModal"><i class="fas fa-user-check me-2" aria-hidden="true"></i>Activate</button></li>
                                 <?php endif; ?>
-                                <li><button type="button" class="dropdown-item text-danger" onclick="setDeleteTarget(<?php echo $emp['employee_id']; ?>, '<?php echo e(addslashes($emp['first_name'] . ' ' . $emp['last_name'])); ?>')" data-bs-toggle="modal" data-bs-target="#deleteModal"><i class="fas fa-trash me-2" aria-hidden="true"></i>Delete Permanently</button></li>
-                                </ul>
+                                <?php endif; ?>
+                                    </ul>
                             </div>
                         </div>
                         <a href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="text-decoration-none d-flex align-items-center gap-3 mb-2 employee-view-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>">
@@ -701,7 +675,7 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
                         </div>
                         <div class="d-flex align-items-center gap-2 mt-2 pt-2 border-top">
                             <a href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-primary flex-fill rounded-pill d-flex align-items-center justify-content-center gap-2 employee-view-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/view-employee.php?id=<?php echo $emp['employee_id']; ?>"><i class="fas fa-id-card"></i>View Profile</a>
-                            <a href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-light border rounded-pill px-3 d-flex align-items-center gap-2 employee-edit-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $emp['employee_id']; ?>"><i class="fas fa-pen text-primary"></i>Edit</a>
+                            <?php if (!$archiveView): ?><a href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-light border rounded-pill px-3 d-flex align-items-center gap-2 employee-edit-link" data-base-href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $emp['employee_id']; ?>"><i class="fas fa-pen text-primary"></i>Edit</a><?php endif; ?>
                         </div>
                     </div>
                     <?php endwhile; ?>
@@ -785,27 +759,9 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
     </div>
 </div>
 
-<!-- Delete Confirmation Modal -->
-<div class="modal fade pop-animated-modal" id="deleteModal" tabindex="-1">
-    <div class="modal-dialog modal-sm">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title"><i class="fas fa-exclamation-triangle me-2"></i>Delete Employee</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body text-center">
-                <p>Permanently delete <strong id="deleteEmpName"></strong>?</p>
-                <p class="text-danger small"><i class="fas fa-exclamation-circle me-1"></i>This will remove all their records including evaluations. This cannot be undone!</p>
-            </div>
-            <div class="modal-footer justify-content-center">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <a href="#" id="deleteConfirmBtn" class="btn btn-danger"><i class="fas fa-trash me-1"></i>Delete Permanently</a>
-            </div>
-        </div>
-    </div>
-</div>
 
-<?php require __DIR__ . '/../includes/modal-pop-animation.php'; ?>
+
+<?php require_once __DIR__ . '/../includes/modal-pop-animation.php'; ?>
 <script>
     let deactivateTargetId = null;
     function setDeactivateTarget(id, name) {
@@ -858,18 +814,11 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
         if (btn) btn.href = '?' + params.toString();
     }
 
-    function setDeleteTarget(id, name) {
-        const nameEl = document.getElementById('deleteEmpName');
-        if (nameEl) nameEl.textContent = name;
-        const params = new URLSearchParams(window.location.search);
-        params.set('delete', id);
-        const btn = document.getElementById('deleteConfirmBtn');
-        if (btn) btn.href = '?' + params.toString();
-    }
+
 
     // State Variables
     let currentPage = 1;
-    let activityFilter = 'default';
+    let activityFilter = 'all';
     const ITEMS_PER_PAGE = 10;
 
     // Dropdown Filter Logic
@@ -1301,4 +1250,5 @@ $selected_branch = $_GET['branch'] ?? $user_assigned_branch_name;
     });
 </script>
 
+<?php require __DIR__ . '/../includes/employee-archive-modals.php'; ?>
 <?php require_once '../includes/footer.php'; ?>

@@ -169,6 +169,7 @@ switch ($effective_role) {
             ],
             'ANALYTICS' => [
                 ['icon' => 'fas fa-chart-bar', 'label' => 'Analytics', 'url' => BASE_URL . '/manager/analytics.php', 'page' => 'analytics.php'],
+                ['icon' => 'fas fa-print', 'label' => 'Printable Reports', 'url' => BASE_URL . '/manager/reports.php', 'page' => 'reports.php', 'related_pages' => ['print-report.php']],
             ],
         ];
         break;

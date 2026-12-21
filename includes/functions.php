@@ -416,6 +416,7 @@ function managerNotificationNeedsAction($title, $message = '', $link = ''): bool
 function countManagerPendingApprovals($conn): int
 {
     $queries = [
+        "SELECT COUNT(*) AS c FROM employee_deletion_requests WHERE status = 'Pending' AND reviewer_role = 'HR Manager'",
         "SELECT COUNT(*) AS c FROM employee_change_requests WHERE status = 'Pending'",
         "SELECT COUNT(*) AS c FROM employee_add_requests WHERE status = 'Pending'",
         "SELECT COUNT(*) AS c FROM evaluations ev JOIN employees e ON e.employee_id = ev.employee_id WHERE ev.status = 'Pending Manager' AND e.is_active = 1",
@@ -2460,7 +2461,7 @@ function checkEmployeePortalCredentials($conn, $username, $password, $exactUsern
     $conn->begin_transaction();
     try {
         $stmt = $conn->prepare("
-            SELECT u.user_id, u.employee_id, u.username, u.email, u.password_hash, u.portal_login_failures, TIMESTAMPDIFF(SECOND, NOW(), u.portal_locked_until) AS wait_seconds, u.full_name, u.role, u.branch_id, u.is_active, u.account_hold, u.first_login_completed, u.must_change_password, e.is_active as emp_is_active, e.employment_status
+            SELECT u.user_id, u.employee_id, u.username, u.email, u.password_hash, u.archive_session_version, u.archive_reset_required, EXISTS(SELECT 1 FROM employee_archives a WHERE a.employee_id=u.employee_id) AS archived, u.portal_login_failures, TIMESTAMPDIFF(SECOND, NOW(), u.portal_locked_until) AS wait_seconds, u.full_name, u.role, u.branch_id, u.is_active, u.account_hold, u.first_login_completed, u.must_change_password, e.is_active as emp_is_active, e.employment_status
             FROM users u
             LEFT JOIN employees e ON u.employee_id = e.employee_id
             WHERE BINARY u.username = ?
@@ -2475,6 +2476,8 @@ function checkEmployeePortalCredentials($conn, $username, $password, $exactUsern
         $error = '';
         if (!$user) {
             $error = 'Invalid credentials.';
+        } elseif ($user['archived'] || $user['archive_reset_required']) {
+            $error = 'Portal access is blocked. Contact your administrator.';
         } elseif ((int)$user['portal_login_failures'] >= 9) {
             $error = $disabled;
         } elseif (!$user['is_active'] || (string)$user['emp_is_active'] === '0' || strcasecmp($user['employment_status'] ?? '', 'Inactive') === 0) {

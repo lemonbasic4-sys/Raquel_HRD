@@ -6,6 +6,10 @@ require_once '../includes/functions.php';
 ensureAnnualEvaluationSchema($conn);
 
 $eid = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+if ($conn->query("SELECT 1 FROM employee_archives WHERE employee_id=$eid")->num_rows) {
+    redirectWith("view-employee.php?id=$eid",'warning','Archived profiles are read-only.');
+}
+
 $return_to = $_POST['return_to'] ?? ($_GET['return'] ?? (BASE_URL . '/manager/employees.php'));
 $allowed_return = false;
 foreach ([BASE_URL . '/manager/employees.php', '/manager/employees.php', BASE_URL . '/manager/view-employee.php', '/manager/view-employee.php'] as $prefix) {

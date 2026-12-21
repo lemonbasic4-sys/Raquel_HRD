@@ -65,6 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // Set session
+            $_SESSION['archive_session_version'] = (int)$user['archive_session_version'];
             $_SESSION['user_id'] = $user['user_id'];
             $_SESSION['employee_id'] = $user['employee_id'];
             $_SESSION['username'] = $user['username'];

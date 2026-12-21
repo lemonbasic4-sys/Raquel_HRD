@@ -82,7 +82,7 @@ $hris_users_result = $conn->query("
       AND d.department_name = 'Human Resources'
 ");
 $hris_users_count = (int) ($hris_users_result->fetch_assoc()['total'] ?? 0);
-$active_users_result = $conn->query("\n    SELECT COUNT(*) AS total\n    FROM users u\n    LEFT JOIN employees e ON u.employee_id = e.employee_id\n    WHERE u.is_active = 1 AND COALESCE(u.account_hold, 0) = 0\n      AND ((u.role IN ('Admin','Regular Admin'))\n       OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')\n           AND e.employee_id IS NOT NULL\n           AND e.department_id = (SELECT department_id FROM departments WHERE department_name = 'Human Resources' LIMIT 1)))\n");
+$active_users_result = $conn->query("\n    SELECT COUNT(*) AS total\n    FROM users u\n    LEFT JOIN employees e ON u.employee_id = e.employee_id\n    WHERE u.is_active = 1 AND COALESCE(u.account_hold, 0) = 0 AND u.archive_reset_required=0\n      AND ((u.role IN ('Admin','Regular Admin'))\n       OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')\n           AND e.employee_id IS NOT NULL\n           AND e.department_id = (SELECT department_id FROM departments WHERE department_name = 'Human Resources' LIMIT 1)))\n");
 $active_users_count = (int) ($active_users_result->fetch_assoc()['total'] ?? 0);
 $inactive_users_result = $conn->query("\n    SELECT COUNT(*) AS total\n    FROM users u\n    LEFT JOIN employees e ON u.employee_id = e.employee_id\n    WHERE u.is_active = 0\n      AND ((u.role IN ('Admin','Regular Admin'))\n       OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')\n           AND e.employee_id IS NOT NULL\n           AND e.department_id = (SELECT department_id FROM departments WHERE department_name = 'Human Resources' LIMIT 1)))\n");
 $inactive_users_count = (int) ($inactive_users_result->fetch_assoc()['total'] ?? 0);
@@ -90,7 +90,7 @@ $held_users_result = $conn->query("
     SELECT COUNT(*) AS total
     FROM users u
     LEFT JOIN employees e ON u.employee_id = e.employee_id
-    WHERE u.account_hold = 1
+    WHERE (u.account_hold = 1 OR u.archive_reset_required=1)
       AND ((u.role IN ('Admin','Regular Admin'))
        OR (u.role IN ('HR Manager', 'HR Supervisor', 'HR Staff')
            AND e.employee_id IS NOT NULL
@@ -363,7 +363,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                 <tbody>
                     <?php $row_number = $offset + 1; ?>
                     <?php while ($user = $users->fetch_assoc()): ?>
-                        <tr data-role="<?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?>" data-status="<?php echo !empty($user['account_hold']) ? 'hold' : ($user['is_active'] ? 'active' : 'inactive'); ?>">
+                        <tr data-role="<?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?>" data-status="<?php echo (!empty($user['account_hold']) || !empty($user['archive_reset_required'])) ? 'hold' : ($user['is_active'] ? 'active' : 'inactive'); ?>">
                             <td><strong><?php echo $row_number++; ?></strong></td>
                             <td>
                                 <img src="<?php echo getUserAvatar($user['user_profile_picture'], $user['employee_profile_picture']); ?>"
@@ -388,8 +388,8 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                             </td>
                             <td><?php echo $user['role'] === 'Admin' ? '<span class="text-muted small">None</span>' : e($user['branch_name'] ?? 'N/A'); ?></td>
                             <td>
-                                <span class="badge <?php echo !empty($user['account_hold']) ? 'bg-warning text-dark' : ($user['is_active'] ? 'bg-success' : 'bg-danger'); ?>">
-                                    <?php echo !empty($user['account_hold']) ? 'On Hold' : ($user['is_active'] ? 'Active' : 'Inactive'); ?>
+                                <span class="badge <?php echo (!empty($user['account_hold']) || !empty($user['archive_reset_required'])) ? 'bg-warning text-dark' : ($user['is_active'] ? 'bg-success' : 'bg-danger'); ?>">
+                                    <?php echo (!empty($user['account_hold']) || !empty($user['archive_reset_required'])) ? 'On Hold' : ($user['is_active'] ? 'Active' : 'Inactive'); ?>
                                 </span>
                             </td>
                             <td>
@@ -442,7 +442,7 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                         }
                         if (empty($initials)) $initials = 'US';
                     ?>
-                        <div class="student-item" data-role="<?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?>" data-status="<?php echo !empty($user['account_hold']) ? 'hold' : ($user['is_active'] ? 'active' : 'inactive'); ?>">
+                        <div class="student-item" data-role="<?php echo e($user['role'] === 'Admin' ? 'Superadmin' : $user['role']); ?>" data-status="<?php echo (!empty($user['account_hold']) || !empty($user['archive_reset_required'])) ? 'hold' : ($user['is_active'] ? 'active' : 'inactive'); ?>">
                             <div class="student-avatar">
                                 <img src="<?php echo getUserAvatar($user['user_profile_picture'], $user['employee_profile_picture']); ?>" alt="Profile" class="avatar-img">
                             </div>
@@ -470,8 +470,8 @@ document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal(document
                                 </div>
                                 <div class="student-meta" style="margin-top: 4px;">
                                     Status: 
-                                    <span class="badge <?php echo !empty($user['account_hold']) ? 'bg-warning text-dark' : ($user['is_active'] ? 'bg-success' : 'bg-danger'); ?>">
-                                        <?php echo !empty($user['account_hold']) ? 'On Hold' : ($user['is_active'] ? 'Active' : 'Inactive'); ?>
+                                    <span class="badge <?php echo (!empty($user['account_hold']) || !empty($user['archive_reset_required'])) ? 'bg-warning text-dark' : ($user['is_active'] ? 'bg-success' : 'bg-danger'); ?>">
+                                        <?php echo (!empty($user['account_hold']) || !empty($user['archive_reset_required'])) ? 'On Hold' : ($user['is_active'] ? 'Active' : 'Inactive'); ?>
                                     </span>
                                 </div>
                             </div>

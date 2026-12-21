@@ -16,7 +16,9 @@ function staffGetJobTitleBadgeClass(int $rankId): string {
 }
 ?>
 <?php
-$page_title = 'Employees';
+$archiveView = defined('EMPLOYEE_ARCHIVE_VIEW');
+$page_title = $archiveView ? 'Archived Employees' : 'All Employees';
+$archiveFilter = ($archiveView ? 'EXISTS' : 'NOT EXISTS') . ' (SELECT 1 FROM employee_archives a WHERE a.employee_id = e.employee_id)';
 require_once '../includes/session-check.php';
 checkRole(['HR Staff']);
 require_once '../includes/functions.php';
@@ -42,11 +44,11 @@ $employees = $conn->query("
     LEFT JOIN branches b ON e.branch_id = b.branch_id
     LEFT JOIN departments d ON e.department_id = d.department_id
     LEFT JOIN job_titles jt ON e.job_title_id = jt.job_title_id
-    WHERE e.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
+    WHERE $archiveFilter AND e.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)
     ORDER BY e.last_name, e.first_name
 ");
 $employee_total    = (int) $employees->num_rows;
-$employee_active   = (int) $conn->query("SELECT COUNT(*) as cnt FROM employees e WHERE e.is_active = 1 AND e.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)")->fetch_assoc()['cnt'];
+$employee_active   = (int) $conn->query("SELECT COUNT(*) as cnt FROM employees e WHERE $archiveFilter AND e.is_active = 1 AND e.employee_id NOT IN (SELECT employee_id FROM users WHERE role = 'Admin' AND employee_id IS NOT NULL)")->fetch_assoc()['cnt'];
 $employee_inactive = max(0, $employee_total - $employee_active);
 $pending_count     = (int) $conn->query("SELECT COUNT(*) as c FROM employee_change_requests WHERE status='Pending'")->fetch_assoc()['c'];
 
@@ -115,7 +117,7 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
     <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
         <div>
             <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">HR Staff · Employees</div>
-            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-users me-2" style="color:#BD9414;"></i>All Employees</h4>
+            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-users me-2" style="color:#BD9414;"></i><?= e($page_title) ?></h4>
             <p class="text-white-50 small mb-0 mt-2">
                 <?php if ($can_manage_employees): ?>
                     View employee records, add new employees for HR Manager approval, and submit update requests for review.
@@ -132,6 +134,7 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
             <?php else: ?>
                 <span class="badge rounded-pill bg-light text-dark px-3 py-2"><i class="fas fa-eye me-1 text-muted"></i>View-Only Access</span>
             <?php endif; ?>
+            <a class="btn btn-light btn-sm fw-semibold rounded-pill px-3 shadow-sm" href="<?= $archiveView ? 'employees.php' : 'archived-employees.php' ?>"><i aria-hidden="true" class="fas <?= $archiveView ? 'fa-users' : 'fa-archive' ?> me-1 text-success"></i> <?= $archiveView ? 'All Employees' : 'Archived Employees' ?></a>
             <div style="color:rgba(255,255,255,.6);font-size:.8rem;">
                 <i class="fas fa-sync-alt me-1"></i>Data as of <?php echo date('F d, Y'); ?>
             </div>
@@ -201,7 +204,7 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
         </button>
     </div>
     <div class="cc-header">
-        <h5 class="d-none d-md-block"><i class="fas fa-users me-2"></i>All Employees</h5>
+        <h5 class="d-none d-md-block"><i class="fas fa-users me-2"></i><?= e($page_title) ?></h5>
         <div class="d-flex align-items-center gap-2">
             <div class="search-box">
                 <i class="fas fa-search search-icon"></i>
@@ -322,6 +325,9 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
                                 <div class="dropdown">
                                     <button class="btn employee-row-actions" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for <?php echo e($emp['first_name'] . ' ' . $emp['last_name']); ?>" title="Actions"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>
                                     <ul class="dropdown-menu dropdown-menu-end shadow" aria-label="Employee actions" style="z-index:1095;">
+                                    <?php require __DIR__ . '/../includes/employee-record-actions.php'; ?><?php if ($archiveView): ?>
+                                    <li><a class="dropdown-item" href="view-employee.php?id=<?= (int)$emp['employee_id'] ?>"><i class="fas fa-eye me-2"></i>View Details</a></li>
+                                    <?php else: ?>
                                     <li>
                                     <a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>"
                                         class="dropdown-item"><i class="fas fa-eye me-2 text-info" aria-hidden="true"></i>View Details</a></li>
@@ -331,6 +337,7 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
                                     <?php else: ?>
                                         <li><a href="<?php echo BASE_URL; ?>/staff/edit-employee.php?id=<?php echo $emp['employee_id']; ?>"
                                             class="dropdown-item"><i class="fas fa-edit me-2 text-primary" aria-hidden="true"></i>Submit Edit Request</a></li>
+                                    <?php endif; ?>
                                     <?php endif; ?>
                                     <?php endif; ?>
                                     </ul>
@@ -363,12 +370,16 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
                     <div class="dropdown">
                         <button class="btn employee-row-actions" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions for <?php echo e($emp['first_name'] . ' ' . $emp['last_name']); ?>" title="Actions"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>
                         <ul class="dropdown-menu dropdown-menu-end shadow" aria-label="Employee actions" style="z-index:1095;">
+                                    <?php require __DIR__ . '/../includes/employee-record-actions.php'; ?><?php if ($archiveView): ?>
+                                    <li><a class="dropdown-item" href="view-employee.php?id=<?= (int)$emp['employee_id'] ?>"><i class="fas fa-eye me-2"></i>View Details</a></li>
+                                    <?php else: ?>
                             <li><a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item"><i class="fas fa-eye me-2 text-info" aria-hidden="true"></i>View Details</a></li>
                             <?php if ($can_manage_employees): ?>
                             <?php if ($hasPending): ?><li><span class="dropdown-item-text text-muted"><i class="fas fa-clock me-2" aria-hidden="true"></i>Edit pending manager review</span></li>
                             <?php else: ?><li><a href="<?php echo BASE_URL; ?>/staff/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="dropdown-item"><i class="fas fa-edit me-2 text-primary" aria-hidden="true"></i>Submit Edit Request</a></li><?php endif; ?>
                             <?php endif; ?>
-                        </ul>
+                        <?php endif; ?>
+                                    </ul>
                     </div>
                 </div>
                 <a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="text-decoration-none d-flex align-items-center gap-3">
@@ -387,7 +398,7 @@ $statuses = ['OJT','Probationary','Project Based','Regular','Separated','Trainee
                 </div>
                 <div class="d-flex align-items-center gap-2 pt-2 border-top">
                     <a href="<?php echo BASE_URL; ?>/staff/view-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-primary flex-fill rounded-pill d-flex align-items-center justify-content-center gap-2"><i class="fas fa-id-card"></i>View Profile</a>
-                    <?php if ($can_manage_employees): ?>
+                    <?php if ($can_manage_employees && !$archiveView): ?>
                     <?php if ($hasPending): ?><span class="btn btn-sm btn-light border rounded-pill px-3 disabled" title="Edit pending manager review"><i class="fas fa-clock me-1"></i>Pending</span>
                     <?php else: ?><a href="<?php echo BASE_URL; ?>/staff/edit-employee.php?id=<?php echo $emp['employee_id']; ?>" class="btn btn-sm btn-light border rounded-pill px-3 d-flex align-items-center gap-2"><i class="fas fa-pen text-primary"></i>Edit</a><?php endif; ?>
                     <?php endif; ?>
@@ -625,4 +636,5 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 </div>
+<?php require __DIR__ . '/../includes/employee-archive-modals.php'; ?>
 <?php require_once '../includes/footer.php'; ?>

@@ -17,6 +17,10 @@ if (!staffCanManageEmployees($conn, (int) ($_SESSION['user_id'] ?? 0))) {
 ensureEmployeeChangeRequests($conn);
 
 $eid = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+if ($conn->query("SELECT 1 FROM employee_archives WHERE employee_id=$eid")->num_rows) {
+    redirectWith("view-employee.php?id=$eid",'warning','Archived profiles are read-only.');
+}
+
 if ($eid <= 0) {
     redirectWith(BASE_URL . '/staff/employees.php', 'danger', 'Invalid employee ID.');
 }

@@ -159,6 +159,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ecr_action'], $_POST[
     }
 
     if ($ecr_action === 'approve') {
+        $target = (int)$ecr_row['employee_id'];
+        if ($conn->query("SELECT 1 FROM employee_archives WHERE employee_id=$target")->num_rows) {
+            redirectWith(BASE_URL . '/manager/pending-approvals.php?tab=changes','warning','Archived profiles are read-only.');
+        }
         // Mark approved first so applyEmployeeChangeRequest can verify status
         $upd = $conn->prepare("UPDATE employee_change_requests SET status='Approved', reviewed_by=?, reviewed_at=NOW(), manager_notes=? WHERE request_id=?");
         $upd->bind_param('isi', $reviewer, $mgr_notes, $ecr_id);
@@ -600,6 +604,10 @@ $regularization_result = $conn->query("SELECT rr.*, ev.total_score, ev.performan
     ORDER BY rr.created_at ASC");
 $regularization_pending = $regularization_result ? $regularization_result->fetch_all(MYSQLI_ASSOC) : [];
 $regularization_pending_count = count($regularization_pending);
+$managerId = (int)$_SESSION['user_id'];
+$deletionCounts = $conn->query("SELECT COUNT(*) AS visible, COUNT(CASE WHEN reviewer_role='HR Manager' THEN 1 END) AS incoming
+    FROM employee_deletion_requests WHERE status='Pending' AND (reviewer_role='HR Manager' OR requested_by=$managerId)")->fetch_assoc();
+
 // ── End change request fetch ─────────────────────────────────────────────────
 ?>
 
@@ -619,7 +627,7 @@ $regularization_pending_count = count($regularization_pending);
             <a href="pending-approvals.php" class="stat-card text-decoration-none d-block">
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
-                        <div class="stat-value"><?php echo $branch_pending_count; ?></div>
+                        <div class="stat-value"><?= $branch_pending_count + $ecr_pending_count + $ear_pending_count + $regularization_pending_count + $deletionCounts['incoming'] ?></div>
                         <div class="stat-label">Pending Actions</div>
                     </div>
                     <i class="fas fa-hourglass-half stat-icon" style="color:#ffc107;"></i>
@@ -682,7 +690,7 @@ $regularization_pending_count = count($regularization_pending);
 </div>
 
 <!-- ── Section Tab Switcher ──────────────────────────────────────────── -->
-<div class="d-flex gap-2 mb-3 fadeup" style="border-bottom:2px solid #e8ecf1;padding-bottom:0;">
+<div class="d-flex flex-wrap gap-2 mb-3 fadeup" style="border-bottom:2px solid #e8ecf1;padding-bottom:0;">
     <a href="#" data-pa-tab="evaluations"
        class="btn btn-sm fw-semibold rounded-0 border-0 border-bottom pb-2 px-3"
        style="margin-bottom:-2px;border-bottom-width:2px !important;">
@@ -715,9 +723,15 @@ $regularization_pending_count = count($regularization_pending);
             <span class="badge rounded-pill bg-warning text-dark ms-1"><?php echo $regularization_pending_count; ?></span>
         <?php endif; ?>
     </a>
+    <a href="?tab=deletions" data-pa-tab="deletions" class="btn btn-sm fw-semibold rounded-0 border-0 border-bottom pb-2 px-3">
+        <i class="fas fa-user-minus me-1"></i>Pending Employee Deletions <span class="badge rounded-pill bg-warning text-dark"><?= (int)$deletionCounts['visible'] ?></span>
+    </a>
 </div>
 
 <!-- ── PANE: Evaluations ─────────────────────────────────────────────── -->
+<div data-pa-pane data-pa-pane-id="deletions" style="display:none">
+    <?php require __DIR__ . '/../includes/employee-deletion-queue.php'; ?>
+</div>
 <div data-pa-pane data-pa-pane-id="evaluations">
 
 <!-- Modern Filter System -->

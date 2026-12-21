@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         logLoginAudit($conn, $username, 'HRMS Portal', 'Failed', 'Password was not provided.');
     } else {
         // Query user by username
-        $stmt = $conn->prepare("SELECT user_id, employee_id, username, email, password_hash, full_name, role, branch_id, is_active, account_hold, first_login_completed FROM users WHERE BINARY username = ?");
+        $stmt = $conn->prepare("SELECT user_id, employee_id, username, email, password_hash, full_name, role, branch_id, is_active, account_hold, first_login_completed, archive_session_version, archive_reset_required, EXISTS(SELECT 1 FROM employee_archives a WHERE a.employee_id=users.employee_id) AS archived FROM users WHERE BINARY username = ?");
         $stmt->bind_param("s", $username);
         $stmt->execute();
         $result = $stmt->get_result();
@@ -80,6 +80,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Check if account is active
             if ($user['role'] === 'Employee') {
                 $error = 'Employee accounts must sign in through the Employee Self-Service Portal.';
+                logLoginAudit($conn, $username, 'HRMS Portal', 'Failed', $error, (int)$user['user_id']);
+            } elseif ($user['archived'] || $user['archive_reset_required']) {
+                $error = 'Portal access is blocked. Contact your administrator.';
                 logLoginAudit($conn, $username, 'HRMS Portal', 'Failed', $error, (int)$user['user_id']);
             } elseif (!$user['is_active']) {
                 $error = 'Your account has been deactivated. Please contact the administrator.';
@@ -106,6 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 // Set session variables
+                $_SESSION['archive_session_version'] = (int)$user['archive_session_version'];
                 $_SESSION['user_id'] = $user['user_id'];
                 $_SESSION['employee_id'] = $user['employee_id'];
                 $_SESSION['username'] = $user['username'];

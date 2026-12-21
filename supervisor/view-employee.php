@@ -131,6 +131,8 @@ $personal_props = $conn->query("SELECT * FROM employee_personal_properties WHERE
 $liabilities = $conn->query("SELECT * FROM employee_liabilities WHERE employee_id=$eid")->fetch_all(MYSQLI_ASSOC);
 $refs = $conn->query("SELECT * FROM employee_references WHERE employee_id=$eid ORDER BY reference_id")->fetch_all(MYSQLI_ASSOC);
 
+require_once __DIR__ . '/../includes/employee-archive.php';
+$archiveDetails = employeeArchiveDetails($conn,$eid);
 require_once '../includes/header.php';
 
 // Helper
@@ -174,6 +176,10 @@ $rankBadgeClassMap = [
 ];
 $rankBadgeClass = $rankBadgeClassMap[$emp['rank_name'] ?? ''] ?? 'rank-badge-default';
 ?>
+<?php if ($archiveDetails): ?>
+<div class="alert alert-secondary"><strong>Archived profile</strong> &middot; <?= e($archiveDetails['archived_at']) ?> &middot; <?= e($archiveDetails['full_name'] ?? 'Former user') ?><br>Reason: <?= e($archiveDetails['reason'] ?? 'Not recorded') ?></div>
+<?php endif; ?>
+
 
 <?php
 $resAddr = trim(implode(', ', array_filter([$emp['res_house_no'], $emp['res_street'], $emp['res_subdivision'], $emp['res_barangay'], $emp['res_city'], $emp['res_province'], $emp['res_zip_code']])));
@@ -1695,7 +1701,7 @@ foreach ($completionSections as $k => $done) {
         <p class="text-white-50 small mb-0">View and manage employee information, employment details, and performance records.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-        <a href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $eid; ?>&return=<?php echo urlencode($return_to); ?>" class="btn btn-primary"><i class="fas fa-pen me-2"></i>Edit Profile</a>
+        <?php if (!$archiveDetails): ?><a href="<?php echo BASE_URL; ?>/supervisor/edit-employee.php?id=<?php echo $eid; ?>&return=<?php echo urlencode($return_to); ?>" class="btn btn-primary"><i class="fas fa-pen me-2"></i>Edit Profile</a><?php endif; ?>
         <a href="<?php echo htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8'); ?>" class="btn btn-light border" title="Back to employees"><i class="fas fa-arrow-left"></i></a>
         <div class="dropdown">
             

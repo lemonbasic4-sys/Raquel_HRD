@@ -28,7 +28,7 @@ applyDueStaffRegularizations($conn);
 // Verify user & employee account status
 if (isset($_SESSION['user_id'])) {
     $uid = (int) $_SESSION['user_id'];
-    $active_chk = $conn->prepare("SELECT u.is_active AS user_active, u.account_hold, u.deleted_at AS user_deleted_at,
+    $active_chk = $conn->prepare("SELECT u.archive_session_version, u.archive_reset_required, EXISTS(SELECT 1 FROM employee_archives a WHERE a.employee_id=u.employee_id) AS archived, u.is_active AS user_active, u.account_hold, u.deleted_at AS user_deleted_at,
         e.is_active AS emp_active, e.deleted_at AS emp_deleted_at, e.employment_status
         FROM users u LEFT JOIN employees e ON u.employee_id = e.employee_id
         WHERE u.user_id = ? LIMIT 1");
@@ -42,7 +42,7 @@ if (isset($_SESSION['user_id'])) {
         $is_emp_inactive = $row && (($row['emp_active'] !== null && (int)$row['emp_active'] === 0)
             || !empty($row['emp_deleted_at'])
             || (strcasecmp($row['employment_status'] ?? '', 'Inactive') === 0));
-        if (!$row || !(int)$row['user_active'] || (int)($row['account_hold'] ?? 0) === 1 || !empty($row['user_deleted_at']) || $is_emp_inactive) {
+        if (!$row || $row['archived'] || $row['archive_reset_required'] || (int)$row['archive_session_version'] !== (int)($_SESSION['archive_session_version'] ?? 0) || !(int)$row['user_active'] || (int)($row['account_hold'] ?? 0) === 1 || !empty($row['user_deleted_at']) || $is_emp_inactive) {
             if ($row) {
                 logAudit($conn, $uid, 'SESSION_REVOKED', 'Authentication', $uid,
                     'Active session ended because the account or linked employee is no longer eligible.',

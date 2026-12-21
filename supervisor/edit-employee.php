@@ -5,6 +5,10 @@ checkRole(['HR Supervisor']);
 require_once '../includes/functions.php';
 
 $eid = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+if ($conn->query("SELECT 1 FROM employee_archives WHERE employee_id=$eid")->num_rows) {
+    redirectWith("view-employee.php?id=$eid",'warning','Archived profiles are read-only.');
+}
+
 $return_to = $_POST['return_to'] ?? ($_GET['return'] ?? (BASE_URL . '/supervisor/employees.php'));
 $allowed_return = false;
 foreach ([BASE_URL . '/supervisor/employees.php', '/supervisor/employees.php', BASE_URL . '/supervisor/view-employee.php', '/supervisor/view-employee.php'] as $prefix) {

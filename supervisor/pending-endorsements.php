@@ -1,5 +1,6 @@
 <?php
-$page_title = 'Pending Endorsements';
+$deletionTab = ($_GET['tab'] ?? '') === 'deletions';
+$page_title = 'Pending Validations';
 require_once '../includes/session-check.php';
 checkRole(['HR Supervisor']);
 require_once '../includes/functions.php';
@@ -359,6 +360,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action'])) {
     }
 }
 
+if (!$deletionTab) {
 $branchPendingBase = "
     FROM evaluations ev
     INNER JOIN employees e ON ev.employee_id = e.employee_id
@@ -576,6 +578,8 @@ foreach ($filter_params as $value) {
     }
 }
 
+}
+$deletionCount = (int)$conn->query("SELECT COUNT(*) FROM employee_deletion_requests WHERE (reviewer_role='HR Supervisor' OR requested_by=$supervisor_id) AND status='Pending'")->fetch_row()[0];
 require_once '../includes/header.php';
 ?>
 
@@ -860,19 +864,20 @@ require_once '../includes/header.php';
     }
 </style>
 
-<div class="pending-endorsements" data-queue-auto-refresh="supervisor">
+<div class="pending-endorsements" <?= $deletionTab ? '' : 'data-queue-auto-refresh="supervisor"' ?>>
 <div class="page-hero fadeup">
     <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-3">
         <div>
-            <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:0;color:rgba(255,255,255,.55);">HR Supervisor · Evaluation Review</div>
-            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-clipboard-check me-2" style="color:#BD9414;"></i>Pending Endorsements</h4>
+            <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:0;color:rgba(255,255,255,.55);">HR Supervisor · Pending Validations</div>
+            <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-clipboard-check me-2" style="color:#BD9414;"></i><?= $deletionTab ? 'Employee Deletion Approvals' : 'Pending Endorsements' ?></h4>
         </div>
         <div style="color:rgba(255,255,255,.6);font-size:.8rem;">
-            <i class="fas fa-hourglass-half me-1"></i><?php echo number_format($branch_pending_count); ?> total pending
+            <i class="fas fa-hourglass-half me-1"></i><?php echo number_format($deletionTab ? $deletionCount : $branch_pending_count); ?> pending
         </div>
     </div>
-    <p class="text-white-50 small mb-0"><i class="fas fa-check-double me-1"></i>Review staff evaluations, add supervisor feedback, and forward endorsed records to HR Manager.</p>
+    <p class="text-white-50 small mb-0"><i class="fas fa-check-double me-1"></i><?= $deletionTab ? 'Review requests from HR Managers and track the requests you submitted.' : 'Review staff evaluations, add supervisor feedback, and forward endorsed records to HR Manager.' ?></p>
 
+    <?php if (!$deletionTab): ?>
     <div class="row g-3 mb-4 mt-4" id="supervisorQueueSummary">
         <div class="col-6 col-md-3">
             <div class="stat-card">
@@ -919,7 +924,19 @@ require_once '../includes/header.php';
             </a>
         </div>
     </div>
+<?php endif; ?>
 </div>
+
+<nav class="content-card mb-3 px-3" aria-label="Pending validation queues">
+    <div class="nav nav-tabs cc-header-tabs border-0 flex-wrap">
+        <a class="nav-link <?= !$deletionTab ? 'active' : '' ?>" <?= !$deletionTab ? 'aria-current="page"' : '' ?> href="pending-endorsements.php"><i class="fas fa-clipboard-check me-1"></i>Evaluation Endorsements</a>
+        <a class="nav-link <?= $deletionTab ? 'active' : '' ?>" <?= $deletionTab ? 'aria-current="page"' : '' ?> href="pending-endorsements.php?tab=deletions"><i class="fas fa-user-minus me-1"></i>Deletion Approvals <span class="badge rounded-pill bg-light border text-dark"><?= $deletionCount ?></span></a>
+    </div>
+</nav>
+<?php if ($deletionTab): ?>
+    <?php require __DIR__ . '/../includes/employee-deletion-queue.php'; ?>
+</div>
+<?php require_once '../includes/footer.php'; return; endif; ?>
 
 <div class="pending-filter-card fadeup fadeup-1">
     <form method="GET" action="" class="w-100">
