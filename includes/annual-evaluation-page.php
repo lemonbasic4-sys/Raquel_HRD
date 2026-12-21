@@ -89,16 +89,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirectWith(annualUrl($actor,'?view=results&evaluation_id='.$evaluationId),'success','Annual evaluation finalized. The approved version was recorded.');
         } elseif (($_POST['action'] ?? '') === 'president_agree') {
             $agreedTarget=annualMember($conn,$evaluationId);
-            $finalizedNow=annualPresidentAgree($conn,$actor,$evaluationId,(string)($_POST['justification'] ?? ''),trim((string)($_POST['rater_signature_data'] ?? '')),(string)($_POST['review_token'] ?? ''));
+            $finalizedNow=annualPresidentAgree($conn,$actor,$evaluationId,(string)($_POST['justification'] ?? ''),trim((string)($_POST['rater_signature_data'] ?? '')),(string)($_POST['review_token'] ?? ''),(array)($_POST['vp_kra'] ?? []),(array)($_POST['vp_core'] ?? []));
             if ($finalizedNow) {
                 redirectWith(annualUrl($actor,'?view=results&evaluation_id='.$evaluationId),'success','Evaluation agreed, justified, and finalized.');
             }
             $peersReturnQuery=!empty($agreedTarget['individual_evaluation_id'])
                 ? '?view=peers&department_id='.(int)$agreedTarget['department_id']
                 : '?view=peers&cycle_id='.(int)($_POST['cycle_id'] ?? $cycleId);
-            redirectWith(annualUrl($actor,$peersReturnQuery),'success','Your approval and justification were saved. Finalization will complete once remaining 360 peer ratings are submitted.');
+            $savedMsg = (!empty($agreedTarget['individual_evaluation_id']) && annualActorIsVp($actor) && empty($agreedTarget['ceo_approval_required']))
+                ? 'Your approval and justification were saved and forwarded to the President and CEO for final approval.'
+                : 'Your approval and justification were saved. Finalization will complete once remaining 360 peer ratings are submitted.';
+            redirectWith(annualUrl($actor,$peersReturnQuery),'success',$savedMsg);
         } elseif (($_POST['action'] ?? '') === 'president_finalize') {
-            annualPresidentFinalize($conn,$actor,$evaluationId,(string)($_POST['justification'] ?? ''),(string)($_POST['review_token'] ?? ''));
+            annualPresidentFinalize($conn,$actor,$evaluationId,(string)($_POST['justification'] ?? ''),(string)($_POST['review_token'] ?? ''),(array)($_POST['vp_kra'] ?? []),(array)($_POST['vp_core'] ?? []));
             redirectWith(annualUrl($actor,'?view=results&evaluation_id='.$evaluationId),'success','Annual evaluation approved and finalized.');
         } else {
             throw new DomainException('Review the rating summary and confirm before submitting.');
@@ -107,9 +110,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       catch (Throwable $e) { error_log('Annual workflow: '.$e->getMessage()); $error='The request could not be completed. Your previous finalized result has been preserved. Please try again.'; }
 }
 $reviewerSql = hrEvaluationReviewerSql('m', 'c.department_id');
+$ceoCycleClause = $isPresidentActor ? ' OR (m.ceo_approval_required=1 AND m.ceo_approved_by IS NULL)' : '';
 $cycles = annualQuery($conn,"SELECT DISTINCT c.*,d.department_name,(SELECT CONCAT(e.first_name,' ',e.last_name) FROM annual_evaluation_members im JOIN employees e ON e.employee_id=im.employee_id WHERE im.cycle_id=c.cycle_id LIMIT 1) AS individual_name FROM annual_evaluation_cycles c
     JOIN departments d ON d.department_id=c.department_id JOIN annual_evaluation_members m ON m.cycle_id=c.cycle_id
-    WHERE m.employee_id=? OR ($reviewerSql)=? OR (c.individual_evaluation_id>0 AND c.department_id=".(int)$actor['department_id']." AND EXISTS(SELECT 1 FROM annual_required_raters rr WHERE rr.cycle_id=c.cycle_id AND rr.rater_employee_id=".(int)$actor['employee_id']."))
+    WHERE m.employee_id=? OR ($reviewerSql)=?$ceoCycleClause OR (c.individual_evaluation_id>0 AND c.department_id=".(int)$actor['department_id']." AND EXISTS(SELECT 1 FROM annual_required_raters rr WHERE rr.cycle_id=c.cycle_id AND rr.rater_employee_id=".(int)$actor['employee_id']."))
     ORDER BY c.period_end DESC,c.cycle_id DESC",[(int)$actor['employee_id'],(int)$actor['job_title_id']]);
 $historyYear = $historyView ? trim((string)($_GET['year'] ?? '')) : '';
 $filterAnnualHistoryCycles = static function (array $allCycles, string $year): array {
@@ -175,6 +179,10 @@ $headReviewSubmission=null;
 $headReviewKra=[];
 if ($view==='head-review') {
     if (!$member || !$canFinalize) { http_response_code(403); exit('Only this employee\'s immediate head can view the submitted head review.'); }
+    if ($isPresidentActor && annualNeedsCeoFinalApproval($member)) {
+        header('Location: ' . annualUrl($actor, '?view=rate&evaluation_id=' . $evaluationId));
+        exit;
+    }
     $headReviewSubmission=annualQuery($conn,'SELECT scores_json,behavior_justifications_json,rater_signature_data,rater_signed_at,submitted_at FROM annual_peer_submissions WHERE cycle_id=? AND rater_employee_id=? AND target_employee_id=?',
         [$cycleId,(int)$actor['employee_id'],(int)$member['employee_id']])[0] ?? null;
     if (!$headReviewSubmission && $executiveKraOnly) {
@@ -326,7 +334,7 @@ if ($cycle) {
         $annualOutgoing[(int)$submission['rater_employee_id']][(int)$submission['target_employee_id']]=true;
     }
 }
-$directReportCycle=(bool)array_filter($members,static fn($m)=>(int)$m['employee_id']!==(int)$actor['employee_id'] && (int)$m['reviewer_position_id']>0 && (int)$m['reviewer_position_id']===(int)$actor['job_title_id']);
+$directReportCycle=(bool)array_filter($members,static fn($m)=>(int)$m['employee_id']!==(int)$actor['employee_id'] && (((int)$m['reviewer_position_id']>0 && (int)$m['reviewer_position_id']===(int)$actor['job_title_id']) || ($isPresidentActor && annualNeedsCeoFinalApproval($m))));
 $reviewOnlyVp = $cycle && annualReviewOnlyVp($conn,$actor,$cycle['period_end']);
 if ($reviewOnlyVp) $isPresidentActor = true;
 $isDepartmentPeer=!$reviewOnlyVp && ($own || !empty($cycle['individual_evaluation_id'])) && (int)($cycle['department_id'] ?? 0)===(int)$actor['department_id'];
@@ -822,7 +830,8 @@ require_once __DIR__ . '/header.php';
                     <div class="tab-pane" id="presDecisionPanel" role="tabpanel" aria-labelledby="presDecisionTab" tabindex="0">
                         <h3 class="h5 annual-review-section"><span><i class="fas fa-file-signature me-2" aria-hidden="true"></i>Approve or Return Evaluation</span><small><?php echo number_format($annualDisplayTotal, 2); ?> / 4.00</small></h3>
                         <div class="mb-3">
-                            <label class="form-label fw-bold" for="annualPresidentJustification"><i class="fas fa-comment-alt me-2" aria-hidden="true"></i>Justification / Approval Remarks <span class="text-danger">*</span></label>
+                            <?php require __DIR__.'/annual-vp-score-review.php'; ?>
+                <label class="form-label fw-bold" for="annualPresidentJustification"><i class="fas fa-comment-alt me-2" aria-hidden="true"></i>Justification / Approval Remarks <span class="text-danger">*</span></label>
                             <textarea class="form-control" id="annualPresidentJustification" name="justification" rows="3" maxlength="4000" required placeholder="Enter your justification for approving this evaluation…"><?php echo e($_POST['justification'] ?? $member['head_comments'] ?? ''); ?></textarea>
                         </div>
 
@@ -1230,6 +1239,7 @@ require_once __DIR__ . '/header.php';
                     <div class="annual-head-review-score-total"><span>Overall score</span><strong id="annualProposedTotal"><?php echo number_format($candidate['total'],2); ?></strong><small>KRA × 80% + Behavior × 20%</small></div>
                 </section>
                 <?php if ($isPresidentEditable): ?>
+                <?php require __DIR__.'/annual-vp-score-review.php'; ?>
                 <label for="annualPresidentFinalJustification" class="form-label fw-bold">Justification / Approval Remarks <span class="text-danger">*</span></label>
                 <textarea id="annualPresidentFinalJustification" class="form-control mb-3" name="justification" rows="3" maxlength="4000" required placeholder="Enter your justification for approving this evaluation…"><?php echo e($_POST['justification'] ?? $member['head_comments'] ?? ''); ?></textarea>
                 <?php if (count($peers)<$expected): ?><p class="text-warning-emphasis" id="annualParticipationNotice">Some raters have not submitted. Finalization is unavailable until all <?php echo $expected; ?> expected raters have submitted their 360 ratings (<?php echo count($peers); ?> received). Refresh this review after they submit.</p><?php endif; ?>

@@ -116,6 +116,17 @@ function ensureAnnualEvaluationSchema($conn): void
             OR (d.department_name='Operations' AND j.job_title='VP for Operations')
             OR (d.department_name='Purchasing' AND j.job_title='Procurement Supervisor I')) AND j.is_active=1");
     ensureIndividualEvaluationSchema($conn,'annual');
+    foreach ([
+        'ceo_approval_required' => 'TINYINT NOT NULL DEFAULT 0',
+        'vp_endorsed_by' => 'INT NULL',
+        'vp_endorsed_at' => 'DATETIME NULL',
+        'ceo_approved_by' => 'INT NULL',
+        'ceo_approved_at' => 'DATETIME NULL',
+    ] as $column => $definition) {
+        if (!$conn->query("SHOW COLUMNS FROM annual_evaluation_members LIKE '$column'")->num_rows) {
+            $conn->query("ALTER TABLE annual_evaluation_members ADD COLUMN $column $definition");
+        }
+    }
     $ready[$key] = true;
     // Cycles created before the explicit-start workflow are already in progress.
     $conn->query('UPDATE annual_evaluation_cycles c SET c.started_at=c.created_at
@@ -146,6 +157,17 @@ function annualIsPresidentActor(?array $actor): bool
     if (($actor['role'] ?? '') === 'President and CEO') return true;
     return in_array((int)($actor['rank_category_id'] ?? 0), [1, 2], true)
         && (bool)preg_match('/president|chief executive officer|\bceo\b/i', (string)($actor['position_title'] ?? $actor['job_title'] ?? ''));
+}
+
+function annualActorIsVp(?array $actor): bool
+{
+    if (!$actor || annualIsPresidentActor($actor)) return false;
+    return (bool)preg_match('/^(VP |Vice President )/i', trim((string)($actor['position_title'] ?? $actor['job_title'] ?? '')));
+}
+
+function annualNeedsCeoFinalApproval(array $member): bool
+{
+    return !empty($member['ceo_approval_required']) && empty($member['ceo_approved_by']);
 }
 
 function annualIsHrDepartment(array $actor): bool
@@ -556,6 +578,10 @@ function annualAssertSnapshotActive(array $member): void
 function annualCanFinalize($conn, array $actor, array $member): bool
 {
     if ($actor['employment_status'] !== 'Regular' || (int)$actor['employee_id'] === (int)$member['employee_id']) return false;
+    // After a VP approves an individual evaluation, President and CEO is the final approver.
+    if (annualNeedsCeoFinalApproval($member)) {
+        return annualIsPresidentActor($actor);
+    }
     // Position Management is the authority, including department-wide parent positions.
     // HR department consolidation is performed through its HRIS accounts.
     if (annualIsHrDepartment($actor) && !in_array($actor['role'], ['HR Manager', 'HR Supervisor'], true)) return false;
@@ -1344,6 +1370,9 @@ function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, 
         annualQuery($conn,'INSERT INTO annual_evaluation_versions (member_id,version_number,finalized_by,remarks,snapshot_json) VALUES (?,?,?,?,?)',
             [(int)$member['member_id'],$version,(int)$actor['user_id'],$remarks,json_encode($snapshot)]);
         annualQuery($conn,'UPDATE annual_evaluation_members SET current_version=?,revision_pending=0,finalized_at=NOW() WHERE member_id=?',[$version,(int)$member['member_id']]);
+        if (annualIsPresidentActor($actor) && annualNeedsCeoFinalApproval($member)) {
+            annualQuery($conn,'UPDATE annual_evaluation_members SET ceo_approved_by=?,ceo_approved_at=NOW() WHERE member_id=?',[(int)$actor['user_id'],(int)$member['member_id']]);
+        }
         annualQuery($conn,'UPDATE annual_evaluation_cycles SET first_finalized_at=COALESCE(first_finalized_at,NOW()) WHERE cycle_id=?',[(int)$member['cycle_id']]);
         annualQuery($conn,"UPDATE evaluations SET kra_subtotal=?,behavior_average=?,total_score=?,performance_level=?,status='Approved',approved_by=?,approved_date=NOW() WHERE evaluation_id=?",
             [$candidate['kra'],$candidate['core'],$candidate['total'],getPerformanceLevel($candidate['total']),(int)$actor['user_id'],$evaluationId]);
@@ -1356,8 +1385,29 @@ function annualFinalize($conn, array $actor, int $evaluationId, array $ratings, 
     } catch (Throwable $e) { if ($manageTransaction) $conn->rollback(); throw $e; }
 }
 
+function annualCeoCanAdjustVp($conn, array $actor, array $member): bool
+{
+    return annualIsPresidentActor($actor) && annualCanFinalize($conn,$actor,$member)
+        && preg_match('/^(VP |Vice President )/i', $member['position_name'] ?? '')
+        && !annualReviewOnlyVp($conn, ['employee_id'=>$member['employee_id'],'position_title'=>$member['position_name']], $member['period_end']);
+}
+
+function annualCeoVpRatings($conn, array $actor, array $member, array $ratings, array $kra, array $core): array
+{
+    $filled = static fn($value) => $value !== '';
+    if (!array_filter($kra,$filled) && !array_filter($core,$filled)) return [$ratings,[]];
+    if (!annualCeoCanAdjustVp($conn,$actor,$member)) throw new DomainException('Score adjustments are unavailable for this evaluation.');
+    $candidate = annualCandidate($conn,$member);
+    if ($candidate['peer_count'] < annualExpectedPeers($conn,(int)$member['cycle_id'],(int)$member['employee_id'])) {
+        throw new DomainException('Wait for all required peer ratings before adjusting scores.');
+    }
+    $averages = array_map(static fn($score)=>round($score,2),$candidate['item_averages']);
+    return [annualResolveReviewOverrides($ratings,$kra),
+        array_filter($core,$filled) ? annualResolveReviewOverrides($averages,$core) : []];
+}
+
 /** Streamlined President and CEO approval: retains submitted scores, saves justification & signature, and finalizes if peers are complete. */
-function annualPresidentAgree($conn, array $actor, int $evaluationId, string $justification, string $signature, string $token): bool
+function annualPresidentAgree($conn, array $actor, int $evaluationId, string $justification, string $signature, string $token, array $vpKra = [], array $vpCore = []): bool
 {
     $subject = annualMember($conn,$evaluationId);
     if (!$subject || (!annualIsPresidentActor($actor) && !annualReviewOnlyVp($conn,$actor,$subject['period_end']))) {
@@ -1400,10 +1450,15 @@ function annualPresidentAgree($conn, array $actor, int $evaluationId, string $ju
         foreach (annualKraRows($conn, $evaluationId) as $row) {
             $kraDefaults[(int)$row['score_id']] = $row['self_rating'];
         }
+        [$kraDefaults,$adjustedCore] = annualCeoVpRatings($conn,$actor,$member,$kraDefaults,$vpKra,$vpCore);
         annualApproveKra($conn, $actor, $evaluationId, $kraDefaults, $justification, $token, false, false);
 
         $departmentHead = (int)$actor['department_id'] === (int)$member['department_id'];
-        if ($departmentHead) {
+        $canSubmitPeerRating = $departmentHead && (
+            empty($member['individual_evaluation_id'])
+            || individualRequiredRater($conn, 'annual', $member, (int)$actor['employee_id'])
+        );
+        if ($canSubmitPeerRating) {
             $headAlreadyRated = annualQuery($conn, 'SELECT 1 FROM annual_peer_submissions WHERE cycle_id=? AND target_employee_id=? AND rater_employee_id=?',
                 [(int)$member['cycle_id'], (int)$member['employee_id'], (int)$actor['employee_id']]);
             if (!$headAlreadyRated) {
@@ -1420,6 +1475,31 @@ function annualPresidentAgree($conn, array $actor, int $evaluationId, string $ju
                 [(int)$actor['user_id'], (int)$member['member_id']]);
         }
 
+        // Two-step Executive Approval: when a VP approves an individual Annual evaluation,
+        // route it to President and CEO for final approval before finalizing as Approved.
+        if (!empty($member['individual_evaluation_id']) && annualActorIsVp($actor) && empty($member['ceo_approval_required'])) {
+            annualQuery($conn, "UPDATE annual_evaluation_members SET ceo_approval_required=1, vp_endorsed_by=?, vp_endorsed_at=NOW() WHERE member_id=?",
+                [(int)$actor['user_id'], (int)$member['member_id']]);
+            annualQuery($conn, "UPDATE evaluations SET status='Pending Manager' WHERE evaluation_id=?", [$evaluationId]);
+            $ceoUsers = annualQuery($conn, "SELECT u.user_id FROM users u JOIN employees e ON e.employee_id=u.employee_id
+                WHERE (u.role='President and CEO' OR e.job_title_id=1100) AND u.is_active=1 AND u.deleted_at IS NULL AND COALESCE(u.account_hold,0)=0");
+            foreach ($ceoUsers as $ceoUser) {
+                $ceoActor = annualActor($conn, (int)$ceoUser['user_id']);
+                if ($ceoActor) {
+                    createNotification($conn, (int)$ceoUser['user_id'], 'Executive approval required',
+                        $member['first_name'] . ' ' . $member['last_name'] . ' (' . $member['position_name'] . ') was endorsed by ' . ($actor['position_title'] ?: 'VP') . ' and awaits your final approval.',
+                        annualUrl($ceoActor, '?view=rate&evaluation_id=' . $evaluationId), 'approvals', 1);
+                }
+            }
+            $conn->commit();
+            return false;
+        }
+
+        if (!empty($member['individual_evaluation_id']) && annualIsPresidentActor($actor) && annualNeedsCeoFinalApproval($member)) {
+            annualQuery($conn, "UPDATE annual_evaluation_members SET ceo_approved_by=?, ceo_approved_at=NOW() WHERE member_id=?",
+                [(int)$actor['user_id'], (int)$member['member_id']]);
+        }
+
         $refreshedMember = annualMember($conn, $evaluationId);
         $expected = annualExpectedPeers($conn, (int)$refreshedMember['cycle_id'], (int)$refreshedMember['employee_id']);
         $candidate = annualCandidate($conn, $refreshedMember);
@@ -1429,7 +1509,7 @@ function annualPresidentAgree($conn, array $actor, int $evaluationId, string $ju
 
         if ($readyToFinalize) {
             $freshToken = annualReviewToken($conn, $refreshedMember);
-            annualFinalize($conn, $actor, $evaluationId, $kraDefaults, $justification, $freshToken, [], [], false);
+            annualFinalize($conn, $actor, $evaluationId, $kraDefaults, $justification, $freshToken, $adjustedCore, [], false);
         } elseif (empty($refreshedMember['individual_evaluation_id'])) {
             annualRefreshApprovedResult($conn, $refreshedMember, (int)$actor['user_id'], true);
         }
@@ -1443,7 +1523,7 @@ function annualPresidentAgree($conn, array $actor, int $evaluationId, string $ju
 }
 
 /** Finalize an Annual evaluation for President and CEO without requiring manual rating edits. */
-function annualPresidentFinalize($conn, array $actor, int $evaluationId, string $justification, string $token): void
+function annualPresidentFinalize($conn, array $actor, int $evaluationId, string $justification, string $token, array $vpKra = [], array $vpCore = []): void
 {
     $subject = annualMember($conn,$evaluationId);
     if (!$subject || (!annualIsPresidentActor($actor) && !annualReviewOnlyVp($conn,$actor,$subject['period_end']))) {
@@ -1460,10 +1540,11 @@ function annualPresidentFinalize($conn, array $actor, int $evaluationId, string 
     foreach (annualKraRows($conn, $evaluationId) as $row) {
         $kraRatings[(int)$row['score_id']] = $row['rating'];
     }
+    [$kraRatings,$adjustedCore] = annualCeoVpRatings($conn,$actor,$subject,$kraRatings,$vpKra,$vpCore);
     $conn->begin_transaction();
     try {
         annualQuery($conn, 'UPDATE evaluations SET supervisor_comments=? WHERE evaluation_id=?', [$justification, $evaluationId]);
-        annualFinalize($conn, $actor, $evaluationId, $kraRatings, $justification, $token, [], [], false);
+        annualFinalize($conn, $actor, $evaluationId, $kraRatings, $justification, $token, $adjustedCore, [], false);
         $conn->commit();
     } catch (Throwable $e) {
         $conn->rollback();
@@ -1476,9 +1557,11 @@ function annualPendingReviewCount($conn, array $actor): int
 {
     if (!$conn->query("SHOW TABLES LIKE 'annual_evaluation_members'")->num_rows) return 0;
     $reviewerSql = hrEvaluationReviewerSql('m', 'c.department_id');
+    $isCeo = annualIsPresidentActor($actor);
+    $ceoClause = $isCeo ? ' OR (m.ceo_approval_required=1 AND m.ceo_approved_by IS NULL)' : '';
     $reviews=annualQuery($conn,"SELECT m.evaluation_id FROM annual_evaluation_members m
         JOIN annual_evaluation_cycles c ON c.cycle_id=m.cycle_id AND c.cancelled_at IS NULL
-        WHERE ($reviewerSql)=? AND m.employee_id<>? AND m.evaluation_id IS NOT NULL
+        WHERE (($reviewerSql)=?$ceoClause) AND m.employee_id<>? AND m.evaluation_id IS NOT NULL
           AND (m.current_version=0 OR m.revision_pending=1)",[(int)$actor['job_title_id'],(int)$actor['employee_id']]);
     $count=0;
     foreach ($reviews as $review) {

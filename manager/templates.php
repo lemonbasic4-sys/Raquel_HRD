@@ -379,6 +379,9 @@ $used_template_count = (int) $conn->query("SELECT COUNT(DISTINCT ev.template_id)
         </a>
         <?php endif; ?>
         <?php if ($can_create_templates): ?>
+        <?php if (!empty($creator_context['vp_self_year'])): ?>
+        <a href="<?= e($template_create_url) ?>?scope=self" class="btn btn-outline-light btn-sm">Create My Annual Form</a>
+        <?php endif; ?>
         <?php if (!empty($creator_context['can_create_manager_form'])): ?>
         <a href="<?= e($template_create_url) ?>?scope=managers" class="btn btn-outline-light btn-sm">Create Manager Form</a>
         <?php endif; ?>

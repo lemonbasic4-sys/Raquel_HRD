@@ -26,6 +26,15 @@ $template_create_url = (!empty($creator_context['is_ceo']) || $is_employee_templ
     ? BASE_URL . '/employee/create-evaluation-template.php'
     : BASE_URL . '/manager/create-template.php';
 
+$vpSelf = ($_GET['scope'] ?? '') === 'self';
+if ($vpSelf) {
+    $template_create_url .= '?scope=self';
+    $page_title = 'Create My Annual Form';
+}
+if ($vpSelf && empty($creator_context['vp_self_year'])) {
+    redirectWith($template_list_url,'danger','Annual participation is disabled for this position.');
+}
+$vpPosition = ['job_title_id'=>$creator_context['job_title_id'], 'job_title'=>$creator_context['position_title'], 'department_id'=>$creator_context['department_id']];
 $sharedManagers = ($_GET['scope'] ?? '') === 'managers';
 if ($sharedManagers) {
     if (empty($creator_context['can_create_manager_form'])) redirectWith($template_list_url,'danger','Only a regular department manager can publish this shared form.');
@@ -83,6 +92,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $target_department = $creator_context['department_name'];
         if ($evaluation_type !== 'Annual' || $is_probationary_template) redirectWith($template_create_url,'danger','Shared manager forms use Annual evaluation.');
     }
+    if ($vpSelf) {
+        if ($evaluation_type !== 'Annual' || $is_probationary_template) redirectWith($template_list_url,'danger','Your own form must be Annual.');
+        $target_department = $creator_context['department_name'];
+    }
     $department_stmt = $conn->prepare("SELECT department_id FROM departments WHERE department_name = ? AND is_active = 1 AND deleted_at IS NULL LIMIT 1");
     $department_stmt->bind_param('s', $target_department);
     $department_stmt->execute();
@@ -91,6 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $target_positions = $sharedManagers ? sharedManagerFormPositions($conn, $creator_context) : ($is_probationary_template
         ? getProbationaryTemplateTargetPositions($conn, $creator_context, $target_department_id)
         : getEvaluationTemplateTargetPositions($conn, $creator_context, $target_department_id));
+    if ($vpSelf) $target_positions = [$vpPosition];
     $target_position_ids = array_map(static function ($position) {
         return (int)$position['job_title_id'];
     }, $target_positions);
@@ -130,6 +144,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try { [$assessmentFrom,$assessmentTo]=individualTemplateDates($_POST,$evaluation_type); }
     catch (DomainException $error) { redirectWith($template_list_url,'danger',$error->getMessage()); }
+    if ($vpSelf && annualReviewOnlyVp($conn,$creator_context,$assessmentTo)) {
+        redirectWith($template_list_url,'danger','Annual participation is disabled for the selected evaluation year.');
+    }
     // Validate created_by exists in users
     $creator_id = (int)($_SESSION['user_id'] ?? 0);
     $creator_id_nullable = null;
@@ -229,7 +246,10 @@ foreach ($departments as $department) {
     );
 }
 
-if ($sharedManagers) {
+if ($vpSelf) {
+    $departments = [$creator_context];
+    $target_positions = [$vpPosition];
+} elseif ($sharedManagers) {
     $departments = [$creator_context];
     $target_positions = sharedManagerFormPositions($conn, $creator_context);
 }
@@ -609,7 +629,7 @@ require_once '../includes/header.php';
                     <label class="form-label fw-semibold">Evaluation Type</label>
                     <select class="form-select" name="evaluation_type" id="inputEvalType">
                         <option value="Annual" selected>Annual</option>
-                        <?php if (!$sharedManagers): ?><option value="Initial">Initial</option>
+                        <?php if (!$sharedManagers && !$vpSelf): ?><option value="Initial">Initial</option>
                         <option value="Final">Final</option><?php endif; ?>
                     </select>
                 </div>
@@ -635,8 +655,13 @@ require_once '../includes/header.php';
                 </div>
             </div>
             </div>
-            <?php require __DIR__.'/../includes/individual-template-period-fields.php'; ?>
-            <div class="form-check form-switch mb-3" <?= $sharedManagers ? 'hidden' : '' ?>>
+            <?php
+            if ($vpSelf) {
+                $year = $creator_context['vp_self_year'];
+                $tmpl = ['assessment_from'=>"$year-01-01", 'assessment_to'=>"$year-12-31"];
+            }
+            require __DIR__.'/../includes/individual-template-period-fields.php'; ?>
+            <div class="form-check form-switch mb-3" <?= ($sharedManagers || $vpSelf) ? 'hidden' : '' ?>>
                 <input class="form-check-input" type="checkbox" role="switch" id="probationaryTemplateToggle" name="probationary_template" value="1">
                 <label class="form-check-label fw-semibold" for="probationaryTemplateToggle">This template is exclusively for OJT / Trainee / Probationary / Project Based employees</label>
                 <div class="form-text">Uses 80% KRA and 20% individual Core Values for Initial or Final reviews. Core Values questions are still added in Stage 4. Every employee has a separate Period From and Period To. For Initial evaluations: Probationary uses the hire date plus three calendar months; OJT, Trainee, and Project Based use recorded contract dates. Dates are filled in on the employee form, not shared across the template.</div>
@@ -1707,7 +1732,7 @@ function doFinalSubmit() {
 // ============================================================
 // AUTO-SAVE / DRAFT PERSISTENCE (localStorage)
 // ============================================================
-const DRAFT_KEY = <?= json_encode($sharedManagers ? 'hris_manager_form_draft' : 'hris_template_wizard_draft') ?>;
+const DRAFT_KEY = <?= json_encode($vpSelf ? 'vp_self_form_'.$creator_context['employee_id'] : ($sharedManagers ? 'hris_manager_form_draft' : 'hris_template_wizard_draft')) ?>;
 let autosaveTimer = null;
 
 function collectDraft() {
