@@ -67,6 +67,10 @@ try {
             throw new DomainException('Employee details changed. Open the confirmation again.');
         }
         if ($action === 'archive') {
+            $actorEmployeeId = (int) ($_SESSION['employee_id'] ?? 0);
+            if ($actorEmployeeId > 0 && $actorEmployeeId === $eid) {
+                throw new DomainException('You cannot archive your own employee record.');
+            }
             $reason = trim((string)($_POST['reason'] ?? ''));
             if ($archived || $reason === '' || mb_strlen($reason)>500) throw new DomainException('Enter an archive reason of up to 500 characters for an unarchived employee.');
             $stmt=$conn->prepare('INSERT INTO employee_archives(employee_id,archived_by,reason) VALUES(?,?,?)');
@@ -84,7 +88,25 @@ try {
         }
         $conn->query("UPDATE users SET archive_reset_required=1, archive_session_version=archive_session_version+1 WHERE employee_id=$eid");
     } elseif ($action === 'request') {
+        $actorEmployeeId = (int) ($_SESSION['employee_id'] ?? 0);
+        if ($actorEmployeeId > 0 && $actorEmployeeId === $eid) {
+            throw new DomainException('You cannot request deletion of your own employee record.');
+        }
+
         $reviewer = $role === 'HR Manager' ? 'HR Supervisor' : 'HR Manager';
+        $recipients = $conn->prepare("SELECT u.user_id FROM users u LEFT JOIN employees e ON e.employee_id=u.employee_id
+            WHERE u.role=? AND u.user_id<>? AND u.is_active=1 AND u.deleted_at IS NULL AND u.account_hold=0
+            AND u.archive_reset_required=0 AND (e.employee_id IS NULL OR (e.is_active=1 AND e.deleted_at IS NULL))
+            AND NOT EXISTS (SELECT 1 FROM employee_archives a WHERE a.employee_id=u.employee_id)");
+        $recipients->bind_param('si', $reviewer, $actor);
+        $recipients->execute();
+        $recipientRows = $recipients->get_result()->fetch_all(MYSQLI_ASSOC);
+        $recipients->close();
+
+        if (empty($recipientRows)) {
+            throw new DomainException("Cannot submit deletion request: no active $reviewer account is available to review and approve this request.");
+        }
+
         $name = trim($employee['first_name'].' '.$employee['last_name']);
         $stmt = $conn->prepare('INSERT INTO employee_deletion_requests (employee_id,employee_name,requested_by,reviewer_role) VALUES (?,?,?,?)');
         $stmt->bind_param('isis', $eid, $name, $actor, $reviewer);
@@ -92,15 +114,9 @@ try {
         $requestId = $stmt->insert_id;
         $reviewPage = $reviewer === 'HR Manager' ? '/manager/pending-approvals.php' : '/supervisor/pending-endorsements.php';
         $link = BASE_URL . $reviewPage . '?tab=deletions&request_id=' . $requestId;
-        $recipients = $conn->prepare("SELECT u.user_id FROM users u LEFT JOIN employees e ON e.employee_id=u.employee_id
-            WHERE u.role=? AND u.user_id<>? AND u.is_active=1 AND u.deleted_at IS NULL AND u.account_hold=0
-            AND u.archive_reset_required=0 AND (e.employee_id IS NULL OR (e.is_active=1 AND e.deleted_at IS NULL))
-            AND NOT EXISTS (SELECT 1 FROM employee_archives a WHERE a.employee_id=u.employee_id)");
-        $recipients->bind_param('si',$reviewer,$actor);
-        $recipients->execute();
-        foreach ($recipients->get_result() as $recipient) {
-            createNotification($conn,(int)$recipient['user_id'],'Employee deletion requested',
-                "Review the pending deletion request for $identity.",$link,'approvals',1);
+        foreach ($recipientRows as $recipient) {
+            createNotification($conn, (int) $recipient['user_id'], 'Employee deletion requested',
+                "Review the pending deletion request for $identity.", $link, 'approvals', 1);
         }
         $message = "Deletion request submitted for $reviewer approval.";
     } else {
