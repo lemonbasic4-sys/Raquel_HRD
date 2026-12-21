@@ -1,4 +1,5 @@
--- Run after 01_sample_employees.sql. CEO is the final approver. VP eligibility follows portal settings.
+-- Annual 2026 templates for the existing organization. Employee seed is optional.
+-- created_by records authorship; evaluation reviewers still follow the portal workflow.
 DELIMITER //
 BEGIN NOT ATOMIC
     DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
@@ -72,17 +73,24 @@ BEGIN NOT ATOMIC
     END IF;
 
     CREATE OR REPLACE TEMPORARY TABLE ultra_forms AS
-    SELECT x.*, (SELECT MIN(u.user_id) FROM employees e JOIN users u USING(employee_id)
-        WHERE e.job_title_id=x.reports_to AND e.is_active=1 AND e.deleted_at IS NULL
-          AND u.is_active=1 AND u.deleted_at IS NULL AND u.account_hold=0
-          AND u.role=CASE WHEN x.reports_to=1100 THEN 'President and CEO'
-                          WHEN x.reports_to=700 THEN 'HR Manager'
-                          WHEN x.reports_to=705 THEN 'HR Supervisor' ELSE 'Employee' END) AS creator
+    SELECT x.*, COALESCE(
+        (SELECT MIN(u.user_id) FROM employees e JOIN users u USING(employee_id)
+         WHERE e.job_title_id=x.reports_to AND e.is_active=1 AND e.deleted_at IS NULL
+           AND u.is_active=1 AND u.deleted_at IS NULL AND u.account_hold=0
+           AND u.archive_reset_required=0
+           AND NOT EXISTS (SELECT 1 FROM employee_archives a WHERE a.employee_id=e.employee_id)
+           AND u.role IN ('Employee','President and CEO','HR Manager','HR Supervisor')),
+        (SELECT MIN(u.user_id) FROM users u LEFT JOIN employees e USING(employee_id)
+         WHERE u.role IN ('HR Manager','HR Supervisor','Admin') AND u.is_active=1
+           AND u.deleted_at IS NULL AND u.account_hold=0 AND u.archive_reset_required=0
+           AND (e.employee_id IS NULL OR (e.is_active=1 AND e.deleted_at IS NULL))
+           AND NOT EXISTS (SELECT 1 FROM employee_archives a WHERE a.employee_id=u.employee_id))
+    ) AS creator
     FROM ultra_targets x WHERE x.position_id=x.job_title_id
       AND NOT EXISTS (SELECT 1 FROM evaluation_templates t WHERE t.form_code=x.code);
 
     IF EXISTS (SELECT 1 FROM ultra_forms WHERE creator IS NULL) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Missing reviewer account. Run the employee seed on the trimmed test database first.';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='No active HR or Admin account available to record template authorship.';
     END IF;
 
     INSERT INTO evaluation_templates (template_name,target_department,target_department_id,target_job_title_id,

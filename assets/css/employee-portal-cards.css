@@ -227,6 +227,46 @@ body.role-employee .template-edit-page #wizardStep4 > .content-card {
   border: 1px solid var(--color-border-medium);
 }
 
+/* Solid, high-contrast badges inside the dark green sidebar */
+.sidebar .sidebar-nav .badge,
+.sidebar-nav a .badge {
+  font-weight: 700;
+  font-size: 0.72rem;
+  line-height: 1;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+.sidebar .sidebar-nav .badge.bg-warning,
+.sidebar-nav a .badge.bg-warning {
+  background-color: #f5c518 !important;
+  color: #142608 !important;
+}
+
+.sidebar .sidebar-nav .badge.bg-danger,
+.sidebar-nav a .badge.bg-danger {
+  background-color: #ef4444 !important;
+  color: #ffffff !important;
+}
+
+.sidebar .sidebar-nav .badge.bg-success,
+.sidebar-nav a .badge.bg-success {
+  background-color: #22c55e !important;
+  color: #0b2413 !important;
+}
+
+.sidebar .sidebar-nav .badge.bg-info,
+.sidebar-nav a .badge.bg-info {
+  background-color: #38bdf8 !important;
+  color: #082f49 !important;
+}
+
 /* Ensure icon inside badge has no extra margin issues */
 .badge i,
 .status-badge i {

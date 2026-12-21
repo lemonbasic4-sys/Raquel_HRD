@@ -1,5 +1,5 @@
 -- Test database only. Run after database/hrms schema and trimmed organization.
--- Employee Portal: ULTRA-<job_title_id>. HR management: HR-ULTRA-<job_title_id>.
+-- New accounts: ULTRA-E-<employee_id> / HR-ULTRA-E-<employee_id>.
 -- Shared test password: UltraTest2026!
 DELIMITER //
 BEGIN NOT ATOMIC
@@ -13,7 +13,7 @@ BEGIN NOT ATOMIC
     FROM job_titles j JOIN departments d USING(department_id)
     WHERE j.is_active=1 AND d.is_active=1 AND NOT EXISTS (
         SELECT 1 FROM employees e WHERE e.job_title_id=j.job_title_id
-        AND e.is_active=1 AND e.deleted_at IS NULL
+        
     );
 
     INSERT INTO employees (employee_code,first_name,last_name,hire_date,regularization_effective_date,
@@ -28,16 +28,26 @@ BEGIN NOT ATOMIC
         ON heads.job_title_id=v.reports_to
     SET e.reports_to=heads.head_id;
 
+    -- Supply missing portal accounts for existing occupants as well as new fixtures.
+    -- Existing accounts, including disabled accounts, retain their credentials and status.
     INSERT INTO users (employee_id,username,email,password_hash,full_name,role,branch_id,first_login_completed)
-    SELECT e.employee_id,v.code,CONCAT(v.code,'@example.invalid'),test_hash,
-        CONCAT(e.first_name,' ',e.last_name),IF(v.job_title_id=1100,'President and CEO','Employee'),102,1
-    FROM ultra_vacancies v JOIN employees e ON e.employee_code=v.code;
+    SELECT e.employee_id,CONCAT('ULTRA-E-',e.employee_id),CONCAT('ULTRA-E-',e.employee_id,'@example.invalid'),
+        test_hash,CONCAT(e.first_name,' ',e.last_name),'Employee',e.branch_id,1
+    FROM employees e JOIN job_titles j USING(job_title_id) JOIN departments d ON d.department_id=j.department_id
+    WHERE e.is_active=1 AND e.deleted_at IS NULL AND j.is_active=1 AND d.is_active=1
+      AND NOT EXISTS (SELECT 1 FROM employee_archives a WHERE a.employee_id=e.employee_id)
+      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.employee_id=e.employee_id
+          AND u.role IN ('Employee','President and CEO'));
 
     INSERT INTO users (employee_id,username,email,password_hash,full_name,role,branch_id,first_login_completed)
-    SELECT e.employee_id,CONCAT('HR-',v.code),CONCAT('HR-',v.code,'@example.invalid'),test_hash,
-        CONCAT(e.first_name,' ',e.last_name),REGEXP_REPLACE(v.job_title,' [IV]+$',''),102,1
-    FROM ultra_vacancies v JOIN employees e ON e.employee_code=v.code
-    WHERE v.department_id=7 AND v.job_title REGEXP '^HR (Manager|Supervisor|Staff) [IV]+$';
+    SELECT e.employee_id,CONCAT('HR-ULTRA-E-',e.employee_id),CONCAT('HR-ULTRA-E-',e.employee_id,'@example.invalid'),
+        test_hash,CONCAT(e.first_name,' ',e.last_name),REGEXP_REPLACE(j.job_title,' [IV]+$',''),e.branch_id,1
+    FROM employees e JOIN job_titles j USING(job_title_id) JOIN departments d ON d.department_id=j.department_id
+    WHERE d.department_name='Human Resources' AND j.job_title REGEXP '^HR (Manager|Supervisor|Staff) [IV]+$'
+      AND e.is_active=1 AND e.deleted_at IS NULL AND j.is_active=1 AND d.is_active=1
+      AND NOT EXISTS (SELECT 1 FROM employee_archives a WHERE a.employee_id=e.employee_id)
+      AND NOT EXISTS (SELECT 1 FROM users u WHERE u.employee_id=e.employee_id
+          AND u.role IN ('HR Manager','HR Supervisor','HR Staff'));
 
     DROP TEMPORARY TABLE ultra_vacancies;
     COMMIT;

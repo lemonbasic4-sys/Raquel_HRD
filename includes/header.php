@@ -435,7 +435,7 @@ switch ($effective_role) {
 
         // ── Section 2: Evaluations ──────────────────────────────────────────
         $menu_evaluations = [
-            ['icon' => 'fas fa-star',        'label' => 'Self Rating',        'url' => BASE_URL . '/employee/self-rating.php',      'page' => 'self-rating.php',      'badge' => $m_pending_template_count],
+            ['icon' => 'fas fa-star',        'label' => 'Self Rating',        'url' => BASE_URL . '/employee/self-rating.php',      'page' => 'self-rating.php',      'badge' => $m_pending_template_count ?: null, 'badge_class' => 'bg-warning text-dark'],
             ['icon' => 'fas fa-history',     'label' => 'Evaluation History', 'url' => BASE_URL . '/employee/evaluation-history.php', 'page' => 'evaluation-history.php', 'badge' => $m_pending_history_count ?: null, 'badge_class' => 'bg-warning text-dark'],
         ];
         // Probationary employees only need their assigned self-ratings and the
