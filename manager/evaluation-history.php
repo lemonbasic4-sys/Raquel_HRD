@@ -31,17 +31,17 @@ require_once '../includes/header.php';
 <link rel="stylesheet" href="<?php echo BASE_URL; ?>/assets/css/evaluation-history-table.css?v=<?php echo filemtime(__DIR__.'/../assets/css/evaluation-history-table.css'); ?>">
 <div class="evaluation-history-page">
 <div class="page-hero fadeup">
-    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
+    <div class="d-flex flex-column flex-lg-row align-items-start align-items-lg-center justify-content-between mb-4 gap-3">
         <div>
             <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.55);">HR Manager · Evaluations</div>
             <h4 class="text-white fw-bold mb-0 mt-1"><i class="fas fa-history me-2" style="color:#BD9414;"></i>Evaluation History</h4>
             <p class="text-white-50 small mb-0 mt-2">Review completed performance evaluations across employees, templates, and evaluation periods.</p>
         </div>
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <span style="color:rgba(255,255,255,.6);font-size:.8rem;">
+        <div class="d-flex flex-column align-items-start align-items-lg-end gap-2 flex-shrink-0">
+            <span style="color:rgba(255,255,255,.7);font-size:.8rem;white-space:nowrap;">
                 <i class="fas fa-sync-alt me-1"></i>Data as of <?php echo date('F d, Y'); ?>
             </span>
-            <a href="historical-import.php" class="btn btn-light btn-sm fw-semibold rounded-pill">
+            <a href="historical-import.php" class="btn btn-light btn-sm fw-semibold rounded-pill text-nowrap">
                 <i class="fas fa-file-import me-1"></i>Import Historical
             </a>
         </div>
@@ -471,7 +471,7 @@ require_once '../includes/header.php';
 <!-- Evaluation type tabs -->
 <div class="history-review-tabs fadeup fadeup-1" role="tablist" aria-label="Evaluation type">
     <button class="history-review-tab probationary active" type="button" role="tab" aria-selected="true" onclick="histSetType('probationary', this)"><i class="fas fa-users"></i><span><strong>Probationary Evaluation</strong><small class="d-block text-muted fw-normal">Initial and Final evaluations</small></span><span class="tab-count" id="histProbationaryCount">0</span></button>
-    <button class="history-review-tab regular" type="button" role="tab" aria-selected="false" onclick="histSetType('regular', this)"><i class="fas fa-user"></i><span><strong>Regular Employee</strong><small class="d-block text-muted fw-normal">Quarterly and Annual team evaluations</small></span><span class="tab-count" id="histRegularCount">0</span></button>
+    <button class="history-review-tab regular" type="button" role="tab" aria-selected="false" onclick="histSetType('regular', this)"><i class="fas fa-user"></i><span><strong>Regular Employee</strong><small class="d-block text-muted fw-normal">Annual team evaluations</small></span><span class="tab-count" id="histRegularCount">0</span></button>
 </div>
 <section class="history-section-heading"><h5 class="fw-bold mb-1" id="historyTypeHeading">Probationary Evaluation</h5><div class="history-period" id="historyTypePeriod">Initial and Final employee evaluations</div></section>
 
@@ -496,11 +496,11 @@ require_once '../includes/header.php';
     </div>
     <div class="history-filter-grid">
         <div class="history-filter-field">
-            <label class="text-muted small fw-semibold" for="histYearFilter"><i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>Year:</label>
+            <label class="text-muted small fw-semibold" for="histYearFilter"><i class="fas fa-calendar-alt me-1" aria-hidden="true"></i>Year</label>
             <select class="form-select form-select-sm" id="histYearFilter"><option value="All">All Years</option></select>
         </div>
         <div class="history-filter-field">
-            <label class="text-muted small fw-semibold" for="histBranchFilter"><i class="fas fa-code-branch me-1" aria-hidden="true"></i>Branch:</label>
+            <label class="text-muted small fw-semibold" for="histBranchFilter"><i class="fas fa-code-branch me-1" aria-hidden="true"></i>Branch</label>
             <select class="form-select form-select-sm" id="histBranchFilter"><option value="All">All Branches</option></select>
         </div>
         <div class="history-filter-field">
@@ -512,7 +512,7 @@ require_once '../includes/header.php';
             </select>
         </div>
         <div class="history-filter-field">
-            <label class="text-muted small fw-semibold" for="histTemplateFilter"><i class="fas fa-file-alt me-1"></i>Form:</label><select class="form-select form-select-sm" id="histTemplateFilter">
+            <label class="text-muted small fw-semibold" for="histTemplateFilter"><i class="fas fa-file-alt me-1"></i>Form</label><select class="form-select form-select-sm" id="histTemplateFilter">
                 <option value="All">All Forms</option>
                 <?php foreach ($existing_templates as $tmpl_name): ?>
                     <option value="<?php echo e($tmpl_name); ?>"><?php echo e($tmpl_name); ?></option>
