@@ -44,7 +44,11 @@ $sidebar_preference_portals = [
     'Employee' => 'employee',
 ];
 $sidebar_collapse_mode = 'hidden';
-if (($sidebar_preference_portals[$effective_role] ?? null) === $current_dir && ensureSidebarCollapsePreferenceSchema($conn)) {
+$sidebar_pref_applies = isset($sidebar_preference_portals[$effective_role]) && (
+    $sidebar_preference_portals[$effective_role] === $current_dir
+    || ($current_dir === 'employee' && in_array($effective_role, ['HR Manager', 'HR Supervisor', 'HR Staff'], true))
+);
+if ($sidebar_pref_applies && ensureSidebarCollapsePreferenceSchema($conn)) {
     $sidebar_pref_stmt = $conn->prepare('SELECT sidebar_collapse_mode FROM users WHERE user_id = ? LIMIT 1');
     $sidebar_pref_stmt->bind_param('i', $_SESSION['user_id']);
     $sidebar_pref_stmt->execute();
@@ -654,7 +658,7 @@ if (in_array($effective_role, ['HR Staff', 'HR Supervisor', 'HR Manager'], true)
 </head>
 
 <?php if (in_array($effective_role, ['HR Manager', 'HR Supervisor', 'HR Staff', 'Employee'], true)) $_SESSION['sidebar_scroll_login_id'] ??= bin2hex(random_bytes(8)); ?>
-<body class="<?php echo ($current_dir === 'admin' ? 'admin-area' : '') . ($effective_role === 'Employee' ? ' role-employee' : '') . (in_array($effective_role, ['HR Manager', 'HR Supervisor', 'HR Staff'], true) ? ' hris-area' : '') . ((($sidebar_preference_portals[$effective_role] ?? null) === $current_dir) ? ' sidebar-mode-' . $sidebar_collapse_mode : ''); ?>" data-sidebar-login-id="<?php echo e($_SESSION['sidebar_scroll_login_id'] ?? ''); ?>">
+<body class="<?php echo ($current_dir === 'admin' ? 'admin-area' : '') . ($effective_role === 'Employee' ? ' role-employee' : '') . (in_array($effective_role, ['HR Manager', 'HR Supervisor', 'HR Staff'], true) ? ' hris-area' : '') . ($sidebar_pref_applies ? ' sidebar-mode-' . $sidebar_collapse_mode : ''); ?>" data-sidebar-login-id="<?php echo e($_SESSION['sidebar_scroll_login_id'] ?? ''); ?>">
 
         <!-- __ Connection Status Toast ______________________________________________
          Modern toast-style offline/reconnect indicator (bottom-right).
