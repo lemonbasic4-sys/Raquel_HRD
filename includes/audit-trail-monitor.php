@@ -4,18 +4,13 @@ ensureAuditTrailSchema($conn);
 
 $viewer_role = $_SESSION['role'] ?? '';
 $is_admin = in_array($viewer_role, ['Admin', 'Regular Admin'], true);
-if (!$is_admin) { http_response_code(403); exit('Forbidden'); }
-$scope_label = $viewer_role === 'Admin' ? 'System-wide oversight' : ($viewer_role === 'HR Manager' ? 'HR activity oversight' : 'Your authorized activity');
-$scope_sql = '1=1';
+if (!$is_admin && $viewer_role !== 'President and CEO') { http_response_code(403); exit('Forbidden'); }
+$scope_label = $viewer_role === 'President and CEO' ? 'HR Manager activity oversight' : 'System administration oversight';
+$scope_sql = $is_admin
+    ? "COALESCE(u.role, '') <> 'HR Manager'"
+    : "COALESCE(u.role, '') = 'HR Manager'";
 $scope_params = [];
 $scope_types = '';
-if ($viewer_role === 'HR Manager') {
-    $scope_sql = "COALESCE(u.role, '') IN ('HR Manager', 'HR Supervisor', 'HR Staff')";
-} elseif ($viewer_role === 'HR Supervisor' || $viewer_role === 'HR Staff') {
-    $scope_sql = 'al.user_id = ?';
-    $scope_params[] = (int) $_SESSION['user_id'];
-    $scope_types .= 'i';
-}
 
 $filter_request = defined('AUDIT_TRAIL_EXPORT_ONLY') ? $_POST : $_GET;
 $filters = [

@@ -74,6 +74,7 @@ $regularAdmin = $_SESSION['role'] === 'Regular Admin';
             (SELECT 1 FROM users a WHERE a.employee_id = e.employee_id AND a.role = 'Admin')")->fetch_assoc();
     $activity = $conn->query("SELECT details, timestamp FROM audit_logs
         WHERE entity_type IN ('User', 'employee_password_requests')
+          AND NOT EXISTS (SELECT 1 FROM users audit_actor WHERE audit_actor.user_id = audit_logs.user_id AND audit_actor.role = 'HR Manager')
         ORDER BY timestamp DESC, log_id DESC LIMIT 4")->fetch_all(MYSQLI_ASSOC);
     $pendingCount = (int)($pending[0]['pending_count'] ?? 0);
 ?>
@@ -152,7 +153,7 @@ $active_users = $conn->query("
       AND d.department_name = 'Human Resources'
 ")->fetch_assoc()['c'];
 $total_branches = $conn->query("SELECT COUNT(*) as c FROM branches WHERE deleted_at IS NULL")->fetch_assoc()['c'];
-$recent_logs = $conn->query("SELECT COUNT(*) as c FROM audit_logs WHERE timestamp >= DATE_SUB(NOW(), INTERVAL 24 HOUR)")->fetch_assoc()['c'];
+$recent_logs = $conn->query("SELECT COUNT(*) as c FROM audit_logs WHERE timestamp >= DATE_SUB(NOW(), INTERVAL 24 HOUR) AND NOT EXISTS (SELECT 1 FROM users audit_actor WHERE audit_actor.user_id = audit_logs.user_id AND audit_actor.role = 'HR Manager')")->fetch_assoc()['c'];
 
 // --- SYSTEM ANALYTICS ---
 
@@ -197,6 +198,7 @@ while ($row = $status_res->fetch_assoc()) {
 $activity_res = $conn->query("SELECT DATE_FORMAT(timestamp, '%b %d') as label, COUNT(*) as count 
                               FROM audit_logs 
                               WHERE timestamp >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY) 
+                                AND NOT EXISTS (SELECT 1 FROM users audit_actor WHERE audit_actor.user_id = audit_logs.user_id AND audit_actor.role = 'HR Manager')
                               GROUP BY DATE(timestamp), DATE_FORMAT(timestamp, '%b %d') 
                               ORDER BY DATE(timestamp) ASC");
 $activity_labels = [];
@@ -300,7 +302,7 @@ if (!$auto_backup_enabled) {
     $backup_status_detail = 'Last run ' . date('M j, Y g:i A', strtotime($auto_backup_last_run)) . '.';
 }
 
-$audit_logs = $conn->query("SELECT al.*, u.full_name FROM audit_logs al LEFT JOIN users u ON al.user_id = u.user_id ORDER BY al.timestamp DESC LIMIT 10");
+$audit_logs = $conn->query("SELECT al.*, u.full_name FROM audit_logs al LEFT JOIN users u ON al.user_id = u.user_id WHERE COALESCE(u.role, '') <> 'HR Manager' ORDER BY al.timestamp DESC LIMIT 10");
 ?>
 <!-- Statistics Cards -->
 <div class="row g-3 mb-4">

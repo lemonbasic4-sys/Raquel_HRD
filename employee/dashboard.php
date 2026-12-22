@@ -514,6 +514,9 @@ function movementIcon(string $type): string {
                         <i class="fas fa-clock me-1"></i><?php echo $pending_template_count; ?> pending
                     </a>
                     <a href="<?php echo BASE_URL; ?>/employee/evaluation-history.php" class="btn btn-sm btn-outline-primary">View History</a>
+                    <?php if (($_SESSION['role'] ?? '') === 'President and CEO'): ?>
+                        <a href="<?php echo BASE_URL; ?>/employee/audit-trail.php" class="btn btn-sm btn-outline-primary">HR Manager Audit Trail</a>
+                    <?php endif; ?>
                 </div>
             </div>
             <div class="content-card-body">
