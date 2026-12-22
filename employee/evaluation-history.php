@@ -118,6 +118,22 @@ $filtered_evaluations = array_values(array_filter($evaluations, static function 
 require_once '../includes/header.php';
 ?>
 <style>
+.history-filters { display:flex; flex-wrap:wrap; align-items:end; gap:.75rem; }
+.history-filters > div { min-width:0; }
+.history-filters .history-select { flex:1 1 9rem; }
+.history-filters .history-search { flex:2 1 16rem; }
+.history-filters label { display:block; }
+.history-filters .form-select, .history-filters .form-control, .history-filters .btn {
+    height:2.75rem; min-height:2.75rem; padding-block:.375rem; box-sizing:border-box;
+}
+.history-filters .search-actions { display:flex; gap:.5rem; }
+.history-filters .search-actions input { min-width:0; flex:1; }
+.history-filters .btn { display:inline-flex; align-items:center; justify-content:center; }
+@media (max-width:575px) {
+    .history-filters .history-select { flex-basis:45%; }
+    .history-filters .history-search { flex-basis:100%; }
+}
+
     /* ── Evaluation History Card-List Revamp ───────────────────────────── */
     .eh-list { display: flex; flex-direction: column; gap: 10px; }
 
@@ -303,11 +319,11 @@ require_once '../includes/header.php';
         </a>
     </div>
 
-    <form method="get" action="evaluation-history.php" class="bg-white border rounded-3 p-3 mt-3 mb-3 d-flex flex-wrap align-items-end gap-2 shadow-sm">
+    <form method="get" action="evaluation-history.php" class="bg-white border rounded-3 p-3 mt-3 mb-3 history-filters shadow-sm">
         <?php if ($available_years): ?>
-        <div>
+        <div class="history-select">
             <label for="evaluation-year-filter" class="form-label small fw-semibold text-muted mb-1">Year</label>
-            <select id="evaluation-year-filter" name="year" class="form-select form-select-sm" style="min-width: 120px;" onchange="this.form.submit()">
+            <select id="evaluation-year-filter" name="year" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="All" <?php echo $selected_year === 'All' ? 'selected' : ''; ?>>All years</option>
                 <?php foreach ($available_years as $yr): ?>
                     <option value="<?php echo e($yr); ?>" <?php echo $selected_year === $yr ? 'selected' : ''; ?>><?php echo e($yr); ?></option>
@@ -315,29 +331,28 @@ require_once '../includes/header.php';
             </select>
         </div>
         <?php endif; ?>
-        <div>
+        <div class="history-select">
             <label for="evaluation-type-filter" class="form-label small fw-semibold text-muted mb-1">Evaluation type</label>
-            <select id="evaluation-type-filter" name="type" class="form-select form-select-sm" style="min-width: 145px;" onchange="this.form.submit()">
+            <select id="evaluation-type-filter" name="type" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="All" <?php echo $selected_type === 'All' ? 'selected' : ''; ?>>All types</option>
                 <?php foreach ($evaluation_types as $type): ?>
                     <option value="<?php echo e($type); ?>" <?php echo $selected_type === $type ? 'selected' : ''; ?>><?php echo e($type); ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
-        <div>
+        <div class="history-select">
             <label for="evaluation-status-filter" class="form-label small fw-semibold text-muted mb-1">Status</label>
-            <select id="evaluation-status-filter" name="status" class="form-select form-select-sm" style="min-width: 145px;" onchange="this.form.submit()">
+            <select id="evaluation-status-filter" name="status" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="All" <?php echo $selected_status === 'All' ? 'selected' : ''; ?>>All statuses</option>
                 <?php foreach ($status_options as $stOpt): ?>
                     <option value="<?php echo e($stOpt); ?>" <?php echo $selected_status === $stOpt ? 'selected' : ''; ?>><?php echo e($stOpt); ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
-        <div class="flex-grow-1" style="min-width: 190px;">
+        <div class="history-search">
             <label for="evaluation-search-filter" class="form-label small fw-semibold text-muted mb-1">Search</label>
-            <div class="input-group input-group-sm">
-                <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search" aria-hidden="true"></i></span>
-                <input id="evaluation-search-filter" type="search" name="q" class="form-control border-start-0 ps-0" value="<?php echo e($search_query); ?>" placeholder="Form name, period, or reference…">
+            <div class="search-actions">
+                <input id="evaluation-search-filter" type="search" name="q" class="form-control" value="<?php echo e($search_query); ?>" placeholder="Form name, period, or reference…">
                 <button class="btn btn-success" type="submit">Apply</button>
             </div>
         </div>
